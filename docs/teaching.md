@@ -10,6 +10,40 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 4. **10 min · Fault.** Open lab 04. Before reading the hint, ask for two different faults consistent with a dark LED. Probe both ends, repair GND → a14 and repeat. Then use the reversed example. A floating reading is not zero volts.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
 
+## Encoder practical
+
+**[27 · Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27)** · [Notebook](https://dmoliveira.github.io/CircuitBench/?lab=27#notebook) · [Print the trace](images/encoder.webp) · [Circuit and timing](models.md#cb-q24-rotary-encoder)
+
+**Question:** the shaft ends a click with both switches open, just as it started. How could the Uno know which way it moved?
+
+1. **Predict without power.** Open **Multimeter**. The tips start at A and COM. Tap **+¼** in the guide and check continuity. Undo. Which contact should close first in the opposite direction?
+2. **Walk a click.** Choose **Guided**, press **Step 1 ms**, then open **Encoder**. Tap **+¼** four times. After each press record both wire levels, the LED and the last line in Serial. On a phone open the guide at the top right for quarter-steps, then close it to see the trace. What does one full turn of 24 clicks do to the pointer and the count?
+3. **Count the bounces.** Reopen the lab from the examples menu for a clean recording. Step once, check **Bounce** and tap **CW** (clockwise). Compare **Raw** and **1 ms stable**. In the stable view select the first transition and change the graph from **20 ms** to **2 ms**. Why are there several jumps on the wire but only one marker? **Log reading** saves that marker to your predictions.
+4. **Investigate a fault.** Use **Inspect ENC1 → Swap D2 and D3**. Make the same turn. Compare the sign in Serial and the order at D2/D3 with the order at **e8/e12**. The decoder menus change probes without modifying the circuit. Undo swaps the plugs back. A fresh boot clears the sketch's counter.
+5. **Extend.** Disconnect W1, W2 or W3 in separate trials. With power off, use **Wire → By name** to join b8 to b12 for a fourth trial. Start each with the knob at a full click. Record one turn in each and give a partner a trace without the wire names. Which faults can they distinguish from the pins alone?
+
+<details>
+<summary>Instructor key · measurements and fault signatures</summary>
+
+With the board off, A to COM changes from **Open** to **0.100 Ω**. Closed with power on, `5 V / (30 kΩ + 0.1 Ω) ≈ 166.67 µA` flows through the contact and the drop is **16.667 µV**. Both grounded switches draw that current independently. After boot, A is on amber D2 and B on blue D3. Count consecutive changes, rather than the number of high levels.
+
+| One clockwise click | Levels at D2:D3, stable only | Sketch output after `READY 0` |
+| --- | --- | --- |
+| Original | `11 → 01 → 00 → 10 → 11` | `CW 1` · LED 2.899 mA |
+| Signal wires swapped | `11 → 10 → 00 → 01 → 11` | `CCW -1` from reset, `CCW 0` after the first CW |
+| W1 open | `11 → 10 → 11` | No new line |
+| W2 open | `11 → 01 → 11` | No new line |
+| W3 open | `11` | No new line; indistinguishable from no motion at the pins |
+| b8 joined to b12 | `11 → 00 → 11` | Two `SKIP` lines; the order is unknowable |
+
+![Measured A and B, first closure enlarged, stable sequence and firmware result](images/encoder.webp)
+
+With bounce enabled, the **first** clockwise click produces 20 changes. A naïve counter on falling A edges reports five clicks. Summing all 20 signed increments still gives +4 quarter-steps. The stable decoder marks 5.6, 9.6, 13.6 and 17.6 ms in the standard stepped run; the fourth marker becomes knowable at 18.6 ms. The sketch changes D8 at **18.6115 ms**. The decoder timestamps wire changes; the CPU polls, waits and executes instructions. After 24 clockwise clicks, the pointer returns to 0° and Serial reads `CW 24`.
+
+**Data exercise.** Save `encoder.csv` next to the [Jupyter notebook](CircuitBench.ipynb), run the lab 27 cell and repeat with the other filter. It recomputes direction from the pairs and checks each sum. For the first bounce, the timestamps span 9,599 ticks (599.9375 µs) rather than exactly 9,600: input changes wait for the next instruction boundary. [Raw records in both simulators](../evidence/#cycle-20--rotary-encoder)
+
+</details>
+
 ## Display practical
 
 **[26 · Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26)** Start with a paper 8. Cover one stroke to leave 0. Can a controller with no feedback from the individual LEDs tell the difference?

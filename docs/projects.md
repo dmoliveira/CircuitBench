@@ -29,6 +29,8 @@ In **SPI**, tap a byte, paired bit or waveform to hold a specific transfer. **Lo
 
 In **I²C**, each byte opens on clock nine. Choose a bit or tap the trace to see the corresponding tick and SDA voltage. **Log reading** includes the full transaction, probes, selected sample and any decoded CB-T reply. **7-bit hex** hides register interpretation. In both views `i2c.csv` exports all complete retained transactions with one row per rising sample, or one status row for an invalid transaction. `S` starts a transaction, `Sr` starts another address within it, `stop_tick` marks its end. `wire_hex` includes the direction bit on address bytes. A controller NACK after the last data byte is normal. Use **Latest** after a held capture expires, or **Show on logic** while paused for VCD.
 
+In **Encoder**, tap a transition or the waveform. **Log reading** saves the probe names, time, level change, direction, running sum and filter. **Logic** marks both pins at that tick while paused. **CSV** exports all retained transitions for the current probes and filter as `encoder.csv`. `tick` is the start of the level, `hold_ticks` is 0 or 16,000. A two-bit jump is `SKIP` and adds zero to `net_quarters`. `clipped` flags earlier trace eviction; `gaps_before` counts breaks in definite A/B levels before each transition. [Analyse a recording](teaching.md#encoder-practical).
+
 **Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
 
 ## History and replay
@@ -36,6 +38,8 @@ In **I²C**, each byte opens on clock nine. Choose a bit or tap the trace to see
 **Undo** (`Ctrl/⌘ Z`) and **Redo** (`Ctrl/⌘ Shift Z` or `Ctrl Y`) move through the most recent 500 circuit edits. The counters in Bench and Schematic show how many are available. Dropping a part with its jumpers counts as one edit. With power off, one slider sweep or one switch flip also counts as one edit. A new edit after Undo starts a branch and clears Redo. Local snapshots and autosaves retain both stacks. The source editor handles its own text undo.
 
 Live control changes are timestamped inputs. **Reset and power off** stops the processor, releases momentary buttons and retains the final dial, sensor and latching switch settings. A normal **Run** starts from those positions, including after reopening the project. **Replay from reset** instead uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or accepting host serial input, even while paused, invalidates that run's replay. Rejected input and observing serial output do not. CPU registers, capacitor charge and instrument displays are not restored as a running process.
+
+Each powered rotary encoder click records **4 events**, or **20 with Bounce**. Each is a brush index from 0 through 95. Only events reached by the stop tick are saved. The replay includes chatter even when the checkbox is off after reopening. For example, [open lab 27](https://dmoliveira.github.io/CircuitBench/?lab=27), step 1 ms, enable Bounce, tap CW and export `.cbench`. After import, you should see **15°** with power off. **Replay from reset · 20 events** runs from 0° and stops on `CW 1`.
 
 ## Portable `.cbench` format
 

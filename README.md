@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_26_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_27_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -35,12 +35,23 @@
 | 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
 | 🔢 Displays | [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) · [Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26) | Individual LED currents, hexadecimal masks and common polarity |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
+| 🎛️ Motion | [Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27) · [Quadrature worksheet](https://dmoliveira.github.io/CircuitBench/?lab=27#notebook) | Direction, Gray code, contact chatter and missed counts |
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
 Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🎛️ Which way did the knob turn?
+
+[![Lab 27: one clockwise click. The two encoder wires bounce through 20 transitions. Four stable steps give CW 1 and 2.899 mA through the LED.](docs/images/encoder.webp)](https://dmoliveira.github.io/CircuitBench/?lab=27)
+
+1. [Open the Uno rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27). Press **Step 1 ms** beside Run. In **Lab guide**, enable **Bounce** and tap **CW** once.
+2. In **Encoder**, compare **Raw 20** with **1 ms stable 4**. A falls first. Select `01 → 00`, tap **Logic** and check both pins at that tick. Why does **Serial monitor** say `CW 1`?
+3. Tap the knob and **Swap D2 and D3**. Turn clockwise again. The Uno now reports `CCW 0` and the LED goes out. Did the knob change direction?
+
+[Try the fault investigation](docs/teaching.md#encoder-practical) · [CountTurns sketch](fixtures/firmware/CountTurns/CountTurns.ino) · [Pinout and timing](docs/models.md#cb-q24-rotary-encoder) · [13 sigrok and simavr comparisons](evidence/#cycle-20--rotary-encoder)
 
 ## 🔢 How can an 8 turn into a 0?
 
@@ -139,6 +150,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 - **Place:** drag from the drawer or lift an existing part. Check the lead labels, then release. `R` rotates, the arrow keys nudge a selection and `Esc` puts a lifted part back. On touchscreens, a magnified guide shows the holes under your finger.
 - **Move with wires:** hold `Shift` while moving the pushbutton in lab 01. Both jumper ends follow the switch onto free holes on the new strips. Release `Shift` to leave them behind. One Undo restores the whole move. On touchscreens, enable **Bring jumper ends** in Lab settings.
 - **Turn a live control:** run [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7). Drag the white knob up or right until it reads **75%**. Look for **3.750 V** at A0 and **768** in Serial. Drag the blue rim to move the part. Try the same gesture on the [light sensor](https://dmoliveira.github.io/CircuitBench/?lab=14) or [thermistor](https://dmoliveira.github.io/CircuitBench/?lab=15). Tap a component for exact presets.
+- **Turn an encoder:** with power on, drag around the black knob or slide its centre up or right. Focus it with `Tab` and use the arrows for clicks, `Shift` + arrows for one phase. Drag the metal case to move it. With power off the buttons set a starting angle.
 - **Flip a switch:** tap a lever or slide it towards **ON** or **I** to close the contact. Use the larger switches in the guide or on a phone, or focus a switch and press `Space` or `Enter`. Drag the casing to reposition the part.
 - **Connect:** press `W`, choose two sockets and click empty space for optional bends. Pull either plug to move a connection. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
 - **Probe:** select **+** or **−** on the multimeter, then tap a socket or use **By name**. The tips alternate. With power off, test resistance and continuity. Run or pause to measure voltage, or choose a component or GPIO driver under **Branch current**. Reset retains latched switches and dial positions.
@@ -161,7 +173,8 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 | Resistor, potentiometer, capacitor | Loaded nodal network, adjustable track, backward Euler history |
 | LED, common-cathode RGB LED, diode | Directional piecewise conduction, relative light from forward current |
 | [CB-7 seven-segment LED](docs/models.md#cb-7-display) | Common cathode or anode, seven bars and a decimal point, each with its own measured current |
-| Pushbutton, toggle, two-way DIP switch | Contact pairs, finite closed resistance, optional repeatable bounce |
+| Pushbutton, toggle, two-way DIP switch | Contact pairs, finite closed resistance, optional repeatable pushbutton bounce |
+| [CB-Q24 rotary encoder](docs/models.md#cb-q24-rotary-encoder) | Two switches, 24 clicks per turn, optional bounce, passive quadrature decoder and CSV |
 | Photoresistor, thermistor | Adjustable light and temperature with explicit generic transfer laws |
 | [CB8 SPI shift register](docs/models.md#cb8-shift-register) | Eight-pin teaching IC with editable preload, phase and polarity straps, and a MISO driver that releases the bus |
 | [CB-T I²C thermometer](docs/models.md#cb-t-thermometer) | Open-drain SDA, address strap, 10 ms conversions, signed temperature and ID registers |
@@ -180,7 +193,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 ## ⚙️ Firmware and physics
 
-**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Ten sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Eleven sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
 **ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 

@@ -316,6 +316,8 @@ cc -O2 fixtures/references/encoder.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a
 SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/encoder.ts
 ```
 
+**Bench and workbook.** With the production preview at port 4197, `node tools/encoder-chart.mjs` captures the [handout](../docs/images/encoder.webp) and writes both `build/encoder-{raw,stable}/encoder.csv` files. It checks measured levels, LED current, UART callbacks and both CSV decodes against the bouncing CW reference. All 84 notebook cells passed `nbformat` validation; all 28 Python cells ran without data and with each CSV. A falling-edge counter saw five A falls raw and one after filtering. Both signed sums were +4. An offline 390 px touch run retained 25 electrical states and 15 UART bytes. After reload the 20-event replay reproduced the 31,823-character JSON export exactly.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
