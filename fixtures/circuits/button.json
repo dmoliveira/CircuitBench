@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "button-lamp.clean.v1",
+  "board": "uno",
+  "example": "ButtonLamp",
+  "parts": [
+    {"id":"R1","kind":"resistor","pins":["b6","b12"],"value":1000},
+    {"id":"LED1","kind":"led","pins":["d12","d14"],"value":2,"colour":"#ff3529"},
+    {"id":"SW1","kind":"button","pins":["e22","f22","e25","f25"],"value":0.1}
+  ],
+  "wires": [
+    {"id":"W1","pins":["D8","a6"],"colour":"#ffac24"},
+    {"id":"W2","pins":["GND","a14"],"colour":"#37404b"},
+    {"id":"W3","pins":["D2","g22"],"colour":"#54bdec"},
+    {"id":"W4","pins":["GND2","g25"],"colour":"#37404b"}
+  ],
+  "nets":[["D8","b6"],["b12","d12"],["d14","GND"],["D2","e22","f22"],["GND","e25","f25"]],
+  "events":[[100,true],[300,false]],
+  "fault":{"remove":"W2","whilePressed":{"output":1,"amps":0}}
+}

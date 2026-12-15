@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "edition": "01",
+  "targets": [
+    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"generic","time":"instruction","evidence":"proposed"},
+    {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","evidence":"proposed"}
+  ],
+  "acceptance": {
+    "N01":"untested","N02":"untested","D01":"untested","D02":"untested",
+    "A01":"untested","A02":"untested","A03":"untested",
+    "F01":"untested","F02":"untested","F03":"untested","F04":"untested",
+    "E01":"untested","E02":"blocked","B01":"unsupported","B02":"unsupported","R01":"untested"
+  }
+}

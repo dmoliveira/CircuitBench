@@ -1,0 +1,10 @@
+Unloaded and loaded divider
+V1 in 0 DC 5
+R1 in out 10k
+R2 out 0 10k
+R3 in loaded 10k
+R4 loaded 0 10k
+R5 loaded 0 10k
+.op
+.print op v(out) v(loaded)
+.end
