@@ -298,7 +298,7 @@ function App(){
       </div>
     </header>
     {side&&<Parts chosen={tool==='wire'?'wire':kind} onPick={place} close={()=>Side(false)}
-      take={view==='Bench'?(kind,id,x,y)=>{mode('select');if(narrow())Side(false);bench.current?.take(kind,id,x,y)}:undefined}/>}
+      take={view==='Bench'?(kind,id,x,y,touch)=>{mode('select');if(narrow())Side(false);bench.current?.take(kind,id,x,y,touch)}:undefined}/>}
     <section className="workspace">
       <div className="viewRow">
         <button className={'showSide '+(side?'mobileOnly':'')} title="Components" onClick={()=>{Side(!side);if(narrow())Right(false)}}><PanelLeftOpen/></button>

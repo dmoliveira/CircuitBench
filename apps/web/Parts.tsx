@@ -14,7 +14,7 @@ export function Parts({
   close,
 }: {
   onPick: (id: Choice) => void
-  take?: (kind: Kind, id: number, x: number, y: number) => void
+  take?: (kind: Kind, id: number, x: number, y: number, touch: boolean) => void
   chosen?: Choice
   close: () => void
 }) {
@@ -77,7 +77,7 @@ export function Parts({
                         if (!start || !take || start.id !== e.pointerId || id === 'wire') return
                         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return
                         origin.current = undefined
-                        take(id, e.pointerId, e.clientX, e.clientY)
+                        take(id, e.pointerId, e.clientX, e.clientY, e.pointerType === 'touch')
                       }}
                       onLostPointerCapture={() => {
                         origin.current = undefined

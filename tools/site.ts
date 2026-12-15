@@ -1,15 +1,21 @@
-import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
-import {createHash} from 'node:crypto'
-import {lessons} from '../packages/lessons'
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { lessons } from '../packages/lessons'
 
-const site='https://dmoliveira.github.io/CircuitBench/'
-const index=(i:number)=>String(i+1).padStart(2,'0')
-const entries=lessons.map((l,i)=>`<article><small>LAB ${index(i)} · ${l.level}</small>
+const site = 'https://dmoliveira.github.io/CircuitBench/'
+const index = (i: number) => String(i + 1).padStart(2, '0')
+const entries = lessons
+  .map(
+    (l, i) => `<article><small>LAB ${index(i)} · ${l.level}</small>
 <h2>${l.name}</h2><strong>${l.question}</strong><p>${l.test}</p>
 <details><summary>Explain the reading</summary><p>${l.why}</p><p>${l.change}</p></details>
-<a href="../?lab=${i+1}">Open simulation →</a></article>`).join('\n')
-mkdirSync('dist/notebook',{recursive:true})
-writeFileSync('dist/notebook/index.html',`<!doctype html><html lang="en-AU"><head>
+<a href="../?lab=${i + 1}">Open simulation →</a></article>`,
+  )
+  .join('\n')
+mkdirSync('dist/notebook', { recursive: true })
+writeFileSync(
+  'dist/notebook/index.html',
+  `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
 <meta name="description" content="Learn breadboard wiring, Ohm’s law, active-low inputs, PWM and RC timing through 16 guided Arduino electronics experiments.">
@@ -22,10 +28,17 @@ a,summary{color:#7ae5c1;cursor:pointer}details{margin-bottom:24px}article a{marg
 <body><a href="../"><img src="../social.jpg" style="max-width:285px" alt="CircuitBench · back to the electronics lab"></a>
 <h1>Electronics lab notebook</h1><p>Predict, build, measure, explain and modify. Run each Arduino Uno circuit directly in your browser.</p>
 <a href="../#notebook">Open interactive worksheets</a> &nbsp; · &nbsp; <a href="../CircuitBench.ipynb" download>Download the Jupyter notebook</a>
-<main>${entries}</main></body></html>`)
-const md=(source:string)=>({cell_type:'markdown',metadata:{},source:[source]})
-const code=(source:string)=>({cell_type:'code',metadata:{},source:[source],outputs:[],execution_count:null})
-const computations=[
+<main>${entries}</main></body></html>`,
+)
+const md = (source: string) => ({ cell_type: 'markdown', metadata: {}, source: [source] })
+const code = (source: string) => ({
+  cell_type: 'code',
+  metadata: {},
+  source: [source],
+  outputs: [],
+  execution_count: null,
+})
+const computations = [
   'print("Predicted current (mA):", 1000 * (5 - 2) / (1000 + 25 + 10))',
   'print("Same clip:", "a10"[1:] == "e10"[1:] and all(s[0] in "abcde" for s in ("a10","e10")))',
   'for r in [1000, 2000]: print(r, 3000 / (r + 10), "mA")',
@@ -41,40 +54,72 @@ const computations=[
   'print("8N1 frame (ms):", 1000*10/9600)',
   'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
   'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
-  'for supply in [5,3.3]: print(supply,(supply-2)*1000/1035,"mA")'
+  'for supply in [5,3.3]: print(supply,(supply-2)*1000/1035,"mA")',
 ]
-const cells=[md(`# CircuitBench · electronics notebook\n\n[Open the 3D bench](${site}) · Python 3, standard library only. Numerical cells are analytic predictions, not captured hardware measurements.`)]
-lessons.forEach((l,i)=>cells.push(md(`## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i+1}). ${l.test}`),code(computations[i]),md(`**Explain:** ${l.why}\n\n**Modify:** ${l.change}\n\n**My observations:** …`)))
-cells.push(md('## Analyse a trace\n\nExport trace JSON from the scope. Put the file beside this notebook.'),code(`import json, pathlib
+const cells = [
+  md(
+    `# CircuitBench · electronics notebook\n\n[Open the 3D bench](${site}) · Python 3, standard library only. Numerical cells are analytic predictions, not captured hardware measurements.`,
+  ),
+]
+lessons.forEach((l, i) =>
+  cells.push(
+    md(
+      `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}`,
+    ),
+    code(computations[i]),
+    md(`**Explain:** ${l.why}\n\n**Modify:** ${l.change}\n\n**My observations:** …`),
+  ),
+)
+cells.push(
+  md('## Analyse a trace\n\nExport trace JSON from the scope. Put the file beside this notebook.'),
+  code(`import json, pathlib
 trace=pathlib.Path("circuitbench.json")
 if trace.exists():
     for row in json.loads(trace.read_text())["signals"][:25]:
-        print(int(row["tPs"])/1e9, "ms", row["values"].get("D8"),"V",row["values"].get("LED1"),"A")`))
-const notebook=JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{display_name:'Python 3',language:'python',name:'python3'}},cells},null,2)+'\n'
-writeFileSync('dist/CircuitBench.ipynb',notebook)
-if(process.argv.includes('--notebook'))writeFileSync('docs/CircuitBench.ipynb',notebook)
+        print(int(row["tPs"])/1e9, "ms", row["values"].get("D8"),"V",row["values"].get("LED1"),"A")`),
+)
+const notebook =
+  JSON.stringify(
+    {
+      nbformat: 4,
+      nbformat_minor: 4,
+      metadata: { kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' } },
+      cells,
+    },
+    null,
+    2,
+  ) + '\n'
+writeFileSync('dist/CircuitBench.ipynb', notebook)
+if (process.argv.includes('--notebook')) writeFileSync('docs/CircuitBench.ipynb', notebook)
 
-const deps=JSON.parse(readFileSync('package-lock.json','utf8')).packages
-let licences=readFileSync('NOTICE.md','utf8')
-for(const dir of Object.keys(deps)){
-  if(!dir||deps[dir].dev)continue
-  const file=readdirSync(dir).find(k=>/^licen[cs]e(\.|$)/i.test(k))
-  if(!file)throw Error(`Missing licence in ${dir}`)
-  licences+=`\n\n${dir.slice(13)} ${deps[dir].version}\n${readFileSync(`${dir}/${file}`,'utf8')}`
+const deps = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages
+let licences = readFileSync('NOTICE.md', 'utf8')
+for (const dir of Object.keys(deps)) {
+  if (!dir || deps[dir].dev) continue
+  const file = readdirSync(dir).find((k) => /^licen[cs]e(\.|$)/i.test(k))
+  if (!file) throw Error(`Missing licence in ${dir}`)
+  licences += `\n\n${dir.slice(13)} ${deps[dir].version}\n${readFileSync(`${dir}/${file}`, 'utf8')}`
 }
-writeFileSync('dist/ThirdPartyNotices.txt',licences)
-const files=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()&&f.name!=='sw.js')
-  .map(f=>`${f.parentPath}/${f.name}`.replace(/^dist\//,'')).sort()
-const hash=createHash('sha256')
-for(const f of files)hash.update(readFileSync('dist/'+f))
-const version='cb01-'+hash.digest('hex').slice(0,16)
-writeFileSync('dist/sw.js',`const cache=${JSON.stringify(version)},files=${JSON.stringify(files)};
-self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files))));
-self.addEventListener('activate',e=>e.waitUntil(Promise.all([clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cb01-')&&k!==cache).map(k=>caches.delete(k))))])));
+writeFileSync('dist/ThirdPartyNotices.txt', licences)
+const files = readdirSync('dist', { recursive: true, withFileTypes: true })
+  .filter((f) => f.isFile() && f.name !== 'sw.js')
+  .map((f) => `${f.parentPath}/${f.name}`.replace(/^dist\//, ''))
+  .sort()
+const hash = createHash('sha256')
+for (const f of files) hash.update(readFileSync('dist/' + f))
+const version = 'cb01-' + hash.digest('hex').slice(0, 16)
+writeFileSync(
+  'dist/sw.js',
+  `const cache=${JSON.stringify(version)},files=${JSON.stringify(files)};
+self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(Promise.all([clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cb01-')&&k!==cache).slice(0,-1).map(k=>caches.delete(k))))])));
 self.addEventListener('fetch',e=>{
   const url=new URL(e.request.url)
   if(e.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return
   if(url.pathname.endsWith('/'))url.pathname+='index.html'
   url.search=''
-  e.respondWith(caches.open(cache).then(c=>c.match(url.href)).then(hit=>hit||fetch(e.request)))
-});`)
+  // A still-open lab may need a lazy, content-hashed chunk from the prior deployment.
+  e.respondWith(caches.open(cache).then(c=>c.match(url.href)).then(async hit=>hit||
+    (url.pathname.includes('/assets/')&&await caches.match(url.href))||fetch(e.request)))
+});`,
+)

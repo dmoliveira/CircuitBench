@@ -42,10 +42,10 @@ The notebook includes predictions, explanations, modifications, printable worksh
 
 ## 🛠️ Build your own
 
-- **Place:** drag a part to a strip, or select it and choose the first hole. `R` rotates the footprint. Switch to the blank bench from the project menu.
-- **Connect:** press `W`, choose two sockets and click empty space for optional bends. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
+- **Place:** drag from the drawer or lift an existing part. Check the lead labels, then release. `R` rotates, the arrow keys nudge a selection and `Esc` puts a lifted part back. On touchscreens, a magnified guide shows the holes under your finger.
+- **Connect:** press `W`, choose two sockets and click empty space for optional bends. Pull either plug to move a connection. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
 - **Measure:** select a pin, probe two points, set the scope timebase, click two cursors or export a logic trace as VCD. Open **Advanced** for rising-edge capture and model details.
-- **Navigate:** drag the mat to pan, right-drag to orbit, scroll to zoom and press `Home` to fit. `Esc` cancels placement. Undo rewires the circuit without rewinding the CPU.
+- **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
 
 | Available parts | Behaviour |
@@ -73,6 +73,8 @@ npm run dev
 ```
 
 Use Node.js 26.15 and npm 11.21 for the tested toolchain. `npm test` runs numerical, topology and real firmware tests. `npm run build` produces `dist/`; `npm run preview` serves it locally. GitHub Actions tests and publishes `main` to Pages. No paid simulator, account or physical board is needed.
+
+For browser checks, run `npx playwright install chromium --only-shell` once, then `npm run build` and `npm run e2e`. The suite exercises the production build with mouse, touch and keyboard input. [Local compiler and native C3 checks](apps/companion/) require the companion.
 
 ## 🔬 Reproduce or contribute
 

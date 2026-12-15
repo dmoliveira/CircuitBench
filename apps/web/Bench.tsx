@@ -29,9 +29,12 @@ import {
 import type { Frame } from '../../packages/runtime'
 import { potential } from '../../packages/electrical'
 import { lift, preview, type Action, type Preview, type Point2 } from './manipulation'
+import PlacementLens from './PlacementLens'
 
 export type Tool = 'select' | 'pan' | 'wire' | 'probe' | 'orbit'
-export type BenchHandle = { take: (kind: Kind, id: number, x: number, y: number) => void }
+export type BenchHandle = {
+  take: (kind: Kind, id: number, x: number, y: number, touch: boolean) => void
+}
 type Props = {
   ref: Ref<BenchHandle>
   c: Circuit
@@ -68,7 +71,11 @@ type Gesture = {
   target?: string
   socket?: string
   held?: string
+  touch?: boolean
 }
+type Pinch = { fingers: Map<number, Point2>; anchor: number[]; distance: number; cam: Camera }
+const middle = (a: Point2, b: Point2) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+const distance = (a: Point2, b: Point2) => Math.hypot(a.x - b.x, a.y - b.y)
 
 export default function Bench(props: Props) {
   const {
@@ -98,6 +105,8 @@ export default function Bench(props: Props) {
     [hint, Hint] = useState('')
   const gesture = useRef<Gesture | undefined>(undefined),
     [motion, Motion] = useState<Preview>()
+  const pinch = useRef<Pinch | undefined>(undefined)
+  const [touch, Touch] = useState(false)
   const projection = useMemo(() => project(w, h, camera), [w, h, camera])
   const { xy, scale } = projection
   const candidate = useMemo(
@@ -191,6 +200,13 @@ export default function Bench(props: Props) {
     return { x: clientX - r.left, y: clientY - r.top }
   }
   const point = (e: PointerEvent) => local(e.clientX, e.clientY)
+  function zoom(cam: Camera, amount: number, p: Point2, anchor: number[]) {
+    const next = { ...cam, zoom: Math.min(5, Math.max(0.48, amount)) }
+    const q = project(w, h, next).xy([anchor[0], anchor[1], 5])
+    next.dx += p.x - q.x
+    next.dy += p.y - q.y
+    move(next)
+  }
   function nearest({ x, y }: Point2) {
     let closest = '',
       dist = Math.max(6, scale * 1.29)
@@ -212,6 +228,11 @@ export default function Bench(props: Props) {
   function cancel() {
     const d = gesture.current
     gesture.current = undefined
+    const fingers = pinch.current?.fingers
+    pinch.current = undefined
+    fingers?.forEach((_, id) => {
+      if (surface.current?.hasPointerCapture(id)) surface.current.releasePointerCapture(id)
+    })
     if (d?.held) press(d.held, false)
     if (d && surface.current?.hasPointerCapture(d.id)) surface.current.releasePointerCapture(d.id)
     Motion(undefined)
@@ -231,11 +252,12 @@ export default function Bench(props: Props) {
     props.setHover(next.pins.join(' → '))
   }
   useImperativeHandle(props.ref, () => ({
-    take(kind, id, x, y) {
-      if (gesture.current) return
+    take(kind, id, x, y, touch) {
+      if (gesture.current || pinch.current) return
       const start = local(x, y)
+      Touch(touch)
       surface.current!.setPointerCapture(id)
-      const d = { id, start, last: start, active: true, action: lift(t, component(c, kind)) }
+      const d = { id, start, last: start, active: true, action: lift(t, component(c, kind)), touch }
       gesture.current = d
       show(d)
     },
@@ -270,10 +292,39 @@ export default function Bench(props: Props) {
   )
 
   function down(e: PointerEvent<SVGSVGElement>) {
-    if (gesture.current || !e.isPrimary) return
+    if (pinch.current) return
     const start = point(e)
+    const first = gesture.current
+    if (first?.touch && e.pointerType === 'touch' && first.id !== e.pointerId) {
+      const mid = middle(first.last, start)
+      const anchor = projection.ground(mid.x, mid.y, 5)
+      if (!anchor) return
+      if (first.held) press(first.held, false)
+      gesture.current = undefined
+      Motion(undefined)
+      clear()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      pinch.current = {
+        fingers: new Map([
+          [first.id, first.last],
+          [e.pointerId, start],
+        ]),
+        distance: Math.max(1, distance(first.last, start)),
+        anchor,
+        cam: camera,
+      }
+      return
+    }
+    if (first || !e.isPrimary) return
     const { id: target, end, board } = (e.target as SVGElement).dataset
-    const d: Gesture = { id: e.pointerId, start, last: start, active: false }
+    const d: Gesture = {
+      id: e.pointerId,
+      start,
+      last: start,
+      active: false,
+      touch: e.pointerType === 'touch',
+    }
+    Touch(!!d.touch)
     gesture.current = d
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tool === 'pan' || tool === 'orbit' || e.button === 1 || e.button === 2) {
@@ -306,8 +357,17 @@ export default function Bench(props: Props) {
   function pointerMove(e: PointerEvent<SVGSVGElement>) {
     const d = gesture.current
     const p = point(e)
+    const multi = pinch.current
+    if (multi) {
+      if (!multi.fingers.has(e.pointerId)) return
+      multi.fingers.set(e.pointerId, p)
+      const [a, b] = multi.fingers.values()
+      zoom(multi.cam, (multi.cam.zoom * distance(a, b)) / multi.distance, middle(a, b), multi.anchor)
+      return
+    }
     if (!d) {
       if (e.pointerType === 'touch') return
+      Touch(false)
       const { id: target, end, board } = (e.target as SVGElement).dataset
       const pin = nearest(p)
       M(p)
@@ -331,7 +391,7 @@ export default function Bench(props: Props) {
     if (d.id !== e.pointerId) return
     const x = p.x - d.start.x,
       y = p.y - d.start.y
-    if (!d.active && Math.hypot(x, y) < (e.pointerType === 'touch' ? 5 : 3)) return
+    if (!d.active && Math.hypot(x, y) < (d.held ? Math.max(9, scale * 3) : d.touch ? 5 : 3)) return
     d.active = true
     d.last = p
     if (d.cam) {
@@ -348,6 +408,10 @@ export default function Bench(props: Props) {
     } else show(d)
   }
   function up(e: PointerEvent<SVGSVGElement>) {
+    if (pinch.current?.fingers.has(e.pointerId)) {
+      cancel()
+      return
+    }
     const d = gesture.current
     if (!d || d.id !== e.pointerId) return
     const at = point(e)
@@ -389,6 +453,7 @@ export default function Bench(props: Props) {
       : []
   const strips = new Set(drag?.pins.map((id) => pose.holes[id].strip))
   const colourMark = drag?.error ? '#ff846b' : drag?.warning ? '#ffc04e' : '#7ae5c1'
+  const lens = !!(drag && touch && drag.pins.length && h > 300)
   const [bx, by] = pose.layout?.breadboard ?? [0, 0],
     [tx, ty] = pose.layout?.controller ?? [0, 0]
   function polygon(x: number, y: number, z: number, width: number, height: number) {
@@ -413,19 +478,10 @@ export default function Bench(props: Props) {
         viewBox={`0 0 ${w} ${h}`}
         onContextMenu={(e) => e.preventDefault()}
         onWheel={(e) => {
-          if (gesture.current) return
+          if (gesture.current || pinch.current) return
           const p = local(e.clientX, e.clientY),
             g = projection.ground(p.x, p.y, 5)
-          const next = {
-            ...camera,
-            zoom: Math.min(5, Math.max(0.48, camera.zoom * Math.exp(-e.deltaY * 0.0015))),
-          }
-          if (g) {
-            const q = project(w, h, next).xy([g[0], g[1], 5])
-            next.dx += p.x - q.x
-            next.dy += p.y - q.y
-          }
-          move(next)
+          if (g) zoom(camera, camera.zoom * Math.exp(-e.deltaY * 0.0015), p, g)
         }}
         onPointerDown={down}
         onPointerMove={pointerMove}
@@ -434,10 +490,10 @@ export default function Bench(props: Props) {
           if (!gesture.current) clear()
         }}
         onPointerCancel={(e) => {
-          if (gesture.current?.id === e.pointerId) cancel()
+          if (gesture.current?.id === e.pointerId || pinch.current?.fingers.has(e.pointerId)) cancel()
         }}
         onLostPointerCapture={(e) => {
-          if (gesture.current?.id === e.pointerId) cancel()
+          if (gesture.current?.id === e.pointerId || pinch.current?.fingers.has(e.pointerId)) cancel()
         }}
       >
         <g pointerEvents={selectMode ? 'auto' : 'none'}>
@@ -650,12 +706,23 @@ export default function Bench(props: Props) {
           role="status"
           style={{
             left: Math.max(Math.min(133, w / 2), Math.min(w - 133, mouse.x)),
-            top: mouse.y < 89 ? mouse.y + 52 : mouse.y - 84,
+            top: lens
+              ? mouse.y < 202
+                ? mouse.y + 55
+                : mouse.y - 197
+              : mouse.y < 89
+                ? mouse.y + 52
+                : mouse.y - 84,
             borderColor: colourMark,
           }}
         >
+          {lens && <PlacementLens drag={drag} t={t} colour={colourMark} />}
           <b style={{ color: colourMark }}>{drag.title}</b>
-          {(drag.note || drag.error) && <span>{drag.error ?? drag.note}</span>}
+          {(drag.note || drag.error) && (
+            <span>
+              {drag.error ?? (touch && drag.note === 'R · rotate' ? 'Release to seat' : drag.note)}
+            </span>
+          )}
         </div>
       ) : (
         mouse &&
