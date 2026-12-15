@@ -27,7 +27,29 @@ const code = (source: string) => ({
   execution_count: null,
 })
 const computations = [
-  'print("Predicted current (mA):", 1000 * (5 - 2) / (1000 + 25 + 10))',
+  `# Lab 01 · Optional: Lab guide → Check my circuit → Check JSON
+import json, pathlib
+for ohms in (1000, 2000):
+    print(f"{ohms} Ω → predicted LED current {3000/(ohms+25+10):.3f} mA")
+
+report = pathlib.Path("CircuitBench-lamp-check.json")
+if report.exists():
+    check = json.loads(report.read_text())
+    if check.get("schema") != "circuitbench.lamp-check/1":
+        raise ValueError("Use the Check JSON download, not a scope trace.")
+    ticks_per_us = check["clockHz"]/1e6
+    print("HEX SHA-256:", check["hexSha256"])
+    for run in check["attempts"]:
+        print(run["name"], "·", run.get("issue") or " → ".join(["D8", *run["through"], "GND"]))
+        for event in run["changes"]:
+            slip = event["applied"] - round(event["ms"] * 1000 * ticks_per_us)
+            delay = "no qualifying edge"
+            if "response" in event:
+                delay = f'{(event["response"] - event["applied"])/ticks_per_us:g} µs'
+            off = "" if "disconnectedAmps" not in event else f'; D8 disconnected: {event["disconnectedAmps"]*1e6:.3f} µA'
+            print(f'  {event["ms"]} ms (+{slip} ticks): D2 {event["input"]}, D8 {event["output"]}, {delay}, {1000*event["amps"]:.3f} mA{off}')
+else:
+    print("Put CircuitBench-lamp-check.json beside this notebook to compare response times.")`,
   `# Metal clips join rows a–e or f–j. Each rail is split after column 15.
 def clip(s):
     if s[0] in 'TB':

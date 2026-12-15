@@ -35,7 +35,8 @@ export const lessons: Lesson[] = [
     question: 'Can you make the LED follow the button?',
     test: 'Hold the pushbutton. Compare D2, D8 and the LED current, then release it.',
     why: 'The input is active low: the internal pull-up holds D2 high until the closed button connects it to ground. The sketch then drives D8 high.',
-    change: 'Disconnect W2, run and hold the button again. Where can the current return?',
+    change:
+      'Choose Check my circuit in the Lab guide. Disconnect W2 and repeat. Can the D8 timing stay the same while the LED goes dark? Undo and check again.',
   },
   {
     key: 'empty',
@@ -73,7 +74,8 @@ export const lessons: Lesson[] = [
     predict: 'Would zero current prove a wire is missing? What else could leave the LED dark?',
     test: 'Run the starter and hold the switch. Compare a14 with ground. In Diagnostics, tap either lead to measure it, or probe across the LED.',
     why: 'A floating cathode has no defined voltage. A reversed LED has a negative anode-to-cathode voltage. Bypassing the LED on a single strip gives 0 V even though the resistor still carries current.',
-    change: 'Repair the starter with a jumper from GND to a14. Compare with the four notebook replays.',
+    change:
+      'Repair the starter with a jumper from GND to a14. In Diagnostics, use Check repair to try a single and a double press. Log the result, undo the repair and compare.',
   },
   {
     key: 'divider',

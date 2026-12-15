@@ -48,6 +48,17 @@ At **100 ms from reset**, SW1 conducts about 166.67 µA and D2 falls. D8 rises *
 
 </details>
 
+## Check my circuit
+
+Use **Lab guide → Check my circuit** in [01 · Button & LED](https://dmoliveira.github.io/CircuitBench/?lab=1) or **Diagnostics → Check repair** in [04 · Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4). During a mystery, first choose a diagnosis. You can also start on the [blank bench](https://dmoliveira.github.io/CircuitBench/?lab=2) and add a pushbutton, an LED and resistors. Use D2 for the active-low input and D8 for the output. The check uses the loaded Uno application even when the bench is off. Save source edits by compiling or importing the matching application HEX before checking.
+
+1. **Predict** which column will change when you remove the LED return. Pause your bench, run the check, and select **Log check**. Close it to return to your own capture.
+2. **Compare** the first press with the double press. Why isn't the response delay always 9.875 µs? The loop polls D2 at different points in each run. A [timer-only sketch](../tests/fixtures/timed-lamp.S) that never reads D2 can match the first pair of times. Import its [test HEX](../tests/fixtures/timed-lamp.hex) in Code and explain the second result. **Restore example** returns to ButtonLamp.
+3. **Modify** the wiring. Try the resistor on the cathode side, or two 1 kΩ resistors in series. For the latter expect `3 / (25 + 2000 + 10)` A, about **1.474 mA**. Repeat with a missing return and repair it. The check accepts electrically equivalent placements and reports the first failed condition in each run.
+4. **Analyse.** Download **Check JSON** beside the [Jupyter workbook](CircuitBench.ipynb). Run the lab 01 cell to compare applied and requested times, edge delays, current and the result of disconnecting D8. Keep a `.cbench` file alongside it to reproduce your wiring and firmware. Logging a check does not mark a worksheet reviewed.
+
+See the [measurement rules and limits](models.md#button-and-led-check). This short exercise expects clean contacts and a fast response; a deliberate 20 ms debounce delay belongs in lab 09.
+
 ## Interrupt practical
 
 **[28 · Polling vs interrupts](https://dmoliveira.github.io/CircuitBench/?lab=28)** · [Six replays](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) · [Print the two traces](images/interrupts.webp) · [Circuit and pin map](models.md#busyturns)

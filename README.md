@@ -24,7 +24,7 @@
 1. [Open the prewired bench](https://dmoliveira.github.io/CircuitBench/?lab=1), click **Run** and hold **Space** or the black pushbutton.
 2. Watch D2 fall, then D8 rise. The red LED draws about **2.899 mA**. Release the button and check the serial monitor.
 3. Pause, select the upper dark ground lead **W2** and choose **Disconnect wire**. Resume and press again. D8 still goes high, but the LED current is **0 mA**. Where can the current return?
-4. Undo the edit, run and try again. Switch to **Schematic** to follow the same connections without the physical layout.
+4. Choose **Lab guide → Check my circuit**. Undo the edit and check again. The single and double press tests run your compiled sketch on copies of your wiring. Compare the delay and current for each press.
 
 [![CircuitBench running the ButtonLamp firmware, with live D2 and D8 scope traces](docs/images/bench.webp)](https://dmoliveira.github.io/CircuitBench/)
 
@@ -52,6 +52,7 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 1. In **Diagnostics**, choose **Probe** to put the red tip on the anode and the black tip on the cathode. Compare **R1 current** with **LED1 current**.
 2. Return to **Diagnostics**. Choose a diagnosis, then **Log reading**. Use **Replays** to open the next mystery. Which dark LED still has current flowing through its resistor?
 3. Tap **D2 ↓ to D8 ↑**. The logic analyser puts both cursors on the measured edges. Does a change in the wiring change this interval?
+4. Repair the circuit and select **Diagnostics → Check repair**. A passing design needs a conducting path through a resistor and the LED on every press. **Log check** saves the results to your worksheet. [Analyse the check JSON in Python](docs/teaching.md#check-my-circuit).
 
 <details>
 <summary>Reveal the four measured circuits and the instructor key</summary>
