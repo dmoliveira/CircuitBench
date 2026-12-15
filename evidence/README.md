@@ -30,6 +30,12 @@ node_modules/.bin/tsx tools/compare.ts
 
 **Timing regression.** The original coupled RC sampler rearmed its deadline from the *next* instruction boundary. At cycle 16000 the last reading was from 15860 (3.135268 V), even though the standalone solver passed A03. The runtime now integrates on the absolute 160-cycle grid with additional shorter intervals at drive changes. The running `ReadA0` fixture measures 3.151444 V at cycle 16000, 4.965463 V at cycle 80000. Changes below 10⁻⁹ V/A between retained samples are coalesced for display; the full solver still advances. `tests/runtime.test.ts` guards the time and initial trace.
 
+## Cycle 4 · direct manipulation
+
+The [movement checks](../e2e/movement.pw.ts) drive real pointer events against a production build. [0227f39](https://github.com/dmoliveira/CircuitBench/actions/runs/49520680956) was checked on Pages: the LED dropped on d17/d19, and Undo restored 2.899 mA with the button held. [017a154](https://github.com/dmoliveira/CircuitBench/actions/runs/49522132415) adds a grouped move: moving SW1 six pitches left with Shift changes its four leads and the breadboard ends of W3/W4 together. Pressing the moved switch produced 0 V on D2, 4.93 V on D8 and 2.899 mA through LED1. The [animated recording](../docs/images/move.webp) comes from that interaction, with a ring marking the pointer.
+
+The snap grid uses actual socket coordinates. It rejects occupied holes and incomplete footprints and warns about a shared conductor. It does not model insertion force, wire strain, full body collision or mechanical wear. Only jumper ends on the same physical strips can follow a part. An ordinary move leaves jumpers seated. The touch test uses Chromium's emulated touch events at 390 × 844.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

@@ -49,6 +49,14 @@ The notebook includes predictions, explanations, modifications, printable worksh
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
 
+<details>
+<summary>🎬 Watch a switch move with its jumpers, then power the LED</summary>
+
+![Shift-dragging the four-leg pushbutton moves its two jumper ends to the new strips. Pressing it lights the LED.](docs/images/move.webp)
+
+[Try this circuit](https://dmoliveira.github.io/CircuitBench/?lab=1) · [How the gesture was recorded](tools/movement.mjs)
+</details>
+
 | Available parts | Behaviour |
 | --- | --- |
 | Resistor, potentiometer, capacitor | Loaded nodal network, adjustable track, backward Euler history |
