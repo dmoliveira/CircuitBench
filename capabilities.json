@@ -2,7 +2,7 @@
   "schema": 1,
   "edition": "01",
   "targets": [
-    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"linear DC, piecewise diodes, backward Euler","time":"instruction","evidence":"ButtonLamp, toggle and Echo bytes compared with simavr 1.7; UART timing differs","engine":"avr8js 0.21.1","manifest":"fixtures/firmware/manifest.json"},
+    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"linear DC, piecewise diodes, backward Euler","time":"instruction","evidence":"ButtonLamp, toggle, Echo and CountTurns compared with simavr 1.7; UART timing differs","engine":"avr8js 0.21.1","manifest":"fixtures/firmware/manifest.json"},
     {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","evidence":"teaching fixture implemented"},
     {"id":"esp32-c3.qemu","firmware":"ConsoleC3","electrical":"none","time":"icount 3","engine":"esp_develop_9.2.2_20261109","evidence":"evidence/c3.log"},
     {"id":"esp32-c3.qemu.cb01","firmware":"PadC3","electrical":"IO5 external low/release and IO4 GPIO output only","time":"icount 3, uncalibrated","engine":"7411393 plus qemu-7411393.patch","evidence":"evidence/c3-pads.jsonl"}
@@ -14,6 +14,7 @@
     "E01":"pass","E02":"inconclusive","B01":"pass","B02":"pass","R01":"pass"
   },
   "evidence": {
+    "CB-Q24": {"target":"uno-r3.atmega328p","scope":"CountTurns polling D2/D3, passive Gray code decode, clean and bouncing turns, reversals, wiring faults","level":"reference compared","reference":"libsigrokdecode 0.5.3 graycode, 97991a3; simavr v1.7","difference":"All 274 raw and 146 filtered increments, counts and ticks matched sigrok. All 364 UART bytes and 46 D8 levels matched simavr; callbacks differed by up to 704 and 191 ticks respectively.","record":"evidence/encoder.jsonl"},
     "B01": {"target":"uno-r3.atmega328p","scope":"ShiftLab GPIO, CB8, active-low CS, 8-bit words, modes 0–3, both bit orders; excludes hardware SPI peripheral timing","level":"reference compared","reference":"libsigrokdecode 0.5.3 SPI decoder, 97991a3","difference":"All 16 select edges, 192 sample ticks and 24 byte pairs matched on the same wire captures.","record":"evidence/spi.jsonl"},
     "B02": {"target":"uno-r3.atmega328p","scope":"ThermoBus GPIO, CB-T, single controller, 7-bit address, external pull-ups; excludes hardware TWI, stretching and arbitration","level":"reference compared","reference":"libsigrokdecode 0.5.3 I²C decoder, 97991a3","difference":"414 sample ticks and 46 byte/acknowledgement pairs matched. Missing, unpowered and wrong-address sensors produced address NACKs and no reading.","record":"evidence/i2c.jsonl"},
     "F03": {"target":"uno-r3.atmega328p","scope":"Dial on D9, Timer1 mode 1, /64, steady compare 1, 64, 128, 192, 254 and analogWrite endpoints 0 and 255","level":"reference compared","reference":"DS40002061B tables 16-3/4; SimulAVR ATmega328 32985f7; simavr v1.7 for endpoint checks","difference":"Period and high intervals within 3 ticks; PWM edges 26–29 ticks later than SimulAVR. simavr lacks this PWM mode; SimulAVR ADC overflows at exactly 5 V.","record":"evidence/pwm.jsonl"},

@@ -6,7 +6,7 @@
 * [Arduino AVR variant 1.8.7](https://github.com/arduino/ArduinoCore-avr/blob/1.8.7/variants/standard/pins_arduino.h) · D0–7 = PD0–7, D8–13 = PB0–5, A0–5 = PC0–5. SDA/SCL alias A4/A5. 32 KiB flash with 512 B reserved, 2 KiB SRAM. External pin samples go to port inputs. AVR8js output reads follow its port latch; an electrically contested output is labelled X separately.
 * [C3 DevKitM-1 guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) · v1 header block J1/J3, retrieved 2026-12-15. Header order from the tables, approximate carrier dimensions. TX/RX are console labels. GPIO2/8/9 are strap pins, 8 shares an addressable pixel, 18/19 share USB, 4/5 share JTAG. The hosted teaching API assumes ordinary GPIO and no debugger. No pixel, boot strap, radio or peripheral emulation in the interpreter.
 * CB-400 teaching board: 2.54 mm pitch, separate a–e and f–j strips, 25 sockets per bus with each sixth position omitted and a split after column 15. Only explicit jumpers join metal. A jumper or component leg occupies exactly one socket. Contact groups [0,1] and [2,3] are internally joined on the four-leg tactile switch.
-* A two-pole DIP uses two **independent** switches: bit 0 joins 1A–1B, bit 1 joins 2A–2B. A toggle has a single pair. Both latch, with an open circuit when off and the configured resistance when closed. Only the pushbutton has a bounce option. A trace records the second DIP branch as `DS1B` and green and blue currents as `RGB1G` and `RGB1B`. The bare component ID denotes the first branch.
+* A two-pole DIP uses two **independent** switches: bit 0 joins 1A–1B, bit 1 joins 2A–2B. A toggle has a single pair. Both latch, with an open circuit when off and the configured resistance when closed. The pushbutton and rotary encoder have separate bounce settings. A trace records the second DIP branch as `DS1B` and green and blue currents as `RGB1G` and `RGB1B`. The bare component ID denotes the first branch.
 
 ## Electrical assumptions
 
@@ -17,6 +17,26 @@ Generic red LED: `I = max(0, (Va − Vk − 2 V)/10 Ω)`; RGB green/blue use 2.9
 Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is zero. Nominal step 10 µs on an absolute grid. The CPU samples at the first instruction boundary at or after a deadline. There is no sub-instruction threshold interpolation. Edits pause the CPU and clear capacitor history. A failed solve stops the run. The KCL residual threshold is 10⁻⁷ A. The multimeter does not load the circuit.
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses.
+
+## CB-Q24 rotary encoder
+
+The [CB-Q24](../packages/topology/encoder.ts) is a three-terminal incremental teaching encoder, 5.08 mm between pins. A gold dot identifies the A end. In [lab 27](https://dmoliveira.github.io/CircuitBench/?lab=27), A at e8 connects to D2 via W1, COM at e10 to GND via W3, B at e12 to D3 via W2. Two independent contacts each conduct through the selected resistance (default 0.1 Ω). Positive branch currents `ENC1` and `ENC1B` run from A and B towards COM. With both closed an unpowered meter sees 0.2 Ω between A and B. There is no internal power source or pull-up.
+
+| Clockwise step | A contact | B contact | A:B with pull-ups and grounded COM |
+| ---: | --- | --- | --- |
+| 0 | Open | Open | `11` |
+| 1 | Closed | Open | `01` |
+| 2 | Closed | Closed | `00` |
+| 3 | Open | Closed | `10` |
+| 4 | Open | Open | `11` |
+
+**Motion.** One click is 15°, one phase is 3.75°. The effective brush index wraps at 96. A powered turn queues relative steps, one every 4 ms, starting 4 ms after the command or previous queued step. The queue holds at most one revolution per device. Optional chatter returns to the previous position at +80 and +380 µs, and to the new one at +240 and +600 µs. All transitions apply at instruction boundaries. The pointer indicates the effective contact position. This deterministic schedule is for studying bounce, not a fit to a commercial encoder's speed, force, wear or noise.
+
+**Paused operation.** A turn advances to 4 ms after its last nominal step, unless an armed trigger stops it earlier. The final light exposure covers the last millisecond so the previous LED state does not persist after a long turn. A live electrical edit cancels pending motion. With power off the controls set the starting angle without advancing time. Replay stores each applied position, including chatter, rather than replaying pointer gestures.
+
+**Sketch versus instrument.** [CountTurns](../fixtures/firmware/CountTurns/CountTurns.ino) enables the two input pull-ups and polls both PD2 and PD3 in one read of `PIND`. It uses `micros()` to wait for 1 ms of apparent stability. It accumulates signed quarter-steps, prints on ±4, and drives D8 high for odd counts. A simultaneous two-bit jump clears the partial count and prints `SKIP`. The sketch cannot observe an excursion between polls. Its count starts at zero regardless of the initial shaft angle.
+
+The [passive decoder](../packages/instruments/quadrature.ts) uses the last two probe levels per recorded tick. It displays signed quarter-steps over the retained trace. `X` or `Z` breaks the sequence; the next definite pair establishes a new baseline. Opposite states have no direction and add zero. **1 ms stable** filters the pair using exactly 16,000 ticks, independent of polling. Each marker stays at the start of its qualifying interval. A signed sum divided by four is observed motion in clicks, not the firmware counter or absolute angle. [Independent comparisons](../evidence/#cycle-20--rotary-encoder)
 
 ## CB-7 display
 

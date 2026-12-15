@@ -285,6 +285,37 @@ node_modules/.bin/tsx tools/classroom.ts
 
 Two builds on the same machine with Playwright 1.66.0 produced identical ZIPs. PDF rendering depends on the Chromium version and system fonts. All 16 inner project entries and four traces matched the original release, independently of archive timestamps and updated teaching materials. The current notebook passed `nbformat` validation and all 27 Python cells ran with no data files, a single faulty capture, and both classroom pairs.
 
+## Cycle 20 · Rotary encoder
+
+[Lab 27](https://dmoliveira.github.io/CircuitBench/?lab=27) · [Raw records](encoder.jsonl) · [Fixture](../tools/encoder.ts) · [Model](../docs/models.md#cb-q24-rotary-encoder) · [Uno sketch](../fixtures/firmware/CountTurns/CountTurns.ino)
+
+Each run starts with a fresh Uno, 16 MHz, no bootloader, A on D2, B on D3 and both pull-ups enabled by the sketch. At tick 16,000 the wires read `11`. `motion` is a queue of signed quarter-steps requested at that instant, with one step due every 64,000 ticks. Capture ends one step interval after the last nominal change. Both engines load the same 2,564 flash bytes, SHA-256 `93e939d37a3b3c182d3bc153dcb394335c30720bd7b697c8e5f96683bb401e3f`.
+
+| Cold boots | Raw changes per run | Held ≥1 ms | Net steps | Serial after `READY 0` |
+| --- | ---: | ---: | ---: | --- |
+| CW / CCW | 4 | 4 | +4 / −4 | `CW 1` / `CCW -1` |
+| Same directions, bounce | 20 | 4 | +4 / −4 | Same |
+| Backtrack `+2 −1 −5 +8 −2`, bounce | 90 | 18 | +2 | `CCW -1`, `CW 0`, `CW 1` |
+| Full turn | 96 | 96 | +96 | `CW 1` through `CW 24` |
+| CW with W1/W2 swapped, clean / bounce | 4 / 20 | 4 | −4 | `CCW -1` |
+| Open A / open B | 2 | 2 | 0 | None |
+| Open COM | 0 | 0 | 0 | None |
+| A and B shorted, clean / bounce | 2 / 10 | 2 | 0 | `SKIP` twice |
+
+**Wire observation.** `levels` contains `[tick, D2, D3]`, including the initial reading. The [API v3 runner](../tools/sigrok-encoder.py) passes D2 as bit 0, D3 as bit 1 to the [upstream Gray code decoder](https://github.com/sigrokproject/libsigrokdecode/blob/97991a3919da6a07c4c87308ae66fb441bd512e3/decoders/graycode/pd.py). It verifies the decoder and `srdhelper` hashes, and reads the decoder's increment and count before each subsequent wait, including the last. For the second pass Python independently selects complete intervals lasting at least 16,000 ticks and merges equal levels. `observed` and `sigrok` each contain `[tick, increment, running count]`. Here `2` encodes an ambiguous half-cycle (±π), counted as zero. The UI and CSV show `SKIP`.
+
+**All 274 raw and 146 filtered records matched exactly**, including 12 and 4 ambiguous transitions respectively. This tests decoding of known two-state signals. The [model tests](../tests/encoder.test.ts) cover floating gaps, same-tick changes and the hold boundary separately. Stable values are stamped at the start of the qualifying interval, not the time a decoder can first confirm them.
+
+**Firmware observation.** The [simavr harness](../fixtures/references/encoder.c) receives just the end tick and the measured input levels. It verifies both pull-ups, applies each pair before executing another instruction and reads back PIND. `simavr.levels` stores actual ticks. All **287 input pairs** matched, applied 0–3 ticks after the requested times. Both engines produced identical sequences of **364 UART bytes and 46 D8 levels**, including D8's initial low at each reset. Each `uart` or `d8` entry keeps `[tick, value]`. Maximum absolute differences were **704 ticks** for a transmit callback and **191 ticks** for D8. For the bouncing CW click the final B rise is at 281,600; D8 rises at 297,784 in CircuitBench and 297,956 in simavr. Polling phase and UART scheduling differ. This comparison does not calibrate real contact bounce, interrupt latency or UART bit timing.
+
+Use the built simavr v1.7 `simavr/` directory from cycle 1 and the libsigrokdecode 0.5.3 checkout from cycle 16:
+
+```sh
+mkdir -p build
+cc -O2 fixtures/references/encoder.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(pkg-config --cflags --libs libelf) -o build/encoder-ref
+SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/encoder.ts
+```
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
