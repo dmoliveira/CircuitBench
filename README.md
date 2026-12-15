@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_24_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_25_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -35,7 +35,7 @@
 | 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
-| 🔬 Digital systems | [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) · [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) | UART writes, bit order and sampling edges |
+| 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
 Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
@@ -64,6 +64,16 @@ Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and p
 </details>
 
 **Next challenge:** in [Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18), read two switches through A0. Why can the meter show **2.50 V** while the serial monitor shows **511** instead of 512?
+
+## 🌡️ When is an I²C NACK good news?
+
+[![Lab 25: the same I2C address with the sensor fitted and removed. At tick 7428 SDA measures 26.46 mV for ACK or 5 V for NACK.](docs/images/i2c.webp)](https://dmoliveira.github.io/CircuitBench/?lab=25)
+
+1. Open the [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) in **Guided** mode. Step **1 ms** twice. The sensor acknowledges `0x48 W`. Tap the last byte, `80 NACK`: the **Uno** is ending its read. `80` means the first temperature conversion is still in progress.
+2. Press **Run**. Choose **Latest**, then **U1 · Set ambient → −20** in the lab guide. The wire byte `EC` means **−20 °C**. Check the [Uno sketch](fixtures/firmware/ThermoBus/ThermoBus.ino) and its serial output.
+3. Close **S1**. The NACK now comes **after the address**, with no reading. Close **DS1.1** so the controller follows the sensor to `0x49`. Can you explain the voltage on clock nine?
+
+[Instructor practical](docs/teaching.md#i2c-practical) · [Register map](docs/models.md#cb-t-thermometer) · [Compare 414 samples with sigrok](evidence/#cycle-17--wire-level-i2c)
 
 ## 🔁 Why does an SPI reply arrive one byte late?
 
@@ -138,6 +148,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 | Pushbutton, toggle, two-way DIP switch | Contact pairs, finite closed resistance, optional repeatable bounce |
 | Photoresistor, thermistor | Adjustable light and temperature with explicit generic transfer laws |
 | [CB8 SPI shift register](docs/models.md#cb8-shift-register) | Eight-pin teaching IC with editable preload, phase and polarity straps, and a MISO driver that releases the bus |
+| [CB-T I²C thermometer](docs/models.md#cb-t-thermometer) | Open-drain SDA, address strap, 10 ms conversions, signed temperature and ID registers |
 
 ## 💾 Pick up where you left off
 
@@ -153,7 +164,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 ## ⚙️ Firmware and physics
 
-**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Eight sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Nine sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
 **ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 

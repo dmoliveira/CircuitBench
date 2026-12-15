@@ -18,6 +18,31 @@ Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses.
 
+## CB-T thermometer
+
+The [CB-T](../packages/electrical/cbt.ts) is an original DIP-8 teaching part. Its protocol is defined here. [Lab 25](https://dmoliveira.github.io/CircuitBench/?lab=25) runs the compiled [ThermoBus sketch](../fixtures/firmware/ThermoBus/ThermoBus.ino). The Uno pulls a line low by enabling a low output and releases it by changing to input. R1 and R2 supply the highs. The sensor reads the solved bus, including any other loads on it.
+
+| Pin | Socket | Electrical role |
+| --- | --- | --- |
+| 1 · /ADD | f16 | R3 pulls high (10 kΩ). Ground via S1 to add one to the base address. |
+| 2, 7, 8 · NC | f17, e17, e16 | No internal connection. |
+| 3 · VCC | f18 | Direct rail via W7. The Uno lab uses 5 V. |
+| 4 · GND | f19 | Direct ground via W4. |
+| 5 · SCL | e19 | Input, A5/SCL, R2 = 4.7 kΩ to 5 V. |
+| 6 · SDA | e18 | Input and open-drain output, A4/SDA, R1 = 4.7 kΩ to 5 V. Sink through 25 Ω or release. |
+
+**Address and timing.** Set the base in decimal, 8–118 (default 72, hex `48`). Each START, including a repeated START, samples the address strap. The receiver samples SDA on rising SCL. The target changes drive on falling SCL. A missing rail, floating strap or indeterminate bus releases SDA and aborts the exchange. Duplicate addresses on one pair of nets produce a diagnostic and a wired AND. A high level is never driven by the CB-T. Positive `U1` current means current entering its SDA pin.
+
+| Register | Reset | Read | Write and effects |
+| --- | --- | --- | --- |
+| Pointer | `00` | Internal | First byte after write address selects `00` or `01`. Other values get NACK. Further data writes are ignored without ACK. STOP preserves the pointer. |
+| `00` temperature | `80` (waiting) | Two’s complement °C, whole degrees from −30 to +110. | Read-only. Every 160,000 ticks (10 ms) sample ambient, before any live change on the same tick. |
+| `01` ID | `CB` | Fixed byte | Read-only. Available before the first conversion. |
+
+The output snapshots its register at the falling edge after the read-address ACK. A controller ACK requests another snapshot of the same register; NACK ends the read. Conversions follow simulated time, including across skipped display frames. Electrical edits restart the device and conversion interval. There is no thermal lag, self-heating, supply load, clock stretching, arbitration, calibrated bus timing or implicit line capacitance. The acceptance fixture covers one controller with ordinary GPIO and external pulls, not hardware TWI, `Wire` or a commercial sensor.
+
+**Independent observation.** The [decoder](../packages/instruments/i2c.ts) sees only the chosen wire samples. A rise is provisional until the clock falls: an intervening SDA edge while SCL stays high denotes START or STOP instead. The decoder requires nine clocks per byte, a complete transaction and seven-bit addressing. After clipping it waits for a STOP to avoid accepting the tail of a repeated START as a new transaction. Ambiguous rises, partial bytes and `X`/`Z` invalidate the decode. The optional CB-T interpretation requires a matched write, pointer, repeated START, read and final NACK. It never uses the dial position. See [matched captures](../evidence/#cycle-17--wire-level-i2c).
+
 ## CB8 shift register
 
 The [CB8](../packages/electrical/cb8.ts) is a CircuitBench teaching IC. In [lab 24](https://dmoliveira.github.io/CircuitBench/?lab=24) its gold dot sits at f16. Count along the lower row, then back along the upper row. The Uno uses software SPI, with ordinary GPIO for all four signals.

@@ -216,6 +216,31 @@ All 384 selected clock transitions followed the expected polarity and phase. Bot
 
 **Production checks.** 46 unit tests, 39 browser checks and the separate native companion test passed. The [touch exercise](../e2e/instruments.pw.ts) matches sample 7347 in SPI, VCD and worksheet notes. A selected transfer expired after clipping, disabled logging and recovered via Latest. Layouts checked at 320–1440 px and expanded 568 × 320. `nbformat` validated 75 cells; all 25 code cells ran without data and with the normal, reversed, wrong-phase and unplugged browser exports.
 
+## Cycle 17 · Wire-level I2C
+
+**B02 passes for the absent CB-T in [lab 25](https://dmoliveira.github.io/CircuitBench/?lab=25).** [ThermoBus](../fixtures/firmware/ThermoBus/ThermoBus.ino), 2,904 loaded flash bytes, SHA-256 `84e0e9e82e8028d42bf2bc3bc04521bdde731fe3c2ad01248c4d8eea752e833c`. Uno 16 MHz, AVR8js 0.21.1, reset tick zero, software I²C at GPIO instruction boundaries. [CB-T and wiring](../docs/models.md#cb-t-thermometer) · [raw captures and both decodes](i2c.jsonl) · [Arduino and electrical checks](../tests/thermometer.test.ts).
+
+To reproduce, use `npm ci`, Python 3 and the libsigrokdecode 0.5.3 checkout from cycle 16:
+
+```sh
+SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/i2c.ts
+```
+
+The [runner](../tools/sigrok-i2c.py) verifies [upstream `pd.py`](https://github.com/sigrokproject/libsigrokdecode/blob/97991a3919da6a07c4c87308ae66fb441bd512e3/decoders/i2c/pd.py) against SHA-256 `bd28a545d42d61b2c82688d8a3c056d09af3c968890312159fbc01dc807ea6ba`. It passes only unmodified `[tick, SCL, SDA]` levels and the sample rate to this external decoder. The [comparison](../tools/i2c.ts) requires exact agreement on START, repeated START, STOP, addresses, direction, bytes, each ACK/NACK and its tick, and every data sample tick. The captures end after two exchanges per cold boot.
+
+| Setup | Address | First → second reply (hex) | Firmware report after second exchange |
+| --- | --- | --- | --- |
+| 25 °C | `48` | `80` → `19` | `0x48 TEMP 25 C` |
+| −30 °C | `48` | `80` → `E2` | `0x48 TEMP -30 C` |
+| 110 °C | `48` | `80` → `6E` | `0x48 TEMP 110 C` |
+| −20 °C, S1 and DS1.1 closed | `49` | `80` → `EC` | `0x49 TEMP -20 C` |
+| DS1.2 closed | `48` | `CB` → `CB` | `0x48 ID CB` |
+| S1 only, U1 absent, or W7 absent (three runs) | `48` | No reply on either attempt | `0x48 NACK` |
+
+Both decoders matched **16 STARTs, 10 repeated STARTs, 16 STOPs, 46 bytes, 30 ACKs, 16 NACKs and 414 rising samples**. Ten NACKs are normal end-of-read responses and six are missing address acknowledgements. At tick **7428** the Uno sinks zero current in both cases. With U1, SDA measures 26.455 mV and the target sinks 1.0582 mA; without it SDA reads 5 V. Missing pull-ups yield `Z` and are checked separately because sigrok takes two-state inputs. Independent agreement covers decoding of the same events, not hardware clock fidelity, TWI, clock stretching or arbitration.
+
+**Release checks.** 52 unit tests, 41 production browser checks, one companion check. The [browser exercises](../e2e/instruments.pw.ts) cover removal and Undo, alternate probes, `WAIT`, an address change, ID read, VCD, worksheet and CSV. Archived stimuli replay the signed temperature, address mismatch, recovery and ID with identical trace, serial and register state. Verified expired selections disable logging and recover via Latest. Checked 23 layouts from 320 to 1440 px including expanded 568 × 320. `nbformat` validated 78 cells; all 26 Python cells ran with no captures and with cold boot, room, −20 °C, missing reply and ID exports.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

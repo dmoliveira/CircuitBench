@@ -122,6 +122,20 @@ Have students reverse the CH1 probes, then export a JSON capture. Place `circuit
 
 [Generate the handout](../tools/ripple.mjs) · [Scope definitions](models.md#time-and-evidence) · [ngspice data](../evidence/filter.csv)
 
+## I2C practical
+
+**[25 · I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25)** Ask two students to draw one shared line. Either can pull it down. A resistor takes it high when both let go. Which student has to let go to hear an answer?
+
+![Matched captures with and without the CB-T thermometer, highlighting the level of SDA on clock nine](images/i2c.webp)
+
+1. **Catch a cold start.** In Guided mode step 1 ms. There is no complete transaction yet. Step again. Tap `0x48 W` and choose **Log reading**. The seven-bit address is `1001000`; appending 0 for write makes `90` hex. Tick **7428** is the ninth rising edge. At this point the Uno has released SDA. U1 pulls it down to **26.455 mV**. Why not exactly 0 V? `I = 5 / (4700 + 25) = 1.0582 mA`. Multiply by 25 Ω.
+2. **Find the direction change.** `S 48 W ACK · 00 ACK · Sr 48 R ACK · 80 NACK · P`. The Uno writes the pointer, then repeats START without a STOP. On the third byte tap R/W: SDA is high at tick **17306**, so the wire byte is `91`. Select the final NACK and **Show on logic**. At **22789** both pins release SDA. The Uno wants exactly one byte. The CB-T’s first conversion takes 10 ms, so `80` means WAIT.
+3. **Read a negative value.** Return to I²C, choose **Latest**, run beyond 40 simulated ms. `19` hex is 25 decimal. Select **U1 · Set ambient** in the guide, choose **−20** and compare with the next `TEMP` line in Serial. `EC` = 236; subtract 256. Pause, download `i2c.csv` and run the [notebook](CircuitBench.ipynb) beside it. The Python cell rebuilds the bytes and acknowledgements from SDA.
+4. **Make the other NACK.** Close S1 only and run again. The sensor now listens at `49` but the Uno calls `48`. SDA stays at **5 V** on the ninth clock. No register byte follows. Close DS1.1 to restore communication. Close DS1.2 to read register `01`: expect `ID CB`, independent of ambient. Verify by changing ambient.
+5. **Distinguish three faults.** From a fresh lesson remove U1, step 1 ms and compare tick 7428. Undo and resume. Repeat with only W7 disconnected (no VCC). The two address traces look the same. Now remove R1 instead. The undriven line floats, so Serial reports `BUS LOW` from the firmware input policy. Check Diagnostics for the distinction between `Z` and a true driven zero.
+
+**Extension.** Two targets at the same address can both ACK. If one sends `19` and the other `32`, the controller receives `10` hex, a plausible but false 16 °C. Explain why a normal-looking ACK does not prove there is only one target. [Duplicate-target test](../tests/thermometer.test.ts) · [Pinout and register table](models.md#cb-t-thermometer) · [Handout generator](../tools/i2c-chart.mjs) · [Reference capture](../evidence/#cycle-17--wire-level-i2c)
+
 ## SPI practical
 
 **[24 · SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24)** The Uno is the controller. Give each student eight spaces on a strip of paper. Write `10010110` in the spaces, slide one bit off the left and enter one bit of `10100110` at the right. Repeat eight times. What is in the register? Which bits did the Uno read?
