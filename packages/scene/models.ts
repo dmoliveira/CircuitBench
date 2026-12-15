@@ -13,6 +13,8 @@ import {
 } from '../topology'
 import { breadSkin, pcbSkin, label, glowTexture } from './textures'
 import { inputSetting, type Frame } from '../runtime'
+import { displayPaths, isDigit } from '../topology/digit'
+import { lens as digitLens } from './digit'
 
 const silver = '#b7c2c3',
   black = '#1b2024',
@@ -101,6 +103,8 @@ export function centre(p: Part, holes: Record<string, Socket>): Point {
     dip: 10,
     cb8: 9,
     cbt: 9,
+    digit: 12.4,
+    digitCA: 12.4,
   }[p.kind]
   return [s.reduce((v, p) => v + p.x, 0) / s.length, s.reduce((v, p) => v + p.y, 0) / s.length, z]
 }
@@ -403,7 +407,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
   for (const pin of p.pins) {
     const h = holes[pin]
     k.disk(h.x, h.y, 6, 0.31, 2.2, silver)
-    if (!['button', 'dip', 'toggle', 'cb8', 'cbt'].includes(p.kind))
+    if (p.pins.length < 8 && !['button', 'dip', 'toggle'].includes(p.kind))
       k.tube(
         curve([
           [h.x, h.y, 5.3],
@@ -448,6 +452,22 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       }
       halo.material.opacity = level
       cap.visible = true
+    })
+  } else if (isDigit(p.kind)) {
+    turn(k.box(x, y, 9.05, 12.45, 15.8, 6.3, '#d6d3c9', 0.52))
+    turn(k.box(x, y, 12.12, 12.13, 15.46, 0.54, '#1b1c21', 0.23))
+    const paths = displayPaths(p)
+    const lenses = digitLens.map((points) => {
+      const material = new T.MeshPhongMaterial({ color: '#512627', shininess: 52 })
+      const shape = new T.Shape(points.map(([u, v]) => new T.Vector2(u, -v)))
+      turn(k.mesh(new T.ShapeGeometry(shape), material, x, y, 12.43)).castShadow = false
+      return material
+    })
+    update.push((f) => {
+      lenses.forEach((material, i) => {
+        const light = f.brightness[paths[i].id] ?? 0
+        material.emissive.setRGB(1.4 * light, 0.046 * light, 0.008 * light)
+      })
     })
   } else if (p.pins.length === 8) {
     const sensor = p.kind === 'cbt'

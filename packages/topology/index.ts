@@ -1,4 +1,5 @@
 import fixture from '../../fixtures/circuits/button.json'
+import { isDigit } from './digit'
 
 export type Board = 'uno' | 'c3'
 export const catalogue = {
@@ -15,6 +16,8 @@ export const catalogue = {
   dip: ['DIP switch', 'DS', 0.1, 'Ω', 4],
   cb8: ['SPI shift register', 'U', 150, 'byte', 8],
   cbt: ['I²C thermometer', 'U', 0x48, 'decimal', 8],
+  digit: ['7-segment LED', 'DIS', 2, 'V', 10],
+  digitCA: ['7-segment LED (CA)', 'DIS', 2, 'V', 10],
 } as const
 export type Kind = keyof typeof catalogue
 export type Wire = { id: string; pins: string[]; colour: string; bends?: number[][] }
@@ -183,6 +186,7 @@ export function compile(c: Circuit) {
       join(p.pins[0], p.pins[1])
       join(p.pins[2], p.pins[3])
     }
+    if (isDigit(p.kind)) join(p.pins[2], p.pins[7])
   }
   const groups: Record<string, string[]> = {}
   for (const id of Object.keys(holes)) (groups[net(id)] ??= []).push(id)
@@ -206,8 +210,9 @@ export function component(c: Circuit, kind: Kind): Part {
   let i = 1
   while (c.parts.some((p) => p.id === prefix + i)) i++
   // Reference holes define lead order and physical spacing, including the centre gap.
-  const pins =
-    catalogue[kind][4] === 8
+  const pins = isDigit(kind)
+    ? ['g11', 'g12', 'g13', 'g14', 'g15', 'd15', 'd14', 'd13', 'd12', 'd11']
+    : catalogue[kind][4] === 8
       ? ['f11', 'f12', 'f13', 'f14', 'e14', 'e13', 'e12', 'e11']
       : kind === 'button' || kind === 'dip'
         ? ['e11', 'f11', 'e14', 'f14']

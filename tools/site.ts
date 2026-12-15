@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM filters, a Wheatstone bridge, UART frames, SPI decoding and an I2C thermometer.">
+<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, seven-segment displays, ADC sampling, PWM filters, a Wheatstone bridge, UART, SPI and I2C.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -345,6 +345,34 @@ if path.exists():
             print(thermometer(list(group)))
 else:
     print("Save lab 25 I²C CSV as i2c.csv here. Try −20 °C and then remove U1.")`,
+  `# Lab 26 · bit 0 is bar a, bit 6 is g, bit 7 is the decimal point.
+import json, pathlib
+patterns = [0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,
+            0x7F,0x6F,0x77,0x7C,0x39,0x5E,0x79,0x71]
+def glyph(mask):
+    bars = mask & 127
+    symbol = f"{patterns.index(bars):X}" if bars in patterns else ("partial" if bars else "dark")
+    return symbol + ("." if mask & 128 else "")
+
+one_led = 1000*(5-2)/(25+1000+10)
+for n in (1,15,8):
+    mask = patterns[n]
+    print(f"{n:X}: codes {64*n}–{64*n+63}, mask {mask:02X}, total {mask.bit_count()*one_led:.3f} mA")
+print("8 without g:", glyph(patterns[8] & ~(1<<6)))
+
+# Pause after the new digit settles. Export the scope trace, not the serial CSV.
+path = pathlib.Path("circuitbench.json")
+if path.exists():
+    rows = json.loads(path.read_text())["signals"]
+    pins = ["DIS1"+s for s in ("A","B","C","D","E","F","G","DP")]
+    if rows and all(rows[-1]["values"].get(pin) is not None for pin in pins):
+        currents = [rows[-1]["values"][pin] for pin in pins]
+        mask = sum(1<<i for i, amps in enumerate(currents) if amps > 1e-9)
+        print(f"Measured {glyph(mask)} · mask {mask:02X} · g {1000*currents[6]:.3f} mA · total {1000*sum(currents):.3f} mA")
+    else:
+        print("No complete DIS1 sample in this capture.")
+else:
+    print("Export lab 26 scope JSON here before and after disconnecting W7.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

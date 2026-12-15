@@ -25,6 +25,7 @@ export const examples = {
   filter: 'PWM low-pass filter',
   shift: 'SPI shift register',
   thermometer: 'I²C thermometer',
+  hexDial: 'Hex display',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -36,6 +37,98 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
+  if (key === 'hexDial') {
+    // Pin order is e d COM c dp / b a COM f g. Both banks of four
+    // resistors sit outside the lens, one current limiter per die.
+    c.parts = [
+      part('DIS1', 'digit', 2, 'g14', 'g15', 'g16', 'g17', 'g18', 'd18', 'd17', 'd16', 'd15', 'd14'),
+      part('R1', 'resistor', 1000, 'a23', 'a17'),
+      part('R2', 'resistor', 1000, 'b24', 'b18'),
+      part('R3', 'resistor', 1000, 'j23', 'j17'),
+      part('R4', 'resistor', 1000, 'j9', 'j15'),
+      part('R5', 'resistor', 1000, 'i8', 'i14'),
+      part('R6', 'resistor', 1000, 'a9', 'a15'),
+      part('R7', 'resistor', 1000, 'b8', 'b14'),
+      part('R8', 'resistor', 1000, 'i24', 'i18'),
+      part('RV1', 'pot', 10000, 'g2', 'g4', 'g6'),
+      part('S1', 'toggle', 0.1, 'e28', 'f28'),
+    ]
+    c.wires = []
+    w('D3', 'b23', '#ef9251', [
+      [-17, -32],
+      [52, -32],
+      [63, -23],
+    ])
+    w('D2', 'a24', '#f6bd45', [
+      [-13, -28],
+      [53, -28],
+      [65, -23],
+    ])
+    w('A2', 'i23', '#84ca69', [
+      [-12, 33],
+      [49, 33],
+      [62, 20],
+    ])
+    w('A1', 'i9', '#65cbb7', [
+      [-17, 36],
+      [18, 36],
+      [29, 22],
+    ])
+    w('A0', 'j8', '#57b8ee', [
+      [-21, 39],
+      [15, 39],
+      [25, 23],
+    ])
+    w('D4', 'b9', '#948ce9', [
+      [-21, -29],
+      [16, -29],
+      [27, -22],
+    ])
+    w('D5', 'a8', '#cb80de', [
+      [-25, -33],
+      [12, -33],
+      [24, -25],
+    ])
+    w('A3', 'j24', '#e67398', [
+      [-9, 29],
+      [51, 29],
+      [65, 20],
+    ])
+    w('GND', 'a16', '#414b58', [
+      [-43, -41],
+      [27, -41],
+      [45, -26],
+    ])
+    w('A5', 'j16', '#99a2ab', [
+      [-6, 26],
+      [26, 26],
+      [45, 19],
+    ])
+    w('5V', 'j2', '#ed473e', [
+      [-30, 31],
+      [3, 29],
+      [10, 20],
+    ])
+    w('A4', 'j4', '#ffae39', [
+      [-10, 21],
+      [8, 18],
+    ])
+    w('GND2', 'j6', '#394452', [
+      [-27, 28],
+      [9, 26],
+      [20, 19],
+    ])
+    w('D6', 'a28', '#88b7fa', [
+      [-22, -37],
+      [53, -37],
+      [76, -27],
+    ])
+    w('GND3', 'j28', '#394452', [
+      [-24, 43],
+      [51, 43],
+      [77, 25],
+    ])
+  }
   if (key === 'thermometer') {
     // R1 and R2 supply the only high drives on the bus. S1 controls
     // the chip address independently of the controller's DIP settings.

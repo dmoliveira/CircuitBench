@@ -1,4 +1,5 @@
 import type { Part } from '../../packages/topology'
+import { displayPaths } from '../../packages/topology/digit'
 import { rgbKnees, segments, type Reading } from '../../packages/electrical'
 
 // The solver names the first path after the component. Extra paths have
@@ -13,6 +14,9 @@ export function branches(p: Part, input = p.setting) {
     value,
   })
   switch (p.kind) {
+    case 'digit':
+    case 'digitCA':
+      return displayPaths(p)
     case 'cb8':
       return [path(p.pins[5], p.id, '', 'MISO driver')]
     case 'cbt':

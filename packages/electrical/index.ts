@@ -1,4 +1,5 @@
 import { type Board, type Circuit, type Part, type Topology, profiles } from '../topology'
+import { displayPaths, isDigit, displayLegs } from '../topology/digit'
 
 export type Level = 0 | 1 | 'X' | 'Z'
 export type Driver = 0 | 1 | 'pull' | 'Z' | 'open'
@@ -199,10 +200,12 @@ export function solve(
       kind,
       value,
     } = part
-    if (kind === 'cb8' || kind === 'cbt') {
-      if (new Set(part.pins.map((pin) => t.holes[pin].strip)).size !== 8)
+    if (kind === 'cb8' || kind === 'cbt' || isDigit(kind)) {
+      if (new Set(part.pins.map((pin) => t.holes[pin].strip)).size !== part.pins.length)
         faults.push(`${id} · Pins share a strip. Seat the chip across the centre gap.`)
-      output(part.pins[5], outputs?.[id] ?? 'Z', id)
+      if (isDigit(kind)) {
+        for (const die of displayPaths(part)) branch(die.id, die.from, die.to, 10, value, true)
+      } else output(part.pins[5], outputs?.[id] ?? 'Z', id)
       continue
     }
     if (kind === 'dip') {
@@ -246,6 +249,26 @@ export function solve(
     // Keep every physical branch in traces when a contact opens or a die
     // stops conducting, including the secondary channels of a package.
     for (const p of c.parts) {
+      if (isDigit(p.kind)) {
+        const common = v[net(p.pins[2])]
+        const floating: string[] = []
+        displayLegs.forEach((name, index) => {
+          if (name === 'COM') return
+          amps[p.id + name.toUpperCase()] = 0
+          if (v[net(p.pins[index])] === undefined) floating.push(`${name} (${p.pins[index]})`)
+        })
+        if (common === undefined)
+          faults.push(
+            `${p.id} · Open common. Connect pin 3 or 8 to ${p.kind === 'digitCA' ? 'the supply' : 'ground'}.`,
+          )
+        else if (common === (p.kind === 'digitCA' ? 0 : supply))
+          faults.push(`${p.id} · Common polarity is reversed. Check the display type.`)
+        else if (floating.length)
+          faults.push(
+            `${p.id} · Floating segment: ${floating.join(', ')}. Check the series resistor and jumper.`,
+          )
+        continue
+      }
       amps[p.id] = 0
       if (p.kind === 'dip' || p.kind === 'rgb') amps[p.id + 'B'] = 0
       if (p.kind === 'rgb') amps[p.id + 'G'] = 0

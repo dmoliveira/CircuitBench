@@ -342,4 +342,25 @@ export const lessons: Lesson[] = [
       msPerDiv: 0.2,
     },
   },
+  {
+    key: 'hexDial',
+    name: 'Seven-segment display',
+    level: 'Beginner',
+    serial: true,
+    question: 'Can an 8 turn into a 0 by accident?',
+    predict: 'Which bar can go dark while the other six still form a number?',
+    test: 'Press Run. Use the dial presets to compare 1, F and 8. Close S1 to add a point. Tap DIS1 to see the current through each bar.',
+    why: 'Each bar is an LED. The Uno divides 1,024 input codes into 16 bins, from 0 to F. Mask 7F turns on a through g. Without the middle bar g, the remaining six spell 0. Serial reports the command; the display follows current.',
+    change:
+      'Choose 8, open S1, then Inspect W7 → Disconnect wire. Compare Serial with the display. In Multimeter choose Branch current for g. Undo to reconnect.',
+    meter: { pins: ['d14', 'd16'], branch: 'DIS1G' },
+    scope: {
+      probes: [
+        ['D3', 'GND'],
+        ['D2', 'GND'],
+      ],
+      logic: ['A2', 'A1', 'A0', 'D4', 'D5', 'A3'],
+      msPerDiv: 5,
+    },
+  },
 ]

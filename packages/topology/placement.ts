@@ -1,4 +1,5 @@
 import { pitch, type Offset, type Part, type Socket, type Topology, type Wire } from '.'
+import { displayLegs } from './digit'
 
 // Relative physical centres, not row-letter arithmetic: e→f spans three pitches.
 export function footprint(t: Topology, part: Part, turns: number) {
@@ -105,6 +106,11 @@ export function leadNames(kind: Part['kind']) {
       return ['1 /PHA', '2 /POL', '3 VCC', '4 GND', '5 SCK', '6 MISO', '7 MOSI', '8 /CS']
     case 'cbt':
       return ['1 /ADD', '2 NC', '3 VCC', '4 GND', '5 SCL', '6 SDA', '7 NC', '8 NC']
+    case 'digit':
+    case 'digitCA':
+      return displayLegs.map(
+        (name, i) => `${i + 1} ${name}${name === 'COM' ? (kind === 'digitCA' ? ' +' : ' −') : ''}`,
+      )
     default:
       return ['1', '2', '3', '4']
   }

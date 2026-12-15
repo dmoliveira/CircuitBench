@@ -20,7 +20,7 @@ export function initialMeter(c: Circuit, preset?: Lesson['meter']): MeterState {
     branch:
       preset?.branch ??
       c.parts.find((p) => p.kind === 'resistor')?.id ??
-      c.parts[0]?.id ??
+      (c.parts.length ? branches(c.parts[0])[0].id : undefined) ??
       `I:${profiles[c.board].output}`,
     current: false,
     flipped: false,
