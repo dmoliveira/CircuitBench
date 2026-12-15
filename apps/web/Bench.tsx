@@ -110,6 +110,16 @@ export default function Bench(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null),
     surface = useRef<SVGSVGElement>(null)
   const renderer = useRef<BenchRenderer | null>(null)
+  useEffect(() => {
+    // Pointer-up already handles taps here. A compatibility click can land
+    // on a newly opened inspector button at the same screen coordinates.
+    const target = surface.current!
+    const finishTap = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault()
+    }
+    target.addEventListener('touchend', finishTap, { passive: false })
+    return () => target.removeEventListener('touchend', finishTap)
+  }, [])
   const [[w, h], setSize] = useState([860, 540])
   const [fallback, setFallback] = useState(false)
   const [hover, H] = useState(''),

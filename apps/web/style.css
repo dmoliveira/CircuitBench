@@ -217,7 +217,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .segmentMap{display:grid;grid-template-columns:minmax(106px,1fr) minmax(108px,1fr);gap:12px;align-items:center}
 .barMap{position:relative;width:100%;max-width:134px;aspect-ratio:12.4/15.8;background:#151a1c;border:1px solid #414d51;border-radius:8px}
 .barMap svg{width:100%;display:block}
-.barMap button,.barMap button:active:not(:disabled){position:absolute;transform:translate(-50%,-50%);width:29px;height:29px;padding:0;color:white;text-shadow:0 0 2px black,0 0 5px black;font:500 13px var(--mono)}
+.barMap button,.barMap button:active:not(:disabled){position:absolute;transform:translate(-50%,-50%);width:clamp(24px,22%,29px);height:clamp(24px,17.5%,29px);padding:0;color:white;text-shadow:0 0 2px black,0 0 5px black;font:500 13px var(--mono)}
 .barMap button[aria-pressed=true]{background:#392615d6;box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
 .pathDetail{display:grid;gap:4px;font:500 12px var(--mono);color:var(--mint)}
 .pathDetail strong{color:var(--gold)}

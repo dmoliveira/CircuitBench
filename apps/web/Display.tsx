@@ -64,14 +64,14 @@ export function commonMove(c: Circuit, t: Topology, part: Part) {
 }
 
 const barLocations = [
-  [48, 13],
+  [48, 12],
   [74, 31],
-  [70, 67],
-  [44, 87],
-  [20, 67],
+  [70, 68],
+  [44, 88],
+  [20, 68],
   [23, 31],
-  [48, 49],
-  [86, 87],
+  [48, 49.5],
+  [86, 88],
 ]
 export function SegmentMap({
   part,
