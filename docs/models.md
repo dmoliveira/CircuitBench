@@ -38,6 +38,25 @@ The [CB-Q24](../packages/topology/encoder.ts) is a three-terminal incremental te
 
 The [passive decoder](../packages/instruments/quadrature.ts) uses the last two probe levels per recorded tick. It displays signed quarter-steps over the retained trace. `X` or `Z` breaks the sequence; the next definite pair establishes a new baseline. Opposite states have no direction and add zero. **1 ms stable** filters the pair using exactly 16,000 ticks, independent of polling. Each marker stays at the start of its qualifying interval. A signed sum divided by four is observed motion in clicks, not the firmware counter or absolute angle. [Independent comparisons](../evidence/#cycle-20--rotary-encoder)
 
+## BusyTurns
+
+[Lab 28](https://dmoliveira.github.io/CircuitBench/?lab=28) uses the same CB-Q24 contact model as lab 27. [BusyTurns](../fixtures/firmware/BusyTurns/BusyTurns.ino) compares two **raw** signed counters on one 16 MHz Uno. Each reads both bits from `PIND` in one operation. One runs in `loop()`, the other on either external interrupt in `CHANGE` mode. A half-cycle jump increments a skip counter without changing position. The sketch briefly masks interrupts for the foreground read, port update and snapshot of multi-byte counters. It prints only from the main loop. The ISR can change the lamp before a line appears.
+
+| Pin | Role |
+| --- | --- |
+| D2 · INT0 / D3 · INT1 | A and B, internal pull-ups, common grounded |
+| D4 / D5 | DS1.1 / DS1.2, closed = low. Open/open selects `delay(18)`, closed/open 1 ms, open/closed 8 ms, both closed 12 ms. Sampled once per loop. |
+| D8 | Polled steps → R1 → red LED1, 2 V knee |
+| D9 | Interrupt steps → W7 → W8 across the trench → R2 → green LED2, 2.9 V knee |
+| D10 / D11 | Toggle on a changed pair as seen by the loop / interrupt handler, including an ambiguous change |
+| D12 | Toggles on each foreground read, including unchanged pairs |
+
+Each lamp indicates an odd number of complete clicks in the magnitude of the corresponding counter: `floor(abs(steps)/4) mod 2`. It cannot distinguish +4 from −4 or +12. The two 1 kΩ paths are independent; each returns to GND2. `P` and `I` in Serial are signed **quarter-steps**; optional `X p/i` is the cumulative number of ambiguous polls and interrupt observations. The selected delay excludes time spent reading, calculating and printing. A new switch setting does not cancel a delay in progress.
+
+**What the instrument sees.** The [timing analysis](../packages/instruments/interrupts.ts) observes the five pins D2, D3, D10, D11 and D12. The denominator is the number of retained A:B changes, including chatter. Each change starts an interval ending at the next change, an unknown input or the recording end. For each method, one definite marker **after** that change and **before** the next qualifies. A marker at the recording end is included. Coincident edges, gaps and multiple markers produce no delay estimate. Missing markers by the stop tick do not rule out a later response.
+
+These are temporal pairings, not proof that the CPU sampled a particular edge. A marker can describe a pair read just before another input changed. D12 is emitted shortly after the port read, not at the read instruction. The names and DIP interpretation apply to the supplied firmware; with an imported HEX check the pin assignments. Interrupt synchronisation, instruction timing and ISR overhead are not calibrated to a physical Uno. [Two-emulator timing records](../evidence/#cycle-21--polling-vs-interrupts)
+
 ## CB-7 display
 
 The [CB-7](../packages/topology/digit.ts) is an original ten-pin teaching package, revision 1. Viewed from the front with the decimal point at lower right, pins 1–5 run left to right along the bottom. Pins 6–10 run right to left along the top. Pitch is 2.54 mm with 12.7 mm between rows. Pins 3 and 8 share one metal conductor even without power. The [3D lens](../packages/scene/digit.ts), SVG fallback and inspector use the same segment outlines.

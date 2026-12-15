@@ -318,6 +318,31 @@ SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/encoder.ts
 
 **Bench and workbook.** With the production preview at port 4197, `node tools/encoder-chart.mjs` captures the [handout](../docs/images/encoder.webp) and writes both `build/encoder-{raw,stable}/encoder.csv` files. It checks measured levels, LED current, UART callbacks and both CSV decodes against the bouncing CW reference. All 84 notebook cells passed `nbformat` validation; all 28 Python cells ran without data and with each CSV. A falling-edge counter saw five A falls raw and one after filtering. Both signed sums were +4. An offline 390 px touch run retained 25 electrical states and 15 UART bytes. After reload the 20-event replay reproduced the 31,823-character JSON export exactly.
 
+## Cycle 21 · Polling vs interrupts
+
+[Run the six cases](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) · [Raw records](interrupts.jsonl) · [Comparison](../tools/interrupts.ts) · [Native harness](../fixtures/references/encoder.c) · [Pin map](../docs/models.md#busyturns)
+
+The [BusyTurns sketch](../fixtures/firmware/BusyTurns/BusyTurns.ino) runs both methods **on the same MCU**. No second oscillator, code switch or duplicated encoder. Each reset uses the same application in AVR8js and simavr v1.7: **3,076 bytes**, SHA-256 `a4c4e473dda624f8264afae4c02b4273e9ee28cc858ff37ade14d7b9b3ce1937`. The runner compares the actual flash bytes loaded from the HEX and ELF. The six inputs are the [notebook experiments](../packages/lessons/classroom.ts).
+
+`requested` contains the brush deadlines. CircuitBench applies them 0–3 ticks later. `levels` records `[tick, D2, D3]` starting with a baseline at 1 ms. The native harness grounds the selected DIP inputs at boot, validates the D2–D5 pull-ups and reads back every applied pair. All 54 pairs matched, with simavr applying them 0–2 ticks after the measured CircuitBench tick. A second CircuitBench run stops at each deadline for `state` = `[applied tick, byte PC, SREG, next interrupt word address]`. Its electrical and serial histories match the uninterrupted run exactly.
+
+| Replay | Input changes | D12 polls | D10 markers | D11 markers | Final serial line |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 01 · 18 ms | 4 | 2 | 0 | 4 | `P 0 I 4` |
+| 02 · 1 ms | 4 | 31 | 4 | 4 | `P 4 I 4` |
+| 03 · 8 ms | 4 | 4 | 3 | 4 | `P 2 I 4 X 1/0` |
+| 04 · 12 ms | 12 | 5 | 4 | 12 | `P -4 I 12` |
+| 05 · 1 ms, bounce | 20 | 31 | 4 | 20 | `P 4 I 4` |
+| 06 · 1 ms, W8 out | 4 | 31 | 4 | 4 | `P 4 I 4` |
+
+**Output agreement.** Each `signals` and `uart` record is `[tick, value]` in the engine's own clock. All **251 UART bytes** and **217 D8–D12 values** agreed in order, including one initial low per pin per boot. Maximum absolute timestamp differences: UART 779, D8 348, D9 11, D10 348, D11 77, D12 580 ticks. `simavr.vectors` records `[tick, running vector]`, with zero on return. All 24 INT0 and 24 INT1 entries corresponded to the correct changing pin and preceded its D11 marker. These comparisons cover the supplied sketches and input schedules, not arbitrary interrupt masks or silicon timing.
+
+**Why one interrupt took longer.** `latency` is D11's toggle time minus the actual input tick in **that engine**. All 48 intervals had a marker. Observed ranges were **82–94 ticks** in CircuitBench and **79–158** in simavr. In 05, on change 5, simavr took 158 ticks: the input arrived at 89,601 during vector 19 (UART data register empty, 89,557–89,675). INT0 ran at 89,681 and D11 toggled at 89,759. In CircuitBench the UART callback was earlier, at 89,328 rather than 89,621. At 89,600 the global interrupt bit was set (`SREG=130`), INT0 pending, and D11 toggled at 89,682. The 76-tick difference is visible in the raw records. A GPIO marker includes handler instructions and any wait for another routine.
+
+**Browser comparison.** Six offline 390 px touch replays produced the same D8–D12 histories, UART bytes and ticks, end times and lamp currents as these fixtures. All six schema 2 archives re-imported and replayed with byte-identical JSON and CSV. The [browser checks](../e2e/interrupts.pw.ts) include input-to-marker logic cursors, VCD, notes, a physical repair and Undo. `nbformat` validated 87 cells; all 29 Python cells ran without data and with each pair of exports. The quick run's four poll delays ranged from 51.5625 to 811.375 µs (median 430.46875 µs).
+
+Build the shared encoder harness as in [cycle 20](#cycle-20--rotary-encoder), then run `node_modules/.bin/tsx tools/interrupts.ts`. The earlier CountTurns invocation still reproduces the original 13 records.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
