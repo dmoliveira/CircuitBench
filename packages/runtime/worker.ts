@@ -73,7 +73,6 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
       case 'load':
         run = false
         rate = 0
-        trigger = ''
         replayEnd = Infinity
         lab = new Lab(cmd.c, cmd.firmware)
         break
@@ -99,6 +98,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         speed = cmd.speed
         return
       case 'send':
+        lab.replayable=false
         lab.cpu.send(cmd.text)
         break
       case 'trigger':

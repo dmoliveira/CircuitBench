@@ -41,7 +41,4 @@ export function download(name: string, content: string | Uint8Array, mime = 'tex
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
-export async function sha(s: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
-  return Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, '0')).join('')
-}
+export {sha} from '../../packages/schema/project'

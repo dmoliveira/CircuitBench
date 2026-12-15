@@ -1,0 +1,80 @@
+import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {lessons} from '../packages/lessons'
+
+const site='https://dmoliveira.github.io/CircuitBench/'
+const index=(i:number)=>String(i+1).padStart(2,'0')
+const entries=lessons.map((l,i)=>`<article><small>LAB ${index(i)} · ${l.level}</small>
+<h2>${l.name}</h2><strong>${l.question}</strong><p>${l.test}</p>
+<details><summary>Explain the reading</summary><p>${l.why}</p><p>${l.change}</p></details>
+<a href="../?lab=${i+1}">Open simulation →</a></article>`).join('\n')
+mkdirSync('dist/notebook',{recursive:true})
+writeFileSync('dist/notebook/index.html',`<!doctype html><html lang="en-AU"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
+<meta name="description" content="Learn breadboard wiring, Ohm’s law, active-low inputs, PWM and RC timing through 16 guided Arduino electronics experiments.">
+<link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
+<style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
+p{color:#c7d4d2}main{margin:36px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}
+article{padding:23px;border:1px solid #394648;background:#222c2e;border-radius:12px;display:flex;flex-direction:column}
+a,summary{color:#7ae5c1;cursor:pointer}details{margin-bottom:24px}article a{margin-top:auto}img{width:100%;border-radius:14px}a{font-weight:600}</style></head>
+<body><a href="../"><img src="../social.jpg" style="max-width:285px" alt="CircuitBench · back to the electronics lab"></a>
+<h1>Electronics lab notebook</h1><p>Predict, build, measure, explain and modify. Run each Arduino Uno circuit directly in your browser.</p>
+<a href="../#notebook">Open interactive worksheets</a> &nbsp; · &nbsp; <a href="../CircuitBench.ipynb" download>Download the Jupyter notebook</a>
+<main>${entries}</main></body></html>`)
+const md=(source:string)=>({cell_type:'markdown',metadata:{},source:[source]})
+const code=(source:string)=>({cell_type:'code',metadata:{},source:[source],outputs:[],execution_count:null})
+const computations=[
+  'print("Predicted current (mA):", 1000 * (5 - 2) / (1000 + 25 + 10))',
+  'print("Same clip:", "a10"[1:] == "e10"[1:] and all(s[0] in "abcde" for s in ("a10","e10")))',
+  'for r in [1000, 2000]: print(r, 3000 / (r + 10), "mA")',
+  'for closed in [False,True]: print("Path closed?",closed,3000/1035 if closed else 0,"mA")',
+  'print(5 * 10000 / (10000 + 10000), "V")',
+  'load = 1 / (1/10000 + 1/10000)\nprint(5*load/(10000+load), "V")',
+  'for w in (0,.25,.5,.75,1): print(w, min(1023,int(1024*w)))',
+  'edges_us = [0,450,960,1830,3400,4720,6360]\nprint("Raw closing edges:",len(edges_us[::2]))',
+  'print("Earliest stable decision (ms):", 6.36 + 20)',
+  'print("Expected frequency (Hz):", 1/.8)',
+  'print("Nominal PWM frequency (Hz):", 16e6/(64*510))',
+  'import math\nfor n in (50,100,200):\n    v=0\n    for step in range(n): v=(v+5/n)/(1+1/n)\n    print("steps",n,"V(tau)",v,"error mV",1000*(5*(1-math.exp(-1))-v))',
+  'print("8N1 frame (ms):", 1000*10/9600)',
+  'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
+  'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
+  'for supply in [5,3.3]: print(supply,(supply-2)*1000/1035,"mA")'
+]
+const cells=[md(`# CircuitBench · electronics notebook\n\n[Open the 3D bench](${site}) · Python 3, standard library only. Numerical cells are analytic predictions, not captured hardware measurements.`)]
+lessons.forEach((l,i)=>cells.push(md(`## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i+1}). ${l.test}`),code(computations[i]),md(`**Explain:** ${l.why}\n\n**Modify:** ${l.change}\n\n**My observations:** …`)))
+cells.push(md('## Analyse a trace\n\nExport trace JSON from the scope. Put the file beside this notebook.'),code(`import json, pathlib
+trace=pathlib.Path("circuitbench.json")
+if trace.exists():
+    for row in json.loads(trace.read_text())["signals"][:25]:
+        print(int(row["tPs"])/1e9, "ms", row["values"].get("D8"),"V",row["values"].get("LED1"),"A")`))
+const notebook=JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{display_name:'Python 3',language:'python',name:'python3'}},cells},null,2)+'\n'
+writeFileSync('dist/CircuitBench.ipynb',notebook)
+if(process.argv.includes('--notebook'))writeFileSync('docs/CircuitBench.ipynb',notebook)
+
+const deps=JSON.parse(readFileSync('package-lock.json','utf8')).packages
+let licences=readFileSync('NOTICE.md','utf8')
+for(const dir of Object.keys(deps)){
+  if(!dir||deps[dir].dev)continue
+  const file=readdirSync(dir).find(k=>/^licen[cs]e(\.|$)/i.test(k))
+  if(!file)throw Error(`Missing licence in ${dir}`)
+  licences+=`\n\n${dir.slice(13)} ${deps[dir].version}\n${readFileSync(`${dir}/${file}`,'utf8')}`
+}
+writeFileSync('dist/ThirdPartyNotices.txt',licences)
+const files=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()&&f.name!=='sw.js')
+  .map(f=>`${f.parentPath}/${f.name}`.replace(/^dist\//,'')).sort()
+const hash=createHash('sha256')
+for(const f of files)hash.update(readFileSync('dist/'+f))
+const version='cb01-'+hash.digest('hex').slice(0,16)
+writeFileSync('dist/sw.js',`const cache=${JSON.stringify(version)},files=${JSON.stringify(files)};
+self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files))));
+self.addEventListener('activate',e=>e.waitUntil(Promise.all([clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cb01-')&&k!==cache).map(k=>caches.delete(k))))])));
+self.addEventListener('fetch',e=>{
+  const url=new URL(e.request.url)
+  if(e.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return
+  if(url.pathname.endsWith('/'))url.pathname+='index.html'
+  url.search=''
+  e.respondWith(caches.open(cache).then(c=>c.match(url.href)).then(hit=>hit||fetch(e.request)))
+});`)

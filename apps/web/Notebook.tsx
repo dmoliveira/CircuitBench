@@ -9,6 +9,7 @@ export default function Notebook({num,start}:{num:number;start:(i:number)=>void}
   return <div className="notebook">
     <nav><div className="eyebrow">Experiments · {marks.filter(Boolean).length}/{lessons.length}</div>
       {lessons.map((l,i)=><button key={i} className={page===i?'active':''} onClick={()=>P(i)}><small>{String(i+1).padStart(2,'0')}</small>{l.name}{marks[i]&&<Check/>}</button>)}
+      <a href="./CircuitBench.ipynb" download>Jupyter notebook ↓</a>
     </nav>
     <article key={page}>
       <div className="eyebrow">Lab {String(page+1).padStart(2,'0')} · {lesson.level} · Uno R3</div>

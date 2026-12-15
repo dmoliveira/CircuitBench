@@ -15,6 +15,8 @@ import {Instruments} from './Instruments'
 import Schematic from './Schematic'
 import Notebook from './Notebook'
 import {firmware,sha} from './firmware'
+import {download} from './firmware'
+import {localProject,pack,unpack,type Project} from '../../packages/schema/project'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
@@ -54,6 +56,8 @@ function App(){
   const worker=useRef<Worker|null>(null),input=useRef<HTMLInputElement>(null),started=useRef(false)
   const profile=profiles[c.board],advanced=level==='Advanced',stale=draft!==program.source
   const [epoch,Epoch]=useState(0)
+  const projectFile=useRef<HTMLInputElement>(null)
+  const [record,Record]=useState<Pick<Project,'events'|'end'>>()
   function post(cmd:Command){worker.current?.postMessage(cmd)}
   useEffect(()=>{
     const w=new Worker(new URL('../../packages/runtime/worker.ts',import.meta.url),{type:'module'})
@@ -76,6 +80,7 @@ function App(){
   },[])
   function reset(){
     if(started.current)post({type:'pause'})
+    post({type:'trigger',pin:''})
     started.current=false;Run(false);F(emptyFrame);Progress(0);Epoch(x=>x+1)
   }
   function run(step=false){
@@ -107,7 +112,7 @@ function App(){
     try{compile(next)}catch(e){Message(String(e));return false}
     if(history){Undo(x=>[...x.slice(-79),c]);Redo([])}
     if(started.current){post({type:'edit',c:next});Run(false)}
-    C(next);mode('select')
+    C(next);mode('select');Record(undefined)
     return true
   }
   function history(back:boolean){
@@ -153,7 +158,7 @@ function App(){
     return true
   }
   function load(k:Example,i=lessons.findIndex(l=>l.key===k),next=example(k)){
-    reset();mode('select');select('');P(null);setKey(k);C(next);Undo([]);Redo([]);number(Math.max(0,i))
+    reset();mode('select');select('');P(null);setKey(k);C(next);Undo([]);Redo([]);number(Math.max(0,i));Record(undefined)
     const prog=firmware(k,next.board)
     Program(prog);Draft(prog.source);Probe(profiles[next.board].input);move(home);View('Bench')
     Tab(k==='serial'?1:k==='empty'?3:0);Bounce(k==='bounce'||k==='debounce')
@@ -172,10 +177,42 @@ function App(){
       if(file.size>150000)throw Error('Expected a small Intel HEX image.')
       const image=await file.text();parseHex(image)
       const hash=await sha(image)
-      reset();Program({name:`Imported ${file.name}`,image,source:'// Imported HEX · source association unverified.\n',hash})
+      reset();Record(undefined);Program({name:`Imported ${file.name}`,image,source:'// Imported HEX · source association unverified.\n',hash})
       Draft('// Imported HEX · source association unverified.\n')
       Message(`Loaded ${file.name} · ${hash.slice(0,12)}`)
     }catch(e){Message(String(e))}
+  }
+  const capture=f.cycle&&f.replayable&&f.cycle<=16e6*1800?{end:f.cycle,events:f.log}:f.cycle?undefined:record
+  async function save(local:boolean){
+    try{
+      const data=await pack({schema:1,key,lesson:num,circuit:c,image:program.image,source:draft,end:capture?.end??0,events:capture?.events??[]})
+      if(local)await localProject(data)
+      else download('CircuitBench.cbench',data,'application/zip')
+      close();Message(local?'Saved to this browser.':'Downloaded .cbench project.')
+    }catch(err){close();Message(String(err))}
+  }
+  async function openProject(file?:File){
+    try{
+      if(file&&file.size>600000)throw Error('Bench archive too large')
+      const data=file?new Uint8Array(await file.arrayBuffer()):await localProject()
+      const p=await unpack(data),bundle=firmware(p.key,p.circuit.board)
+      const hash=await sha(p.image)
+      load(p.key,p.lesson,p.circuit)
+      const loaded=bundle.image===p.image?bundle:p.circuit.board==='c3'?{...bundle,source:p.image,image:p.image}:
+        {name:'Project HEX',hash,image:p.image,source:'// Project HEX · source association unverified.\n'}
+      Program(loaded);Draft(loaded.source)
+      if(p.source!==loaded.source){
+        Draft(p.source)
+        Message('Project draft restored separately. Select Use saved HEX to run its image.')
+      }else Message('Project opened. Run or replay from the project menu.')
+      if(p.end)Record({end:p.end,events:p.events})
+    }catch(err){close();Message(String(err))}
+  }
+  function replay(){
+    if(!capture)return
+    reset();close();Record(capture);started.current=true
+    post({type:'load',c,firmware:program.image})
+    post({type:'replay',...capture})
   }
   useEffect(()=>{
     const button=c.parts.find(p=>p.kind==='button')
@@ -264,6 +301,16 @@ function App(){
     {(message||f.error)&&!popup&&<button className="toast" onClick={()=>{Message('');if(f.error)reset()}}>{message||f.error}<X/></button>}
     {popup==='notebook'&&<Modal wide close={close} title="Lab notebook"><Notebook num={num} start={i=>load(lessons[i].key,i)}/></Modal>}
     {popup==='project'&&<Modal title="Projects & examples" close={close}><div className="modalBody">
+      <div className="eyebrow">Current experiment</div>
+      <div className="examples">
+        <button onClick={()=>save(true)}>Save in browser</button>
+        <button onClick={()=>openProject()}>Open saved bench</button>
+        <button onClick={()=>save(false)}>Export .cbench</button>
+        <button onClick={()=>projectFile.current?.click()}>Import .cbench</button>
+      </div>
+      {capture&&<button className="action" disabled={stale} onClick={replay}>Replay from reset · {capture.events.length} events · {(capture.end/16e6).toFixed(3)} s</button>}
+      {stale&&<button className="action" onClick={()=>{Draft(program.source);Program({...program});close()}}>Use saved {c.board==='uno'?'HEX':'teaching sketch'} · discard draft</button>}
+      {!f.replayable&&<p>Replay needs a fresh run without rewiring or serial input. The circuit and source can still be saved.</p>}
       <div className="eyebrow">Load a circuit</div>
       <div className="examples">{Object.entries(examples).map(([k,name])=><button key={k} onClick={()=>load(k as Example)}>{name}{key===k&&<Check/>}</button>)}</div>
       <button className="action" onClick={()=>load('empty')}>Build it yourself · blank bench</button>
@@ -292,6 +339,10 @@ function App(){
       <a href={repo+'/blob/main/capabilities.json'} target="_blank" rel="noreferrer">Model coverage and evidence ↗</a>
     </div></Modal>}
     <input hidden type="file" ref={input} accept=".hex" onChange={e=>{const file=e.target.files?.[0];if(file)void importHex(file);e.target.value=''}}/>
+    <input hidden type="file" ref={projectFile} accept=".cbench" onChange={e=>{const file=e.target.files?.[0];if(file)void openProject(file);e.target.value=''}}/>
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+if(import.meta.env.PROD&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline cache unavailable:',e))
+}
