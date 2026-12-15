@@ -6,7 +6,7 @@ export type Choice = Kind | 'wire'
 const groups: { label: string; items: Choice[] }[] = [
   { label: 'Essentials', items: ['resistor', 'led', 'button', 'wire', 'capacitor', 'pot'] },
   { label: 'Inputs & outputs', items: ['toggle', 'ldr', 'ntc', 'rgb', 'dip', 'diode'] },
-  { label: 'Digital ICs', items: ['cb8', 'cbt'] },
+  { label: 'Displays & ICs', items: ['digit', 'cb8', 'cbt'] },
 ]
 const terms: Partial<Record<Choice, string>> = {
   ldr: 'lux light sensor',
@@ -15,11 +15,13 @@ const terms: Partial<Record<Choice, string>> = {
   pot: 'dial knob wiper variable resistor',
   cb8: 'digital chip IC DIP8 MOSI MISO',
   cbt: 'CB-T digital chip IC DIP8 i2c temperature sensor SCL SDA',
+  digit: 'seven segment LED display digit common anode cathode CC CA hexadecimal decimal point',
 }
 const shortName: Partial<Record<Choice, string>> = {
   wire: 'Jumper wire',
   cb8: 'CB8 · SPI',
   cbt: 'CB-T · I²C',
+  digit: '7-segment',
 }
 export function Parts({
   onPick,

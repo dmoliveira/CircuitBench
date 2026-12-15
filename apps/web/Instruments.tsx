@@ -34,6 +34,8 @@ import {
 import { lineNote, serialNote } from '../../packages/instruments/serial'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { potential } from '../../packages/electrical'
+import { isDigit } from '../../packages/topology/digit'
+import { displayReading } from '../../packages/electrical/display'
 import { download } from './firmware'
 import { current } from './Guide'
 import { Meter, type MeterProps } from './Meter'
@@ -152,10 +154,15 @@ export function Instruments({
     return v == null || ref == null ? 'Z' : (v - ref).toFixed(2)
   }
   const lamp =
-    c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb') ??
+    c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb' || isDigit(p.kind)) ??
     c.parts.find((p) => p.kind !== 'dip') ??
     c.parts[0]
-  const rgb = lamp?.kind === 'rgb' ? mix(lamp, f.reading) : undefined
+  const group =
+    lamp?.kind === 'rgb'
+      ? mix(lamp, f.reading)
+      : lamp && isDigit(lamp.kind)
+        ? displayReading(lamp, f.reading)
+        : undefined
   const [logged, setLogged] = useState(0)
   useEffect(() => {
     if (!logged) return
@@ -510,12 +517,12 @@ export function Instruments({
                 </button>
               ))}
               {lamp && (
-                <button onClick={() => select(lamp.id)} title={rgb && `Total current · ${rgb.name}`}>
+                <button onClick={() => select(lamp.id)} title={group && `Total current · ${group.name}`}>
                   <i />
                   {lamp.id}
-                  {rgb && ' ∑'}
+                  {group && ' ∑'}
                   <strong>
-                    {f.cycle ? current(rgb?.sum ?? f.reading.amps[lamp.id]).split(' ')[0] : '—'}{' '}
+                    {f.cycle ? current(group?.sum ?? f.reading.amps[lamp.id]).split(' ')[0] : '—'}{' '}
                     <small>mA</small>
                   </strong>
                 </button>

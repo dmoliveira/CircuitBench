@@ -28,6 +28,8 @@ import {
 } from '../../packages/topology'
 import type { Frame } from '../../packages/runtime'
 import { potential } from '../../packages/electrical'
+import { displayPaths, isDigit } from '../../packages/topology/digit'
+import { lens as digitLens } from '../../packages/scene/digit'
 import { lift, preview, type Action, type Preview, type Point2 } from './manipulation'
 import PlacementLens from './PlacementLens'
 import { ControlFace, ControlReadout, ranges, setting, tune } from './LiveControl'
@@ -662,7 +664,33 @@ export default function Bench(props: Props) {
           .filter(({ p }) => p.id !== pickup?.part.id)
           .map(({ p, x, y, ends }) => (
             <g key={p.id} pointerEvents={selectMode ? 'auto' : 'none'}>
-              {p.pins.length === 8 ? (
+              {isDigit(p.kind) ? (
+                <g
+                  transform={`matrix(${(ends[4].x - ends[0].x) / 10.16} ${(ends[4].y - ends[0].y) / 10.16} ${(ends[0].x - ends[9].x) / 12.7} ${(ends[0].y - ends[9].y) / 12.7} ${x} ${y})`}
+                >
+                  <rect
+                    x={-6.2}
+                    y={-7.9}
+                    width={12.4}
+                    height={15.8}
+                    rx={0.54}
+                    data-id={p.id}
+                    className="pick grab"
+                    fill={fallback ? '#181d20' : 'transparent'}
+                    stroke={selected === p.id ? '#ffb846' : fallback ? '#d6d3c9' : 'none'}
+                    strokeWidth={0.4}
+                  />
+                  {fallback &&
+                    displayPaths(p).map((ch, i) => (
+                      <polygon
+                        key={ch.id}
+                        pointerEvents="none"
+                        points={digitLens[i].map((pair) => pair.join(',')).join(' ')}
+                        fill={`rgb(${70 + 185 * (frame.brightness[ch.id] ?? 0)} 42 33)`}
+                      />
+                    ))}
+                </g>
+              ) : p.pins.length === 8 ? (
                 <>
                   <polygon
                     data-id={p.id}
@@ -717,7 +745,7 @@ export default function Bench(props: Props) {
                   enabled={selectMode}
                 />
               )}
-              {fallback && !latched(p) && (
+              {fallback && !latched(p) && !isDigit(p.kind) && (
                 <text
                   x={x}
                   y={y + 3}
@@ -840,7 +868,7 @@ export default function Bench(props: Props) {
               const s = pose.holes[id],
                 a = xy(position(s)),
                 b = xy([s.x, s.y, s.z + (pickup?.lift ?? 2)])
-              const sign = drag.pins.length === 8 ? String(i + 1) : drag.labels?.[i]?.slice(-1)
+              const sign = drag.pins.length >= 8 ? String(i + 1) : drag.labels?.[i]?.slice(-1)
               const r = Math.max(3.4, scale * 0.88)
               return (
                 <g key={id} data-lead={id}>
@@ -854,7 +882,7 @@ export default function Bench(props: Props) {
                     strokeDasharray="2 2"
                   />
                   <circle cx={a.x} cy={a.y} r={r} fill={colourMark} stroke="#142625" strokeWidth={1.5} />
-                  {(drag.pins.length === 8 || sign === '+' || sign === '−' || drag.error) && (
+                  {(drag.pins.length >= 8 || sign === '+' || sign === '−' || drag.error) && (
                     <text
                       x={a.x}
                       y={a.y}

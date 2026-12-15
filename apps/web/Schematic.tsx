@@ -6,6 +6,7 @@ import {voltage} from './Guide'
 import {branches as paths} from './branches'
 import { setting } from './LiveControl'
 import { leadNames } from '../../packages/topology/placement'
+import { isDigit } from '../../packages/topology/digit'
 
 // Each row terminates in net labels rather than ambiguous crossing lines.
 export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pick:(id:string)=>void}){
@@ -43,7 +44,7 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
         const closed=setting(p,f)&(1<<i)
         const symbol=p.kind==='button'||p.kind==='toggle'||p.kind==='dip'?`M270 0h12m0 0 53 ${closed?0:-20}M335 0h15`:
           p.kind==='capacitor'?'M270 0h34m0-18v36m12-36v36m0-18h34':
-          ['led','diode','rgb'].includes(p.kind)?'M270 0h26v-15l28 15-28 15V0m28-15v30m0-15h26':
+          (isDigit(p.kind)||['led','diode','rgb'].includes(p.kind))?'M270 0h26v-15l28 15-28 15V0m28-15v30m0-15h26':
           'M270 0h9l5-10 10 20 10-20 10 20 10-20 10 20 6-10h10'
         return <g key={j} transform={`translate(0 ${chips.length*202+j*88+44})`}>
           {[from,to].map((pin,side)=>{
@@ -58,7 +59,7 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
           })}
           <g className="node" onClick={()=>pick(p.id)}>
             <path d={symbol} fill="none" stroke="#fff8de" strokeWidth="2.6"/>
-            {['led','rgb'].includes(p.kind)&&<path d="M327-6l10-10m-6 0h6v6m-3 10 10-10m-6 0h6v6" fill="none" stroke="#ffc661" strokeWidth="1.7"/>}
+            {(isDigit(p.kind)||['led','rgb'].includes(p.kind))&&<path d="M327-6l10-10m-6 0h6v6m-3 10 10-10m-6 0h6v6" fill="none" stroke="#ffc661" strokeWidth="1.7"/>}
             <text x="310" y="-24">{p.id}{channel && ` · ${channel}`} · {Number(value.toPrecision(6))} {catalogue[p.kind][3]}</text>
             <text x="310" y="30" className="minor">{f.cycle?((f.reading.amps[id]??0)*1000).toFixed(4)+' mA':catalogue[p.kind][0]}</text>
           </g>

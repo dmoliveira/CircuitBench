@@ -29,6 +29,9 @@ import PartArt from './PartArt'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, mix } from './branches'
+import { isDigit } from '../../packages/topology/digit'
+import { displayReading } from '../../packages/electrical/display'
+import { DisplayFace, DisplayGuide, SegmentMap, segmentRoute, commonMove } from './Display'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
@@ -86,6 +89,8 @@ export function Guide(props: Props) {
   const profile = profiles[c.board]
   const lamp = c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb')
   const sensor = c.parts.find((p) => p.kind === 'cbt')
+  const display = c.parts.find((p) => isDigit(p.kind))
+  const dialLab = l.key === 'hexDial' && display?.id === 'DIS1'
   const first = button && num === 0
   const steps = first
     ? [
@@ -154,12 +159,22 @@ export function Guide(props: Props) {
                       ? 'cb8'
                       : l.key === 'thermometer'
                         ? 'cbt'
-                        : (lamp?.kind ?? 'uno')
+                        : (display?.kind ?? lamp?.kind ?? 'uno')
                 }
               />
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {display && (
+            <DisplayGuide
+              part={display}
+              frame={f}
+              set={props.set}
+              select={props.select}
+              dial={dialLab ? c.parts.find((p) => p.kind === 'pot' && p.id === 'RV1') : undefined}
+              wire={dialLab ? segmentRoute(c, props.t, display, 6).jumper?.id : undefined}
+            />
+          )}
           {sensor && (
             <button className="kv" onClick={() => props.select(sensor.id)}>
               {sensor.id} · Set ambient{' '}
@@ -246,6 +261,7 @@ function Inspector({
   advanced,
   step,
   rotate,
+  lesson,
 }: Props) {
   const p = c.parts.find((p) => p.id === id),
     wire = c.wires.find((w) => w.id === id)
@@ -256,7 +272,9 @@ function Inspector({
   const update = (changes: Partial<Part>) =>
     edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, ...changes } : x)) })
   const range = p && ranges[p.kind]
-  const rgb = p?.kind === 'rgb' ? mix(p, r) : undefined
+  const display = p && isDigit(p.kind)
+  const reroute = display && lesson.key === 'hexDial' && commonMove(c, t, p)
+  const group = p?.kind === 'rgb' ? mix(p, r) : display ? displayReading(p, r) : undefined
   const chip = p?.kind === 'cb8'
   const thermometer = p?.kind === 'cbt'
   const ic = chip || thermometer
@@ -293,10 +311,39 @@ function Inspector({
           </div>
         </>
       )}
-      {p && (
-        <div className="insArt">
-          <PartArt kind={p.kind} />
-        </div>
+      {display ? (
+        <>
+          <DisplayFace part={p} frame={f} />
+          <SegmentMap key={id} part={p} frame={f} c={c} t={t} select={select} />
+          <label>
+            Common terminal
+            <select
+              value={p.kind}
+              onChange={(e) => update({ kind: e.target.value === 'digitCA' ? 'digitCA' : 'digit' })}
+            >
+              <option value="digit">Cathode (−)</option>
+              <option value="digitCA">Anode (+)</option>
+            </select>
+          </label>
+          {reroute && (
+            <button className="action" onClick={() => edit(reroute.circuit)}>
+              {reroute.label}
+            </button>
+          )}
+          <p>
+            Pins 3 and 8 are joined. Connect one to{' '}
+            {p.kind === 'digitCA'
+              ? 'the positive rail and drive segments low'
+              : 'ground and drive segments high'}
+            . Use a resistor for each segment, including the point.
+          </p>
+        </>
+      ) : (
+        p && (
+          <div className="insArt">
+            <PartArt kind={p.kind} />
+          </div>
+        )
       )}
       {range && (
         <div className="inputRange">
@@ -350,7 +397,7 @@ function Inspector({
                 ? 'Red forward knee'
                 : p.kind === 'capacitor'
                   ? 'Capacitance'
-                  : p.kind === 'led' || p.kind === 'diode'
+                  : p.kind === 'led' || p.kind === 'diode' || display
                     ? 'Forward knee'
                     : 'Resistance'}{' '}
           · {catalogue[p.kind][3]}
@@ -434,21 +481,23 @@ function Inspector({
       {p?.kind === 'led' && (
         <Palette value={p.colour ?? '#ff2419'} pick={(colour) => update({ colour })} />
       )}
-      {p && (p.kind === 'rgb' || p.kind === 'dip' || p.kind === 'pot') && (
+      {p && (group || p.kind === 'dip' || p.kind === 'pot') && (
         <div className="branchList">
           {branches(p, value).map((ch) => (
             <div className="kv" key={ch.id}>
               {ch.label} ·{' '}
-              {p.kind === 'dip'
-                ? `${ch.from} ↔ ${ch.to}`
-                : `${Number(ch.value.toPrecision(6))} ${catalogue[p.kind][3]}`}
+              {display
+                ? `${ch.from} → ${ch.to}`
+                : p.kind === 'dip'
+                  ? `${ch.from} ↔ ${ch.to}`
+                  : `${Number(ch.value.toPrecision(6))} ${catalogue[p.kind][3]}`}
               <strong>{current(r.amps[ch.id])}</strong>
             </div>
           ))}
-          {rgb && (
+          {group && (
             <div className="kv">
-              Total · {rgb.name}
-              <strong>{f.cycle ? current(rgb.sum) : '—'}</strong>
+              Total · {f.cycle ? group.name : 'Off'}
+              <strong>{f.cycle ? current(group.sum) : '—'}</strong>
             </div>
           )}
         </div>
@@ -461,7 +510,7 @@ function Inspector({
           <strong>{f.cycle ? (u(k) == null ? 'Floating' : voltage(u(k))) : 'Off'}</strong>
         </button>
       ))}
-      {p && !['dip', 'rgb', 'pot'].includes(p.kind) && (
+      {p && !group && !['dip', 'pot'].includes(p.kind) && (
         <div className="kv">
           {chip ? 'Into MISO' : thermometer ? 'Into SDA' : 'Branch current'}
           <strong>{current(r.amps[id])}</strong>
@@ -470,7 +519,7 @@ function Inspector({
       {p && (
         <button className="action" onClick={() => rotate(p)}>
           <RotateCw />
-          Rotate {ic ? 180 : 90}° <kbd>R</kbd>
+          Rotate {ic || display ? 180 : 90}° <kbd>R</kbd>
         </button>
       )}
       {p && p.pins.length === 2 && (

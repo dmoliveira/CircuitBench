@@ -496,8 +496,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   }
   function adjust(p: Part, dx: number, dy: number, turns = 0) {
     const [x, y] = centre(p, t.holes)
-    // An eight-pin DIP needs a half turn to fit back over the trench.
-    if (p.pins.length === 8 && turns === 1) turns = 2
+    // A two-row display or IC needs a half turn to fit back over the trench.
+    if (p.pins.length >= 8 && turns === 1) turns = 2
     const target = footprint(t, p, turns).nearest(x + dx * pitch, y + dy * pitch)
     if (!target || (!turns && Math.hypot(target.x - x - dx * pitch, target.y - y - dy * pitch) > 0.1)) {
       Message('No holes at that position. Drag to another strip.')

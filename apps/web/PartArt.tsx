@@ -1,5 +1,6 @@
 import type { Kind } from '../../packages/topology'
 import { useId } from 'react'
+import { lens } from '../../packages/scene/digit'
 
 // Original cutaway catalogue illustrations. Namespaced gradients also work in exported worksheets.
 export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' | 'terminal' }) {
@@ -96,6 +97,21 @@ export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' |
           <path d="M35 24v-8q0-6 6-8" fill="none" stroke="#fffb" strokeWidth="3" strokeLinecap="round" />
           <path d="M30 31q15 3 28 0" stroke="#fff6" strokeWidth="1" fill="none" />
           <ellipse cx="48" cy="20" rx="6" ry="8" fill="#fff2" />
+        </g>
+      ) : kind === 'digit' || kind === 'digitCA' ? (
+        <g transform="translate(44,30) rotate(-12) scale(2.82)">
+          {[-5.08, -2.54, 0, 2.54, 5.08].map((x) => (
+            <path key={x} d={`M${x} -9.3v18.6`} stroke={metal} strokeWidth=".8" />
+          ))}
+          <rect x="-6.25" y="-7.9" width="12.5" height="16.6" rx=".7" fill="#c8c5bb" />
+          <rect x="-6.2" y="-7.9" width="12.4" height="15.8" rx=".65" fill={fill('grey')} />
+          {lens.map((bar, i) => (
+            <polygon
+              key={i}
+              points={bar.map((pair) => pair.join(',')).join(' ')}
+              fill={i === 7 ? '#783f40' : '#ff4c31'}
+            />
+          ))}
         </g>
       ) : kind === 'cb8' || kind === 'cbt' ? (
         <g transform="rotate(-17 44 30)">
