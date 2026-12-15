@@ -753,9 +753,7 @@ export default function Bench(props: Props) {
                   fill={
                     fallback
                       ? p.kind === 'led'
-                        ? frame.reading.amps[p.id]
-                          ? '#ff372a'
-                          : '#971c13'
+                        ? `color-mix(in srgb, ${p.colour ?? '#ff372a'} ${42 + 58 * (frame.brightness[p.id] ?? 0)}%, #101719)`
                         : p.kind === 'rgb'
                           ? `rgb(${['', 'G', 'B'].map((s) => Math.round(40 + 215 * (frame.brightness[p.id + s] ?? 0))).join(',')})`
                           : '#323e46'
@@ -957,9 +955,11 @@ export default function Bench(props: Props) {
           />
         )}
       </svg>
-      {selectMode && !motion && <SwitchPad parts={c.parts} frame={frame} contact={props.contact} />}
-      {selectMode && !motion && props.quickTurn && encoder && !c.parts.some(latched) && (
-        <Clicks part={encoder} turn={props.turn} frame={frame} />
+      {selectMode && !motion && (
+        <div className="benchInputs">
+          <SwitchPad parts={c.parts} frame={frame} contact={props.contact} />
+          {props.quickTurn && encoder && <Clicks part={encoder} turn={props.turn} frame={frame} />}
+        </div>
       )}
       {adjusting ? (
         <ControlReadout

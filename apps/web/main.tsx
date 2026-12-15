@@ -138,6 +138,7 @@ function frameView(c: Circuit, name = 'Top view') {
 const narrow = () => innerWidth < 1000
 function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === key)
+  if (lesson?.interrupts && board === 'uno') return 9
   if (lesson?.quadrature) return 8
   if (lesson?.i2c && board === 'uno') return 7
   if (lesson?.spi && board === 'uno') return 6
@@ -1184,6 +1185,9 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           post({ type: 'trigger', request })
         }}
         preset={lesson.key === key ? lesson.scope : undefined}
+        interruptReplays={
+          lesson.key === key && lesson.interrupts && c.board === 'uno' ? () => P('notebook') : undefined
+        }
         expand={() => {
           if (tab < 0) Tab(0)
           Big(!big)

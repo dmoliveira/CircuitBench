@@ -15,6 +15,7 @@ import {
   Waypoints,
   Cable,
   RotateCw,
+  Timer,
   TriangleAlert,
   Clock3,
 } from 'lucide-react'
@@ -45,6 +46,8 @@ import { Adc } from './Adc'
 import { Spi, useSpi } from './Spi'
 import { I2c, useI2c } from './I2c'
 import { Quadrature, useQuadrature } from './Quadrature'
+import { Interrupts, useInterrupts } from './Interrupts'
+import { markers, type Method } from '../../packages/instruments/interrupts'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
@@ -59,6 +62,7 @@ const tabs = [
   ['SPI decoder', Waypoints],
   ['I²C decoder', Cable],
   ['Encoder decoder', RotateCw],
+  ['Interrupts', Timer],
 ] as const
 type Props = {
   f: Frame
@@ -76,6 +80,7 @@ type Props = {
   big: boolean
   expand: () => void
   preset?: Lesson['scope']
+  interruptReplays?: () => void
   select: (p: string) => void
 }
 
@@ -95,6 +100,7 @@ export function Instruments({
   big,
   expand,
   preset,
+  interruptReplays,
   select,
 }: Props) {
   const profile = profiles[c.board],
@@ -177,6 +183,9 @@ export function Instruments({
   const spiTab = tab === 6
   const i2cTab = tab === 7
   const encoderTab = tab === 8
+  const interruptTab = tab === 9
+  const irq = useInterrupts(f, interruptTab)
+  const inputCursor = f.paused && irq.edge ? locateEvent(f.trace, f.cycle, irq.edge.cycle, 2) : undefined
   const encoder = useQuadrature(f, encoderTab, c.board === 'uno')
   const phaseCursor =
     f.paused && encoder.edge
@@ -205,6 +214,20 @@ export function Instruments({
     A(required[0])
     B(required[1])
     Additional([...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8))
+  }
+  function markInterrupt(m: Method) {
+    const e = irq.edge
+    const response = e?.[m].tick
+    if (!inputCursor || !e || response === undefined) return
+    const first = e.before[0] !== e.after[0] ? 'D2' : 'D3'
+    connectLogic([first, markers[m], 'D2', 'D3', 'D11', 'D10', 'D12', 'D8', 'D9'])
+    const view = windowAt(f.cycle, inputCursor.scale * 160000)
+    const pair = [inputCursor.offset, response - view.start]
+    const interval = cursorWindow(view, pair, f.trace[0].cycle)
+    S(inputCursor.scale)
+    setDetail(interval ? { cycle: f.cycle, window: interval } : undefined)
+    setMarks(pair)
+    show(2)
   }
   function markPhase() {
     if (!phaseCursor || !encoder.edge) return
@@ -242,6 +265,7 @@ export function Instruments({
   const sample = adcTab ? conversion(f, adcIndex) : undefined
   const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
   const loggable =
+    interruptTab ||
     adcTab ||
     spiTab ||
     i2cTab ||
@@ -259,7 +283,10 @@ export function Instruments({
       : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (encoderTab) {
+    if (interruptTab) {
+      if (!irq.note) return
+      logReading(irq.note)
+    } else if (encoderTab) {
       if (!encoder.note) return
       logReading(encoder.note)
     } else if (spiTab || i2cTab) {
@@ -299,7 +326,7 @@ export function Instruments({
       <div className="trayNav">
         <div className="trayTabs" ref={tabStrip}>
           {tabs.map(([name, Icon], i) =>
-            i >= 5 && i <= 7 && c.board !== 'uno' ? null : (
+            (i >= 5 && i <= 7 && c.board !== 'uno') || (i === 9 && !interruptReplays) ? null : (
               <button
                 key={name}
                 title={name}
@@ -333,6 +360,7 @@ export function Instruments({
                 (tab === 1 && !serialReading) ||
                 (adcTab && !sample) ||
                 (encoderTab && !encoder.note) ||
+                (interruptTab && !irq.note) ||
                 ((spiTab || i2cTab) && !bus.note)
               }
             >
@@ -515,7 +543,14 @@ export function Instruments({
               </p>
             </div>
           )}
-          {encoderTab ? (
+          {interruptTab && interruptReplays ? (
+            <Interrupts
+              f={f}
+              state={irq}
+              replays={interruptReplays}
+              mark={inputCursor ? markInterrupt : undefined}
+            />
+          ) : encoderTab ? (
             <Quadrature f={f} pins={pins} state={encoder} mark={phaseCursor ? markPhase : undefined} />
           ) : i2cTab ? (
             <I2c f={f} pins={pins} state={i2c} mark={busCursor ? markBus : undefined} />

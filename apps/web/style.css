@@ -101,13 +101,14 @@ svg.art{width:76%;height:68%;max-height:66px;stroke:none;filter:drop-shadow(0 4p
 .turnPad button,.phaseButtons button{flex:1;min-height:34px;background:#2a3439;border:1px solid #465356;color:#e2e9eb}
 .turnPad button{font:600 13px var(--mono);color:var(--mint)}
 .turnPad button:last-child{color:#ffcb75}
-.bench>.turnPad{position:absolute;top:65px;left:50%;transform:translateX(-50%);padding:4px;background:#182124ec;border-radius:10px}
-.bench>.turnPad span{color:white;font:500 12px var(--mono);white-space:nowrap;min-width:37px;text-align:center}
-main.expanded .bench>.turnPad{display:none}
-@media(max-height:679px){.bench>.turnPad{top:53px}}
-@media(max-height:630px){.bench>.turnPad{display:none}}
+.benchInputs{position:absolute;top:65px;left:50%;transform:translateX(-50%);max-width:calc(100% - 12px);display:flex;gap:5px;z-index:2}
+.benchInputs>div{padding:4px;background:#182124ec;border-radius:10px}
+.benchInputs .turnPad span{color:white;font:500 12px var(--mono);white-space:nowrap;min-width:37px;text-align:center}
+main.expanded .benchInputs{display:none}
+@media(max-height:679px){.benchInputs{top:53px}}
+@media(max-height:630px){.benchInputs{display:none}}
 .encoderPad{display:grid;gap:7px}
-.paper+.encoderPad,.switchPad+.encoderPad{margin-top:12px}
+.paper+.encoderPad,.switchPad+.encoderPad,.kv+.encoderPad{margin-top:12px}
 .encoderFace{gap:12px;font:500 13px var(--mono)}
 .encoderFace svg{width:55px;height:55px}
 .brushes{margin-top:5px;font-size:11px}
@@ -128,11 +129,18 @@ main.expanded .bench>.turnPad{display:none}
 .switchPad button[aria-checked=true] span+span{color:var(--mint)}
 .switchPad button[aria-checked=true] i{background:var(--mint)}
 .switchPad button[aria-checked=true] i:after{margin-left:auto;background:#142827}
-.bench>.switchPad{display:none}
+.benchInputs .switchPad{display:none}
 @media(max-width:999px) and (min-height:680px){
-  .bench>.switchPad{display:flex;position:absolute;top:68px;left:50%;transform:translateX(-50%);max-width:95%;z-index:2;background:#182124ea;gap:5px;padding:4px;border-radius:10px}
-  main.expanded .bench>.switchPad{display:none}
+  .benchInputs .switchPad{display:flex;gap:5px}
+  .benchInputs:has(.turnPad) .switchPad button{min-width:54px;gap:1px;padding:3px 4px}
+  .benchInputs:has(.switchPad) .turnPad button{padding:5px;gap:2px}
+  .benchInputs:has(.switchPad) .turnPad{gap:3px}
+  .benchInputs:has(.switchPad) .turnPad svg{width:15px}
 }
+.irqLamps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.irqLamps button{background:#273033;font-size:11.5px;flex-direction:column;gap:3px;min-height:46px}
+.irqLamps strong{font:500 12px var(--mono);color:#ffa591}
+.irqLamps button+button strong{color:var(--mint)}
 .controlFace:hover,.controlFace:focus-visible{stroke:var(--gold);stroke-width:2;outline:none}
 polyline.pick:hover{fill:none;stroke:#f8b65333}
 .viewRow{position:absolute;top:17px;left:18px;right:18px;z-index:4;pointer-events:none;gap:8px}
@@ -417,6 +425,22 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .phaseInstrument .spiStatus{font:500 12px/1.4 'Inter Variable',sans-serif}
 .phaseInstrument .spiStatus .fault{background:none;padding:0;margin:0}
 .phaseInstrument .spiStatus time{font:500 11px var(--mono)}
+.irqInstrument .spiWires{grid-template-rows:repeat(5,1fr);min-width:66px}
+.irqInstrument .spiWires span{display:flex;justify-content:space-between;align-items:center}
+.irqInstrument .spiWires b{font-weight:500}
+.irqInstrument .spiBar{gap:12px}
+.irqInstrument .spiBar output{color:var(--mint);max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.irqInstrument .shortTx{display:none;color:var(--mint);font:500 11px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.irqInstrument .spiStamp{gap:4px;flex-wrap:nowrap}
+.irqInstrument .spiData{gap:6px}
+.irqInstrument .spiStatus{font:500 12px/1.4 'Inter Variable',sans-serif}
+.irqInstrument time{font:500 11px var(--mono)}
+.irqInstrument .spiStatus .fault{background:none;margin:0;padding:0}
+.irqPicker select{flex:1;font:500 11px var(--mono);color:var(--gold)}
+.irqPicker button{min-height:27px;padding:4px 6px}
+.irqRow{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px;font-size:12px}
+.irqRow span+span{text-align:right;color:#e5e9e4}
+.irqRow button{background:#263e3b;color:var(--mint)}
 .i2cReply{color:var(--mint);font-size:12px;padding:0 3px;white-space:nowrap}
 .i2cInstrument .spiStatus .fault{margin:0;padding:0;background:none}
 .i2cInstrument .spiBits{grid-template-columns:repeat(8,1fr) 1.35fr}
@@ -451,6 +475,15 @@ main.expanded .spiData{gap:9px}
   .phaseInstrument .spiPanels{min-height:198px}
   .phaseInstrument .spiStatus time,.phaseInstrument .spiBar output{display:none}
   .phaseInstrument .spiBar button{flex:none}
+  .irqInstrument .spiPanels{min-height:201px}
+  .irqInstrument .spiBar{gap:5px}
+  .irqInstrument .spiBar output,.irqInstrument .readCount{display:none}
+  .irqInstrument .spiStatus{font-size:11px}
+  .irqInstrument .spiStatus>span{width:100%}
+  .irqInstrument .shortTx{display:block;max-width:57%}
+  .irqInstrument .spiData{gap:4px}
+  .irqInstrument .spiBar button{flex:none}
+  .irqRow{gap:6px;font-size:11px}
   .i2cInstrument .spiBar select[aria-label="I²C transfer"]{flex:1}
 }
 @container spi (max-width:478px){
@@ -474,6 +507,7 @@ main.expanded .spiData{gap:9px}
   @media(max-width:690px){
     main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(365px,46vh,420px)}
     main:not(.expanded):not(.collapsed):has(.i2cInstrument,.phaseInstrument){--b:clamp(321px,44vh,392px)}
+    main:not(.expanded):not(.collapsed):has(.irqInstrument){--b:clamp(337px,45vh,396px)}
     main.expanded:has(.spiInstrument){--b:max(457px,56vh)}
     .spiInstrument{padding:5px 8px;gap:4px}
   }
@@ -729,7 +763,7 @@ dialog.wide{width:min(875px,96vw)}
 @media(max-width:760px){
   .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2),footer .saveState span{display:none}
   .project{border:none;padding-left:0}.project svg:last-child{display:none}.rightControls .notebtn{padding:6px!important}
-  .viewportBase{justify-content:space-between}.channelControls{min-width:105px}.scope{gap:16px}
+  .viewportBase{justify-content:space-between}.zoom{position:static}.channelControls{min-width:105px}.scope{gap:16px}
   header{gap:3px;padding:0 10px}.trayTabs button{padding:0 9px}
   .notebook{flex-direction:column}.notebook nav{width:100%;display:flex;overflow-x:auto;padding:8px}.notebook nav .eyebrow{display:none}.notebook nav button{white-space:nowrap;width:auto}
   .notebook article{padding:20px}.notebook article h2{font-size:23px}.noteFooter{flex-wrap:wrap}
@@ -737,6 +771,7 @@ dialog.wide{width:min(875px,96vw)}
 }
 @media(max-width:560px){
   main{--b:215px;grid-template-rows:55px minmax(0,1fr) var(--b) 30px}
+  .benchInputs{top:53px}
   @media(min-height:601px){main:not(.expanded):not(.collapsed):has(.differential){--b:260px}}
   .parts,.guide{top:55px;bottom:30px;width:min(305px,90vw)}
   .transport select{display:none}.transport button{width:33px}.transport button.run{min-width:78px}
@@ -745,7 +780,7 @@ dialog.wide{width:min(875px,96vw)}
   .viewRow nav{gap:0;padding:3px}.viewRow nav button{padding:6px;font-size:11px;gap:4px}.viewRow nav button svg{display:none}
   .viewRow .angles{margin:0;padding:2px}.angles button{padding:4px;gap:3px}.viewRow>button{padding:10px}
   .viewportBase{left:9px;right:9px;bottom:10px;justify-content:center;flex-direction:column;gap:6px}
-  .zoom{position:static}.zoom button{padding:5px 10px}
+  .zoom button{padding:5px 10px}
   .dock{gap:3px}.dock button{width:36px}.taskBar{bottom:104px;width:95%;gap:5px 13px;padding:5px}
   .trayTools button{padding:7px}.trayTabs{gap:2px}.trayTabs button{padding:7px}.trayNav{padding:0 8px}
   .adcInstrument{padding:6px 10px;gap:5px}

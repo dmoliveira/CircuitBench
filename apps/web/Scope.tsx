@@ -26,9 +26,11 @@ export const tones = [
 export const probeName = ({ pin, reference }: Probe) =>
   reference && reference !== 'GND' ? `${pin}−${reference}` : pin
 
-const elapsed = (cycles: number) => {
+const elapsed = (cycles: number, digital = false) => {
   if (cycles === 0) return '0 ms'
   if (cycles < 16) return `${cycles * 62.5} ns`
+  // Preserve individual 62.5 ns ticks in short logic measurements.
+  if (digital && cycles < 16000 && cycles % 4) return `${cycles / 16} µs`
   if (cycles < 16000) return `${(cycles / 16).toFixed(2)} µs`
   return `${(cycles / 16000).toFixed(3)} ms`
 }
@@ -55,7 +57,7 @@ export function cursorNote(f: Frame, w: Window, probes: Probe[], cursors: number
     return `${i ? 'B' : 'A'} [${t / 16000} ms] ${readings.join(' · ') || 'Not recorded'}`
   })
   if (cursors.length === 2) {
-    rows.push(`Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`)
+    rows.push(`Δt ${elapsed(Math.abs(cursors[1] - cursors[0]), !probes[0].reference)}`)
     probes.forEach((probe, i) => {
       if (!probe.reference) return
       const s = intervalStats(points[i], w, cursors)
@@ -358,7 +360,7 @@ export function Scope({
           >
             {cursors.length === 1
               ? `A ${elapsed(time(cursors[0]))}`
-              : `Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`}
+              : `Δt ${elapsed(Math.abs(cursors[1] - cursors[0]), digital)}`}
           </strong>
           {(digital && active > 1 ? [active, 0, 1] : [0, 1]).map((i) => (
             <span key={i} style={{ color: tones[i] }}>

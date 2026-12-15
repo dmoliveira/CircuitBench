@@ -33,6 +33,7 @@ import { isDigit } from '../../packages/topology/digit'
 import { displayReading } from '../../packages/electrical/display'
 import { DisplayFace, DisplayGuide, SegmentMap, segmentRoute, commonMove } from './Display'
 import { EncoderPad, swapPhases, type EncoderControls } from './Encoder'
+import { workMs, workSetting } from '../../packages/instruments/interrupts'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
@@ -94,6 +95,8 @@ export function Guide(props: Props) {
   const encoder = c.parts.find((p) => p.kind === 'encoder')
   const display = c.parts.find((p) => isDigit(p.kind))
   const dialLab = l.key === 'hexDial' && display?.id === 'DIS1'
+  const dip = l.interrupts && c.parts.find((p) => p.id === 'DS1' && p.kind === 'dip')
+  const delay = f.cycle ? workSetting(f.reading.logic) : dip ? workMs[dip.setting ?? 0] : undefined
   const first = button && num === 0
   const steps = first
     ? [
@@ -170,9 +173,31 @@ export function Guide(props: Props) {
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {l.interrupts && (
+            <button className="kv" onClick={open} title="Open interrupt replay challenge">
+              {f.cycle ? 'D4/D5' : 'DS1 preset'} · {delay === undefined ? '—' : `${delay} ms`}
+              <strong>
+                Try 6 replays <ChevronRight />
+              </strong>
+            </button>
+          )}
           {encoder && (
             <>
               <EncoderPad part={encoder} frame={f} {...props.encoder} />
+              {l.interrupts && (
+                <div className="irqLamps">
+                  {['LED1', 'LED2'].map((id, i) => (
+                    <button
+                      key={id}
+                      disabled={!c.parts.some((p) => p.id === id)}
+                      onClick={() => props.select(id)}
+                    >
+                      {i ? 'ISR · D9' : 'Poll · D8'}
+                      <strong>{f.cycle ? current(f.reading.amps[id]) : id}</strong>
+                    </button>
+                  ))}
+                </div>
+              )}
               <button className="kv" onClick={() => props.select(encoder.id)}>
                 Inspect {encoder.id}
                 <strong>
@@ -291,7 +316,7 @@ function Inspector({
   const range = p && ranges[p.kind]
   const display = p && isDigit(p.kind)
   const reroute = display && lesson.key === 'hexDial' && commonMove(c, t, p)
-  const swapped = p?.kind === 'encoder' && lesson.key === 'turns' && swapPhases(c, p)
+  const swapped = p?.kind === 'encoder' && (lesson.quadrature || lesson.interrupts) && swapPhases(c, p)
   const group = p?.kind === 'rgb' ? mix(p, r) : display ? displayReading(p, r) : undefined
   const chip = p?.kind === 'cb8'
   const thermometer = p?.kind === 'cbt'
