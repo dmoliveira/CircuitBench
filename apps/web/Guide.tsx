@@ -122,7 +122,7 @@ export function Guide(props: Props) {
                     ? 'terminal'
                     : button
                       ? 'button'
-                      : l.key === 'rc'
+                      : l.key === 'rc' || l.key === 'sample'
                         ? 'capacitor'
                         : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
                 }

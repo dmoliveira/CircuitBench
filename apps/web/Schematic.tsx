@@ -11,7 +11,9 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
   const [hover,H]=useState('')
   function label(k:string){
     const net=t.net(k)
-    return t.groups[net].find(s=>t.holes[s].header)??net
+    // Show the plugged terminal (e.g. 5V rather than the unwired IOREF
+    // alias, or A4 rather than SDA). The label is shared by the whole net.
+    return t.groups[net].find(s=>t.holes[s].header && t.used.has(s))??net
   }
   const branches=c.parts.flatMap(p=>paths(p,setting(p,f)).map((path,i)=>({...path,p,i})))
   return <div className="schematic">
@@ -27,11 +29,12 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
         return <g key={j} transform={`translate(0 ${j*88+44})`}>
           {[from,to].map((pin,side)=>{
             const x=side?520:100
+            const v=potential(f.reading,t,pin)
             return <g key={pin} className="node" onClick={()=>pick(pin)} onMouseEnter={()=>H(label(pin))} onMouseLeave={()=>H('')} style={{color:hover===label(pin)?'#ffbe55':'#82dcbc'}}>
               <path d={`M${x} 0H${side?350:270}`} stroke="currentColor" strokeWidth="2"/>
               <circle cx={x} r="4" fill="currentColor"/>
               <text x={side?565:55} y="5">{label(pin)}</text>
-              <text x={side?432:186} y="-9" className="minor">{pin} · {voltage(potential(f.reading,t,pin))}</text>
+              <text x={side?432:186} y="-9" className="minor">{pin} · {!f.cycle?'Off':v==null?'Floating':voltage(v)}</text>
             </g>
           })}
           <g className="node" onClick={()=>pick(p.id)}>

@@ -134,8 +134,9 @@ function frameView(c: Circuit, name = 'Top view') {
   return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
-function lessonTab(key: Example) {
+function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === key)
+  if (lesson?.adc && board === 'uno') return 5
   return lesson?.serial ? 1 : lesson?.meter ? 3 : 0
 }
 const initialUrl = new URL(location.href)
@@ -228,7 +229,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [colour, Colour] = useState('#ffac24'),
     [bends, Bends] = useState<number[][]>([])
   const [hover, Hover] = useState(''),
-    [tab, Tab] = useState(lessonTab(key)),
+    [tab, Tab] = useState(lessonTab(key, c.board)),
     [big, Big] = useState(false),
     [meter, setMeter] = useState(() =>
       initialMeter(c, lessons[num].key === key ? lessons[num].meter : undefined),
@@ -554,7 +555,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     setMeter(initialMeter(next, lessons[i]?.key === k ? lessons[i].meter : undefined))
     move(frameView(next))
     View('Bench')
-    Tab(lessonTab(k))
+    Tab(lessonTab(k, next.board))
     Bounce(k === 'bounce' || k === 'debounce')
     if (narrow()) {
       Side(false)
@@ -733,6 +734,32 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
   const lesson = lessons[num]
+  const historyButtons = (
+    <>
+      <button
+        disabled={!undo.length}
+        title="Undo"
+        aria-label="Undo"
+        aria-keyshortcuts="Control+z Meta+z"
+        aria-description={`${undo.length} edits available`}
+        onClick={() => history(true)}
+      >
+        <Undo2 />
+        {undo.length > 0 && <small aria-hidden>{undo.length}</small>}
+      </button>
+      <button
+        disabled={!redo.length}
+        title="Redo"
+        aria-label="Redo"
+        aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z"
+        aria-description={`${redo.length} edits available`}
+        onClick={() => history(false)}
+      >
+        <Redo2 />
+        {redo.length > 0 && <small aria-hidden>{redo.length}</small>}
+      </button>
+    </>
+  )
   const con = () => {
     Entry(pending)
     Dest('')
@@ -870,6 +897,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
               </button>
             ))}
           </nav>
+          {view === 'Schematic' && <div className="dock">{historyButtons}</div>}
           {view === 'Bench' && (
             <div className="angles">
               <div className="dropdown">
@@ -1001,28 +1029,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                   </button>
                 ))}
                 <i />
-                <button
-                  disabled={!undo.length}
-                  title="Undo"
-                  aria-label="Undo"
-                  aria-keyshortcuts="Control+z Meta+z"
-                  aria-description={`${undo.length} edits available`}
-                  onClick={() => history(true)}
-                >
-                  <Undo2 />
-                  {undo.length > 0 && <small aria-hidden>{undo.length}</small>}
-                </button>
-                <button
-                  disabled={!redo.length}
-                  title="Redo"
-                  aria-label="Redo"
-                  aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z"
-                  aria-description={`${redo.length} edits available`}
-                  onClick={() => history(false)}
-                >
-                  <Redo2 />
-                  {redo.length > 0 && <small aria-hidden>{redo.length}</small>}
-                </button>
+                {historyButtons}
               </div>
             </div>
           </>

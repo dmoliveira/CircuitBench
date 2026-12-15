@@ -148,6 +148,41 @@ test.describe('touch serial monitor', () => {
   })
 })
 
+test('a disconnected input reports its fallback in ADC, Serial, diagnostics and raw exports', async ({
+  page,
+}) => {
+  await page.goto('./?lab=7')
+  await page.getByTitle('Step 1 ms').click()
+  await page.getByRole('button', { name: 'Schematic' }).click()
+  await expect(page.locator('.schematic svg')).toContainText('5V')
+  await expect(page.locator('.schematic svg')).not.toContainText('IOREF')
+  await page.getByRole('button', { name: /W3 · A0/ }).click()
+  await page.getByRole('button', { name: 'Disconnect wire' }).click()
+  await page.getByTitle('ADC samples').click()
+  await page.locator('.run').click()
+  await expect(page.locator('.adcResult')).toContainText('Floating')
+  await page.locator('.run').click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  await expect(page.locator('.adcResult')).toContainText('512fallback')
+  const trace = JSON.parse(await download(page, 'Export trace JSON'))
+  expect(trace.adc[0]).toMatchObject({ voltage: 2.5, code: 512 })
+  expect(trace.adc.at(-1)).toMatchObject({ voltage: null, code: 512 })
+  const csv = await download(page, 'Export ADC CSV')
+  expect(csv.trim().split('\r\n').at(-1)).toMatch(/,5,,512,1$/)
+  await page.getByLabel('ADC sample number').press('Home')
+  await expect(page.locator('.adcResult')).toContainText('2.500000 V')
+  await page.getByRole('button', { name: 'Latest' }).click()
+  await expect(page.locator('.adcResult')).toContainText('Floating')
+  await page.getByTitle('Serial monitor').click()
+  await expect(page.locator('.serialGap')).toContainText('A0 floating · ADC fallback 512')
+  await page.getByTitle('Diagnostics').click()
+  await expect(page.locator('.diagnostics')).toContainText('Firmware received held code 512')
+  await page.getByTitle('Undo').click()
+  await expect(page.getByRole('button', { name: /W3 · A0/ })).toBeVisible()
+  await page.locator('.run').click()
+  await expect(page.locator('.diagnostics')).not.toContainText('held code')
+})
+
 test('PWM readout marks complete cycles and high times on the same edges exported to JSON', async ({
   page,
 }) => {
@@ -240,6 +275,42 @@ test('the GPIO driver lesson recovers the unrounded output resistance from two d
 
 test.describe('touch oscilloscope', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('lab 22 links an ADC word, its hold and the later conversion result to a single RC step', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=22')
+    const step = page.getByTitle('Step 1 ms')
+    await step.tap()
+    await expect(page.locator('.adcResult')).toContainText('0.917587 V')
+    await expect(page.locator('.adcBin')).toContainText('Bin 187')
+    await page.getByRole('button', { name: 'Bit 7: 1, weight 128' }).tap()
+    await expect(page.locator('.adcBin')).toContainText('1 × 128 = 128 counts')
+    await page.getByRole('button', { name: 'Log reading' }).tap()
+    await page.getByTitle('Expand instruments').tap()
+    await expect(page.getByRole('img', { name: /sample in bin 187/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Mark hold' }).tap()
+    const cursor = page.locator('.cursor')
+    await expect(cursor).toContainText('A 203.75 µs')
+    await expect(cursor).toContainText('A0 0.918 V')
+    await page.getByTitle('ADC samples').tap()
+    await page.getByRole('button', { name: 'Hold → ready' }).tap()
+    await expect(cursor).toContainText('Δt 91.94 µs')
+    await expect(cursor).toContainText('ΔA0 0.357 V')
+    const trace = JSON.parse(await download(page, 'Export trace JSON'))
+    const [s] = trace.adc
+    expect(trace.scope.cursorPs).toEqual([s.cycle, s.ready].map((n) => String(n * 62500)))
+    expect(s.code).toBe(Math.floor((s.voltage * 1024) / s.reference))
+    expect(s.code).toBe(187)
+    expect(trace.serial[0].cycle).toBeGreaterThan(s.ready)
+    await page.getByTitle('Serial monitor').tap()
+    for (let i = 0; i < 4; i++) await step.tap()
+    await expect(page.locator('.terminal pre')).toHaveText('187')
+    await page.getByTitle('Lab notebook').tap()
+    await expect(page.getByLabel('Lab notes')).toHaveValue(
+      /\[0\.20375 ms\] ADC A0 · 0\.917587 V → 187 .*ready at 0\.2956875 ms/,
+    )
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
   test('a 1 ms RC step has a readable endpoint and no invented future voltage', async ({ page }) => {
     await page.goto('./?lab=12')
     await page.getByTitle('Step 1 ms').tap()

@@ -10,6 +10,7 @@ export type Lesson = {
   why: string
   change: string
   serial?: boolean
+  adc?: boolean
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
     probes?: [[string, string], [string, string]]
@@ -86,7 +87,7 @@ export const lessons: Lesson[] = [
     name: 'Analogue input',
     level: 'Intermediate',
     question: 'Can you predict the ADC code?',
-    test: 'Run and drag the white centre of RV1 up or right. Try 25%, 50% and 75%. Compare A0 with the codes in the Serial monitor.',
+    test: 'Run and drag the white centre of RV1 up or right. Try 25%, 50% and 75%. Compare A0 with the codes in Serial. Pause and open ADC to see the ten bits.',
     why: 'The two track segments change in opposite directions. The Uno ADC uses a nominal 5 V reference and 1024 bins, limited to 1023.',
     change: 'Wire 10 kΩ from g14 to g20. Observe the change in the response at 50%.',
   },
@@ -261,5 +262,19 @@ export const lessons: Lesson[] = [
     change:
       'Log the interval. Reset with S1 open. Open Serial and step 12 times before the 1 ms closure so UP finishes. Repeat the measurement and zoom to the cursors. What changed?',
     scope: { msPerDiv: 2, anchored: true, channel: 1 },
+  },
+  {
+    key: 'sample',
+    name: 'ADC sample and hold',
+    level: 'Advanced',
+    adc: true,
+    question: 'Which voltage does the Uno remember?',
+    predict:
+      'A0 is charging. Will the first code match the voltage when the sketch asks, when it samples, or when the result is ready?',
+    test: 'In Guided mode, step 1 ms. In ADC, log the first sample and tap Mark hold. Read A0 on the scope. Return to ADC and tap Hold → ready. How much did A0 rise?',
+    why: 'The ADC holds the input partway through a conversion. The capacitor keeps charging while the Uno calculates the code. The first acquisition takes 13.5 ADC clocks; later ones take 1.5.',
+    change:
+      'Step four more times and read the complete line in Serial. Double C1 to 2 µF, reset and repeat. Expand ADC to see where the sample falls between code thresholds.',
+    scope: { msPerDiv: 0.1, anchored: true, channel: 0 },
   },
 ]

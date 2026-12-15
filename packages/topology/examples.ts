@@ -21,6 +21,7 @@ export const examples = {
   driver: 'Measure a GPIO driver',
   bridge: 'Wheatstone bridge',
   latency: 'Serial latency',
+  sample: 'ADC sample and hold',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -28,6 +29,7 @@ function part(id: string, kind: Kind, value: number, ...pins: string[]): Part {
   return { id, kind, value, pins }
 }
 export function example(key: Example): Circuit {
+  if (key === 'sample') return example('rc')
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })

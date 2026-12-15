@@ -36,6 +36,7 @@ export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
   const { serial, serialDropped, serialPort: port } = f
   const count = serial.length
   const total = serialDropped + count
+  const sample = f.adc.at(-1)
   const frame =
     expanded &&
     view === 'Timing' &&
@@ -140,6 +141,11 @@ export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
         <div className="serialGap">
           {serialDropped} earlier bytes clipped
           {selected != null && selected < serialDropped ? ' · selection expired' : ''}
+        </div>
+      )}
+      {sample?.voltage === null && (
+        <div className="serialGap" role="status">
+          {sample.pin} floating · ADC fallback {sample.code} · see Diagnostics
         </div>
       )}
       {frame && <UartFrame packet={frame} />}

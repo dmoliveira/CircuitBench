@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC, PWM, RC timing, a Wheatstone bridge and UART frames. Use a virtual meter, scope and serial monitor.">
+<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM, RC timing, a Wheatstone bridge and UART frames. Use a virtual meter, scope and serial monitor.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -164,6 +164,39 @@ if path.exists():
     print(down_delay(json.loads(path.read_text())))
 else:
     print("Export lab 21 trace JSON as circuitbench.json beside this notebook.")`,
+  `import json, math, pathlib
+# From the first ADC clock edge to the first hold, then to conversion complete.
+clock_us = 128/16
+print("ADC clock:", clock_us, "µs; hold after", 13.5*clock_us, "µs; ready after", 25*clock_us, "µs")
+print("1 LSB:", 5000/1024, "mV")
+
+def inspect_conversion(data):
+    if not data.get("adc"):
+        print("No external ADC conversion in this capture.")
+        return
+    sample = data["adc"][0]
+    hz = data["clockHz"]
+    t = sample["cycle"]/hz
+    voltage, ref = sample["voltage"], sample["reference"]
+    print(sample["pin"], "hold at", t*1e6, "µs; ready at", sample["ready"]*1e6/hz, "µs")
+    if voltage is None:
+        print("Floating input; firmware fallback:", sample["code"])
+        return
+    print("Captured:", voltage, "V; predicted code", min(1023,max(0,math.floor(1024*voltage/ref))),
+          "reported", sample["code"])
+    # Compare only with the matching lab 22 circuit: 1 kΩ and a 5 V step.
+    for uf in (1,2):
+        tau = 1000*uf*1e-6
+        analytic = 5*(1-math.exp(-t/tau))
+        steps, remainder = divmod(sample["cycle"],160)
+        simulated = 5*(1-(1+160/hz/tau)**(-steps)/(1+remainder/hz/tau))
+        print(f"{uf} µF: closed form {analytic:.6f} V, backward Euler {simulated:.6f} V, code {min(1023,int(1024*simulated/5))}")
+
+path = pathlib.Path("circuitbench.json")
+if path.exists():
+    inspect_conversion(json.loads(path.read_text()))
+else:
+    print("Export lab 22 trace JSON as circuitbench.json beside this notebook.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

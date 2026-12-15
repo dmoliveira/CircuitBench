@@ -34,6 +34,7 @@ const programs: Partial<Record<Example, keyof typeof manifest>> = {
   heat: 'ReadA0',
   light: 'ReadA0',
   rc: 'ReadA0',
+  sample: 'ReadA0',
   switches: 'ReadA0',
 }
 export function download(name: string, content: string | Uint8Array, mime = 'text/plain') {

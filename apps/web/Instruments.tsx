@@ -3,6 +3,7 @@ import {
   Activity,
   Binary,
   Check,
+  Cpu,
   ChevronDown,
   ChevronUp,
   Download,
@@ -29,11 +30,13 @@ import {
   type Window,
 } from '../../packages/instruments'
 import { lineNote, serialNote } from '../../packages/instruments/serial'
+import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { potential } from '../../packages/electrical'
 import { download } from './firmware'
 import { current } from './Guide'
 import { Meter, type MeterProps } from './Meter'
 import { initialMonitor, Serial, SerialDetails } from './Serial'
+import { Adc } from './Adc'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
@@ -44,6 +47,7 @@ const tabs = [
   ['Logic analyser', Binary],
   ['Multimeter', Gauge],
   ['Diagnostics', TriangleAlert],
+  ['ADC samples', Cpu],
 ] as const
 type Props = {
   f: Frame
@@ -90,6 +94,7 @@ export function Instruments({
     [b, B] = useState(output),
     [scale, S] = useState(preset?.msPerDiv ?? 100)
   const [monitor, Monitor] = useState(initialMonitor)
+  const [adcIndex, chooseAdc] = useState<number>()
   const [edge, Edge] = useState<Trigger['edge']>('rising')
   const [marks, setMarks] = useState<number[]>([]),
     [detail, setDetail] = useState<{ cycle: number; window: Window }>(),
@@ -150,7 +155,10 @@ export function Instruments({
     return () => clearTimeout(id)
   }, [logged])
   const { meter, paths } = multimeter
-  const loggable = tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+  const adcTab = tab === 5
+  const sample = adcTab ? conversion(f, adcIndex) : undefined
+  const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
+  const loggable = adcTab || tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
   const serialReading =
     tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
   const timing = tab === 1 && monitor.view === 'Timing'
@@ -161,7 +169,10 @@ export function Instruments({
       : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (tab === 1) {
+    if (adcTab) {
+      if (!sample) return
+      logReading(adcNote(sample))
+    } else if (tab === 1) {
       if (!serialReading) return
       logReading(serialReading)
     } else if (tab === 3) {
@@ -179,20 +190,22 @@ export function Instruments({
     <section className="tray">
       <div className="trayNav">
         <div className="trayTabs">
-          {tabs.map(([name, Icon], i) => (
-            <button
-              key={name}
-              title={name}
-              aria-label={name}
-              aria-pressed={tab === i}
-              onClick={() => show(i)}
-              className={tab === i ? 'active' : ''}
-            >
-              <Icon />
-              <span>{name}</span>
-              {i === 4 && f.reading.faults.length > 0 && <em>{f.reading.faults.length}</em>}
-            </button>
-          ))}
+          {tabs.map(([name, Icon], i) =>
+            i === 5 && c.board !== 'uno' ? null : (
+              <button
+                key={name}
+                title={name}
+                aria-label={name}
+                aria-pressed={tab === i}
+                onClick={() => show(i)}
+                className={tab === i ? 'active' : ''}
+              >
+                <Icon />
+                <span>{i === 5 ? 'ADC' : name}</span>
+                {i === 4 && f.reading.faults.length > 0 && <em>{f.reading.faults.length}</em>}
+              </button>
+            ),
+          )}
         </div>
         <div className="trayTools">
           {loggable && (
@@ -207,7 +220,7 @@ export function Instruments({
                   : 'Add reading to lab notes'
               }
               onClick={log}
-              disabled={noCurrent || (tab === 1 && !serialReading)}
+              disabled={noCurrent || (tab === 1 && !serialReading) || (adcTab && !sample)}
             >
               {logged ? <Check /> : <NotebookPen />}
               <span aria-live="polite">{logged ? 'Logged' : 'Log reading'}</span>
@@ -388,7 +401,26 @@ export function Instruments({
               </p>
             </div>
           )}
-          {timing || (tab === 1 && !c.parts.length) ? (
+          {adcTab ? (
+            <Adc
+              f={f}
+              selected={adcIndex}
+              choose={chooseAdc}
+              expanded={big}
+              mark={
+                sample && adcCursor
+                  ? (interval) => {
+                      A(sample.pin)
+                      Refs(['GND', refs[1]])
+                      S(adcCursor.scale)
+                      setDetail(undefined)
+                      setMarks(interval ? [adcCursor.hold, adcCursor.ready] : [adcCursor.hold])
+                      show(0)
+                    }
+                  : undefined
+              }
+            />
+          ) : timing || (tab === 1 && !c.parts.length) ? (
             <SerialDetails f={f} index={byteIndex} expand={timing && !big ? expand : undefined} />
           ) : (
             <div className="readouts">
