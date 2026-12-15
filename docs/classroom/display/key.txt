@@ -1,0 +1,31 @@
+Lab 26 | Evidence for the instructor
+
+All four replays use a 16 MHz Uno and the same five control changes.
+The sketch reports CC or CA, the requested hex digit and a bit mask.
+It does not sense each bar individually. Mask 7F energises bars a to g.
+W10 connects A5 to the common so the sketch can invert the drive levels.
+
+The schedule requests the first dial change at tick 1,297,605. The anode
+pair reaches the next AVR instruction boundary one tick later (62.5 ns).
+Compare 01 with 02 and 03 with 04 for identical observed input times.
+
+Final readings with the dial at 53% and S1 open:
+
+File      Common     D5          d14          g current     Sum        Glyph
+01        GND        4.928 V     2.029 V      2.899 mA      20.290 mA  8
+02        GND        5.000 V     floating     0.000 mA      17.391 mA  0
+03        5 V        0.072 V     2.971 V      2.899 mA      20.290 mA  8
+04        5 V        0.000 V     floating     0.000 mA      17.391 mA  0
+
+Repair 02 and 04: connect D5 to a8. This replaces W7. R7 sits between
+b8 and b14, feeding pin 10 at d14. No change to firmware is needed.
+
+D5 sources current with a common cathode and sinks current with a
+common anode. With the meter's default sign convention, I:D5 is negative in 01
+and positive in 03. Each LED current is measured anode to cathode.
+
+One path: (5 V - 2 V) / (1,000 Ω + 25 Ω + 10 Ω) = 2.89855 mA.
+Use the unrounded result for the sum. This exercise uses a nominal LED
+law and ideal supplies, not a calibrated hardware brightness measurement.
+
+Reference data: https://github.com/dmoliveira/CircuitBench/blob/ac496ea/evidence/display.jsonl

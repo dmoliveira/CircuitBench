@@ -265,6 +265,26 @@ node_modules/.bin/tsx tools/display.ts > build/display.jsonl
 
 [Model tests](../tests/display.test.ts) also check open common, 100 Ω overload, signed driver current, separate packages, rotation, deletion, undo and archive replay. [Browser exercises](../e2e/display.pw.ts) cover the physical and schematic views, touch, SVG, wiring changes, multimeter and JSON export. `nbformat` validated 81 cells. All 27 Python cells ran with no captures and with five browser exports (8, open g, reversed, corrected anode and B with point).
 
+## Cycle 19 · Classroom replays
+
+[Classroom release](https://github.com/dmoliveira/CircuitBench/releases/tag/lab-26) · [Interactive notebook](https://dmoliveira.github.io/CircuitBench/?lab=26#notebook) · [Teaching guide](../docs/teaching.md#pair-challenge)
+
+The downloaded ZIP has SHA-256 `a818a016e8308e05fa607b358d5286812941029ebc550829f5b7acc8ecb27489`. All 15 entries listed in `SHA256SUMS` verified, including the two-page PDF. The standalone PDF matched that entry (`6d8b7b1ccbb9a2e078f36bf816fda0bba59c193b99a93f67801e157c250f8c96`).
+
+The [four cases](../packages/lessons/classroom.ts) request the same inputs: RV1 at 9%, 97% and 53% at ticks 1,297,605, 2,553,607 and 3,606,408, then S1 closed and open at 4,736,009 and 6,024,012. Stop at **7,060,814** (441.300875 ms). The worker applies each change at the first available AVR instruction boundary. In the common-anode runs the first change is applied at **1,297,606**, one tick (62.5 ns) after the requested time. All other deadlines are exact. Replaying the applied ticks reproduced the same electrical and serial records.
+
+Each capture has **38 electrical states, 85 UART bytes and 22 ADC results**. Compare 01 against 02 and 03 against 04: timestamps, serial and ADC agree within each pair. Both faults show 0 instead of 8, with 17.391 instead of 20.290 mA. A single D5 → a8 repair and Undo reverse the effect. All four JSON exports on a 390 px offline touch bench matched the public files byte for byte; 04 also matched after reloading the autosave offline.
+
+Rebuild a pack with the **current** notebook, instructions and [editable print layout](../docs/classroom/display/worksheet.html). The [builder](../tools/classroom.ts) locks and reopens each project, runs the Uno image and generates the traces, PDF and checksums in `build/classroom-26/`.
+
+```sh
+npm ci
+npx playwright install chromium --only-shell
+node_modules/.bin/tsx tools/classroom.ts
+```
+
+Two builds on the same machine with Playwright 1.66.0 produced identical ZIPs. PDF rendering depends on the Chromium version and system fonts. All 16 inner project entries and four traces matched the original release, independently of archive timestamps and updated teaching materials. The current notebook passed `nbformat` validation and all 27 Python cells ran with no data files, a single faulty capture, and both classroom pairs.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

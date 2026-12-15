@@ -23,6 +23,8 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 * **From the ZIP:** extract once, open the folder menu, **Import .cbench** and choose one project. Use **Replay from reset** to reproduce the controls. **Run** lets students operate them manually. See [sharing and replay](projects.md#share-a-display-fault).
 * **Python extension:** put the current [Jupyter notebook](CircuitBench.ipynb) beside the extracted `traces/` folder. The lab 26 cell compares both pairs, checks the firmware hash, stop time, ADC, Serial and electrical timestamps, and reconstructs the final glyphs from the measured currents. For the original notebook bundled in the ZIP, copy a single trace to `circuitbench.json` beside it.
 
+To adapt the pack, edit the [printable worksheet](classroom/display/worksheet.html) and [student instructions](classroom/display/start.txt), then [rebuild from the replay definitions](../evidence/README.md#cycle-19--classroom-replays).
+
 <details>
 <summary>Instructor key · both faults</summary>
 

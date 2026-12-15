@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 26 · Seven-segment display</title>
+<style>
+  @page { size: A4; margin: 14mm }
+  body { font: 12pt/1.4 Arial, sans-serif; color: #172a29; margin: auto; max-width: 182mm }
+  header { display: flex; justify-content: space-between; gap: 1em; font-weight: bold }
+  header, a { color: #135e56 }
+  h1 { font-size: 24pt; margin: 8px 0 14px }
+  h2 { font-size: 15pt; margin: 18px 0 6px }
+  p { margin: 0 0 10px }
+  table { width: 100%; font-size: 11pt; border-collapse: collapse; text-align: left }
+  td, th { border: 1px solid #92ada8; padding: 9px }
+  th { background: #def0ea }
+  img { width: 100%; margin: 6px 0 14px }
+  .line { height: 28px; border-bottom: 1px solid #8c9e9b }
+  section + section { break-before: page }
+  @media screen { section { padding: 24px 12px } }
+</style>
+<section>
+  <header>CircuitBench / LAB 26 <span>Name _______________________</span></header>
+  <h1>Can an 8 turn into a 0 by accident?</h1>
+  <p>Open <a href="https://dmoliveira.github.io/CircuitBench/?lab=26">https://dmoliveira.github.io/CircuitBench/?lab=26</a>. Press Run. In Lab guide, use the dial presets with S1 open. Tap DIS1 and pick a bar to see its current and the parts connected to it.</p>
+  <h2>1 / Predict</h2>
+  Which bar could fail and leave a different, readable digit? Sketch both digits.
+  <div class="line"></div><div class="line"></div>
+  <h2>2 / Measure</h2>
+  <p>Each LED has a 1 kΩ resistor. Use a 5 V supply, 2 V forward knee, 10 Ω slope and 25 Ω driver. Predict one bar’s current. Find the total in the DIS1 inspector.</p>
+  <table>
+    <tr><th>Dial</th><th>Lit bars</th><th>Predicted total (mA)</th><th>Measured total (mA)</th></tr>
+    <tr><td>1</td><td></td><td></td><td></td></tr>
+    <tr><td>F</td><td></td><td></td><td></td></tr>
+    <tr><td>8</td><td></td><td></td><td></td></tr>
+    <tr><td>8 + S1 closed</td><td></td><td></td><td></td></tr>
+  </table>
+  <h2>3 / Diagnose</h2>
+  <p>Choose 8, reopen S1 and log the Serial line. Select Inspect W7 → Disconnect wire. Compare Multimeter → Voltage and Branch current. Record the results, then use Undo.</p>
+  <table>
+    <tr><th>W7</th><th>Serial mask</th><th>Display</th><th>g (mA)</th><th>d14 − d16 (V)</th></tr>
+    <tr><td>Removed</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Restored</td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <h2>4 / Explain</h2>
+  What does the sketch know? Which measurement would distinguish a broken wire from a deliberate change in the command?
+  <div class="line"></div><div class="line"></div><div class="line"></div>
+</section>
+<section>
+  <header>CircuitBench / LAB 26 <span>Instructor key</span></header>
+  <h1>One missing path</h1>
+  <img src="../../images/display.webp" alt="The same serial command with W7 intact and disconnected. The powered display changes from 8 to 0.">
+  <p>One LED: 3 V / 1,035 Ω = 2.899 mA. For 1, F, 8 and 8 with a point, the totals are 5.797, 11.594, 20.290 and 23.188 mA. Use the unrounded current in the sum.</p>
+  <h2>Read the evidence</h2>
+  <p>W7 removed: mask 7F, display 0, g at 0 mA, d14 floating. Restored: mask 7F, display 8, g at 2.899 mA, d14 at 2.029 V. The sketch prints its command. It does not sense individual LED currents.</p>
+  <h2>Polarity extension</h2>
+  <p>Choose Anode (+) on DIS1, move W9 to i2 using the inspector and press Run. The low output now sinks current. Compare the sign of I:D5. The same direction through the LED requires the opposite direction at the driver.</p>
+  <h2>Replay challenge</h2>
+  <p>Compare 01 with 02 and 03 with 04 in the <a href="https://dmoliveira.github.io/CircuitBench/?lab=26#notebook">notebook</a> or classroom pack. Repair each broken circuit via Wire → By name: D5 to a8. The same repair works for both polarities.</p>
+</section>
+</html>

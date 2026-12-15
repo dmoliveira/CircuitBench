@@ -1,0 +1,34 @@
+CircuitBench | Lab 26 | Can an 8 turn into a 0 by accident?
+
+Open https://dmoliveira.github.io/CircuitBench/?lab=26#notebook
+In Replay challenge, start 01 Reference. Let the simulation stop on its own.
+To use a saved project instead, open the folder menu → Import .cbench.
+Select 01 Reference.cbench. Reopen the folder menu → Replay from reset.
+
+Every file runs the same compiled Uno sketch with the same five events:
+the dial selects 1, F and 8, then S1 closes and opens. The result pauses
+after about 441 ms of simulated time. Read Serial from top to bottom.
+Use Run instead of Replay to try your own dial positions and switch settings.
+
+Working in pairs:
+1. Compare 01 with 02. Which segment is missing? Which commands agree?
+2. Tap DIS1, then a bar on its diagram. Read the voltage at the display leg.
+   In Multimeter select Branch current. Log your result in the notebook.
+   Does a zero current imply a zero voltage?
+3. Try to repair 02 by adding a single jumper. Use Wire → By name.
+   A correct repair should light all seven bars when the sketch requests 8.
+4. Compare 03 with 04. Repeat your measurement with the common reversed.
+   Which way does current flow at D5? Explain the difference from 01.
+
+Keep the traces folder beside CircuitBench.ipynb to analyse the four JSON
+exports together. Run the lab 26 Python cell. No third-party packages are
+required. To add your own recording, save it here as circuitbench.json.
+
+Print the first page of the PDF for students; page two is the key.
+The Instructor folder contains the answer key and an illustrated handout.
+Import each .cbench project individually.
+
+Source: https://github.com/dmoliveira/CircuitBench
+Model: https://github.com/dmoliveira/CircuitBench/blob/main/docs/models.md#cb-7-display
+Firmware build: https://github.com/dmoliveira/CircuitBench/blob/main/tools/firmware.py
+Credits and firmware licences: see NOTICE.md.
