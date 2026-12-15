@@ -77,6 +77,7 @@ type Props = {
   multimeter: MeterProps
   issue: string
   trial?: LampTrial
+  checkCircuit?: () => void
   setTrial: (trial: LampTrial) => void
   replays: () => void
   chooseIssue: (id: string) => void
@@ -103,6 +104,7 @@ export function Instruments({
   multimeter,
   issue,
   trial,
+  checkCircuit,
   setTrial,
   replays,
   chooseIssue,
@@ -557,6 +559,7 @@ export function Instruments({
           {diagnosis && (
             <Diagnostics
               {...{ c, f, probe }}
+              checkCircuit={checkCircuit}
               view={diagnosis}
               setTrial={setTrial}
               replays={replays}

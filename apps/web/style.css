@@ -216,6 +216,8 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
 .step p{font-size:12px;line-height:1.5;margin-top:1px}
 .step svg{width:14px}
 .hold,.moreLab,.action{display:flex;width:100%;background:#283034;border:1px solid #40494d;color:#e3e8e8;padding:10px}
+.guide .checkCircuit{margin-top:10px;color:var(--mint);background:#233833;border-color:#386055;justify-content:flex-start}
+.checkCircuit svg:last-child{margin-left:auto}
 .hold{height:40px;touch-action:none;user-select:none;justify-content:flex-start;padding:0 12px}
 .hold:disabled{opacity:.73}
 .hold.down{background:#385348;color:var(--mint)}
@@ -752,6 +754,43 @@ dialog::backdrop{background:#091012a8;backdrop-filter:blur(5px)}
 dialog.wide{width:min(875px,96vw)}
 .dialogTitle{height:59px;padding:0 16px 0 22px;border-bottom:1px solid var(--line)}
 .modalBody{padding:21px}
+dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:#20272a}
+.checkSheet{display:grid;gap:13px;padding:20px 22px;overflow-wrap:anywhere;container:check/inline-size}
+.checkSummary,.checkActions,.pattern h3{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.checkSummary,.pattern h3{justify-content:space-between}
+.checkSummary strong{display:flex;gap:7px;align-items:center;font-size:18px;color:var(--mint)}
+.checkSummary svg{width:19px;height:19px}
+.checkSummary span{font:500 11px/1.5 var(--mono);color:var(--muted)}
+.patterns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.pattern{background:#192023;border:1px solid #3a464a;border-radius:10px;padding:12px 13px}
+.pattern h3{font-size:14px;font-weight:620}
+.pattern h3 b{font:500 11px var(--mono);color:var(--mint);border:1px solid currentColor;padding:2px 7px;border-radius:20px}
+.pattern table{width:100%;border-collapse:collapse;text-align:right;margin-top:5px;font:500 12px var(--mono)}
+.pattern th,.pattern td{padding:7px 1px;border-bottom:1px solid var(--line);font-weight:500}
+.pattern th:first-child{text-align:left}
+.pattern th{font:550 12px 'Inter Variable',sans-serif}
+.pattern th span,.pattern thead th{color:var(--muted);font:500 11px var(--mono)}
+.pattern p{margin-top:10px;font-size:12px}
+.pattern .checkPath{font:500 12px/1.5 var(--mono);color:var(--mint)}
+.checkSheet .retry,.pattern h3 .retry{color:#ffca7a}
+.checkSheet summary{font-size:12px;color:#d1dcde}
+.checkSheet details p{font-size:12px;margin-top:6px}
+.checkActions{gap:8px;border-top:1px solid #384144;padding-top:13px}
+.checkActions button{background:#323e42;color:#dce6e8;min-height:38px;padding:8px 12px}
+.checkActions button:first-child{background:var(--mint);color:#112d25}
+.checkActions button:first-child:hover:not(:disabled){background:#99f2d4;color:#102923}
+.checkActions span{font-size:12px;color:var(--mint)}
+@container check (max-width:745px){.patterns{grid-template-columns:minmax(0,1fr)}}
+@container check (max-width:355px){
+  .pattern{padding:10px 8px}
+  .pattern table,.pattern th{font-size:11px}
+  .pattern th span{display:block;font-size:10px}
+}
+@media(max-width:540px){
+  .checkSheet{padding:13px;gap:10px}
+  .checkSheet>p{font-size:12px}
+  .checkActions button{padding:7px 10px;font-size:12px}
+}
 .examples{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .examples button,.notebook nav button{justify-content:space-between;background:var(--raised);color:#cbd7d7;white-space:normal;text-align:left}
 .examples svg,.notebook nav svg{color:var(--mint);width:14px}

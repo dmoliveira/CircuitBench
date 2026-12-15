@@ -3,6 +3,7 @@ import {
   BookOpen,
   Check,
   ChevronRight,
+  FlaskConical,
   Lightbulb,
   ListChecks,
   MousePointerClick,
@@ -87,6 +88,7 @@ type Props = {
   rotate: (p: Part) => void
   changeLab: () => void
   trial?: LampTrial
+  checkCircuit?: () => void
   investigate: (key: string) => void
 }
 function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) {
@@ -204,6 +206,12 @@ export function Guide(props: Props) {
               <strong>
                 Try 4 replays <ChevronRight />
               </strong>
+            </button>
+          )}
+          {props.checkCircuit && (
+            <button className="action checkCircuit" onClick={props.checkCircuit}>
+              <FlaskConical /> Check my circuit
+              <ChevronRight />
             </button>
           )}
           {l.interrupts && (

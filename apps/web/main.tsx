@@ -78,6 +78,7 @@ import { TeachingC3 } from '../../packages/board-c3'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import { Parts, type Choice } from './Parts'
 import { Guide, Palette, type Sweep } from './Guide'
+import { LampCheck } from './LampCheck'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
@@ -154,6 +155,7 @@ const firstLab = Math.max(
 )
 type Popup =
   | 'notebook'
+  | 'check'
   | 'project'
   | 'settings'
   | 'migration'
@@ -188,6 +190,7 @@ function Modal({
   return (
     <dialog
       ref={dialog}
+      aria-label={title}
       className={wide ? 'wide' : ''}
       onCancel={close}
       onClick={(e) => {
@@ -779,7 +782,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit',
           ))
       )
         return
@@ -824,6 +827,15 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
   const lesson = lessons[num]
+  const checkCircuit =
+    c.board === 'uno' &&
+    (!trial || trial.choice) &&
+    (key === 'button' ||
+      key === 'open' ||
+      key === 'reverse' ||
+      (key === 'empty' && c.parts.some((p) => p.kind === 'button')))
+      ? () => P('check')
+      : undefined
   const historyButtons = (
     <>
       <button
@@ -1192,6 +1204,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           }}
           tab={Inspect}
           trial={trial}
+          checkCircuit={checkCircuit}
           investigate={(id) => {
             chooseIssue(id)
             Tab(4)
@@ -1216,6 +1229,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       <Instruments
         key={`${key}${c.board}${epoch}`}
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
+        checkCircuit={checkCircuit}
         replays={() => P('notebook')}
         probe={([positive, negative], branch, current = false) => {
           View('Bench')
@@ -1350,6 +1364,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       {popup === 'notebook' && (
         <Modal wide close={close} title="Lab notebook">
           <Notebook num={num} resume={lesson.key === key ? close : undefined} start={startLesson} />
+        </Modal>
+      )}
+      {popup === 'check' && (
+        <Modal wide close={close} title="Button & LED check">
+          <LampCheck circuit={c} program={program} lesson={num} stale={stale} />
         </Modal>
       )}
       {popup === 'native' && (

@@ -1,4 +1,4 @@
-import { Binary, BookOpen, Cable, Cpu, Gauge, Pipette } from 'lucide-react'
+import { Binary, BookOpen, Cable, Cpu, FlaskConical, Gauge, Pipette } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import {
@@ -171,6 +171,7 @@ export function Diagnostics({
   choose,
   setTrial,
   replays,
+  checkCircuit,
   probe,
   mark,
   clock,
@@ -182,6 +183,7 @@ export function Diagnostics({
   choose: (key: string) => void
   setTrial: (trial: LampTrial) => void
   replays: () => void
+  checkCircuit?: () => void
   probe: ProbeAction
   mark?: () => void
   clock?: () => void
@@ -200,6 +202,11 @@ export function Diagnostics({
               <button title="Open the four notebook replays" onClick={replays}>
                 <BookOpen />
                 Replays
+              </button>
+            )}
+            {checkCircuit && (
+              <button onClick={checkCircuit}>
+                <FlaskConical /> Check repair
               </button>
             )}
             {groups.length > 1 && (
