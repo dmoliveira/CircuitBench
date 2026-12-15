@@ -63,16 +63,21 @@ function press(c: Circuit) {
   return solve(c, compile(c), { D8: 1, D2: 'pull' }, { SW1: 1 })
 }
 test('a removed return extinguishes the lamp without pulling down D8', () => {
-  const { volts, amps, logic, faults } = press(example('open'))
+  const { volts, amps, logic, faults, diagnostics } = press(example('open'))
   expect(logic.D8).toBe(fixture.fault.whilePressed.output)
   expect(amps.LED1).toBe(fixture.fault.whilePressed.amps)
   expect(volts.d14).toBeNull()
   expect(faults.join()).toMatch(/Open return/)
+  expect(diagnostics[0]).toMatchObject({ code: 'OPEN_RETURN', pins: ['d12', 'd14'], branch: 'LED1' })
   const clean = press(example('button'))
   expect(clean.logic.D2).toBe(0)
   expect(clean.amps.LED1).toBeCloseTo(3 / 1035, 10)
   expect(clean.volts.D8).toBeLessThan(5)
-  expect(press(example('reverse')).faults.join()).toMatch(/Reverse bias/)
+  const reversed = press(example('reverse'))
+  expect(reversed.faults.join()).toMatch(/Reverse bias/)
+  const [anode, cathode] = reversed.diagnostics[0].pins
+  expect(reversed.volts[anode]! - reversed.volts[cathode]!).toBeCloseTo(-5, 10)
+  expect(reversed.amps.LED1).toBe(0)
 })
 test('N02: shorted LED shows zero volts', () => {
   const c = example('button')
@@ -81,6 +86,12 @@ test('N02: shorted LED shows zero volts', () => {
   expect(r.faults.join()).toMatch(/Same strip/)
   expect(r.volts.d12).toBe(r.volts.e12)
   expect(r.amps.LED1).toBe(0)
+  expect(r.diagnostics[0]).toMatchObject({ code: 'SAME_STRIP', pins: ['d12', 'e12'] })
+  c.parts[1].pins[1] = 'd14'
+  c.wires.push({ id: 'W5', pins: ['c12', 'c14'], colour: '#445566' })
+  const wired = press(c)
+  expect(wired.diagnostics[0]).toMatchObject({ code: 'SHARED_NET', pins: ['d12', 'd14'] })
+  expect(wired.faults.join()).not.toMatch(/Same strip/)
 })
 test('D01/D02: strong contention, released open drain, weak bias', () => {
   const c = example('empty')
@@ -89,6 +100,9 @@ test('D01/D02: strong contention, released open drain, weak bias', () => {
   const r = solve(c, t, { D2: 1, D3: 0 })
   expect(r.logic.D2).toBe('X')
   expect(r.faults.join()).toMatch(/Drive conflict/)
+  expect(r.diagnostics[0]).toMatchObject({ code: 'DRIVE_CONFLICT', pins: ['D2', 'GND'], branch: 'I:D2' })
+  expect(r.volts.D2).toBeCloseTo(2.5)
+  expect(r.amps['I:D2']).toBeCloseTo(-0.1)
   expect(solve(c, t, { D2: 'open' }).logic.D2).toBe('Z')
   expect(solve(c, t, { D2: 'open', D3: 'pull' }).logic.D2).toBe(1)
 })

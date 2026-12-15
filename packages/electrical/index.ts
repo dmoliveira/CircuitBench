@@ -5,14 +5,46 @@ import { contacts } from '../topology/encoder'
 export type Level = 0 | 1 | 'X' | 'Z'
 export type Driver = 0 | 1 | 'pull' | 'Z' | 'open'
 export type Inputs = Record<string, number>
+// Probe targets are physical sockets, never union-find roots or labels
+// parsed out of a warning. Branch IDs follow the signed current convention.
+export type Diagnostic = {
+  code:
+    | 'SAME_STRIP'
+    | 'SHARED_NET'
+    | 'OPEN_CONTACT'
+    | 'OPEN_COMMON'
+    | 'COMMON_POLARITY'
+    | 'FLOATING_SEGMENT'
+    | 'CURRENT_RANGE'
+    | 'DOMAIN_MISMATCH'
+    | 'DRIVE_CONFLICT'
+    | 'REVERSE_BIAS'
+    | 'OPEN_RETURN'
+    | 'FLOATING_INPUT'
+    | 'INDETERMINATE'
+    | 'ADC_FLOATING'
+    | 'IC_STATE'
+    | 'DUPLICATE_ADDRESS'
+  message: string
+  pins: [string, string]
+  branch?: string
+  sampleTick?: number
+}
 export type Reading = {
   volts: Record<string, number | null>
   amps: Record<string, number>
   logic: Record<string, Level>
+  diagnostics: Diagnostic[]
   faults: string[]
   residual: number
 }
-export const blank: Reading = { volts: {}, amps: {}, logic: {}, faults: [], residual: 0 }
+export function diagnosed(
+  values: Omit<Reading, 'diagnostics' | 'faults'>,
+  diagnostics: Diagnostic[],
+): Reading {
+  return { ...values, diagnostics, faults: diagnostics.map((d) => d.message) }
+}
+export const blank = diagnosed({ volts: {}, amps: {}, logic: {}, residual: 0 }, [])
 
 // Both teaching DIP-8 parts share the supply pins and require direct rails.
 export function supplyFault(part: Part, t: Topology, board: Board) {
@@ -21,7 +53,8 @@ export function supplyFault(part: Part, t: Topology, board: Board) {
   if (t.net(vcc) !== t.net(rail) || t.net(gnd) !== t.net('GND'))
     return `Connect VCC directly to ${rail} and GND to ground.`
 }
-type Branch = { id: string; a: string; b: string; g: number; offset: number; diode: boolean }
+type Branch = { a: string; b: string; g: number; offset: number }
+type Path = Branch & { id: string; from: string; to: string }
 
 export const rgbKnees = (red: number) => [red, 2.9, 3.1]
 export function segments(resistance: number, wiper = 50) {
@@ -140,10 +173,10 @@ export function resistance(c: Circuit, t: Topology, positive: string, negative: 
     low = t.net(negative)
   if (high === low) return 0
   const paths: Branch[] = []
-  const add = (id: string, from: string, to: string, r: number) => {
+  const add = (_id: string, from: string, to: string, r: number) => {
     const a = t.net(from),
       b = t.net(to)
-    if (a !== b) paths.push({ id, a, b, g: 1 / r, offset: 0, diode: false })
+    if (a !== b) paths.push({ a, b, g: 1 / r, offset: 0 })
   }
   for (const part of c.parts) resistivePaths(part, {}, add)
   const { v } = linear({ [high]: 1, [low]: 0 }, paths)
@@ -171,12 +204,21 @@ export function solve(
   const fixed: Record<string, number> = {},
     strong: Record<string, number> = {},
     conflict = new Set<string>()
-  const paths: Branch[] = [],
-    diodes: Branch[] = [],
-    faults: string[] = []
-  const branch = (id: string, a: string, b: string, r: number, offset = 0, diode = false) => {
+  const paths: Path[] = [],
+    diodes: Path[] = [],
+    issues: Diagnostic[] = []
+  const branch = (id: string, from: string, to: string, r: number, offset = 0, diode = false) => {
     if (!Number.isFinite(r) || r <= 0) throw Error(`${id}: resistance must be positive`)
-    ;(diode ? diodes : paths).push({ id, a: net(a), b: net(b), g: 1 / r, offset, diode })
+    ;(diode ? diodes : paths).push({ id, from, to, a: net(from), b: net(to), g: 1 / r, offset })
+  }
+  function bypass(id: string, a: string, b: string, hint: string) {
+    if (net(a) !== net(b)) return
+    const strip = t.holes[a].strip === t.holes[b].strip
+    issues.push({
+      code: strip ? 'SAME_STRIP' : 'SHARED_NET',
+      message: `${id} · ${strip ? 'Same strip' : 'Same net'}. ${hint}`,
+      pins: [a, b],
+    })
   }
   for (const [id, v] of [
     ['GND', 0],
@@ -208,17 +250,32 @@ export function solve(
       value,
     } = part
     if (kind === 'cb8' || kind === 'cbt' || isDigit(kind)) {
-      if (new Set(part.pins.map((pin) => t.holes[pin].strip)).size !== part.pins.length)
-        faults.push(`${id} · Pins share a strip. Seat the chip across the centre gap.`)
+      const strips = part.pins.map((pin) => t.holes[pin].strip)
+      const repeated = strips.findIndex((strip, i) => strips.indexOf(strip) !== i)
+      if (repeated >= 0)
+        issues.push({
+          code: 'SAME_STRIP',
+          message: `${id} · Pins share a strip. Seat the chip across the centre gap.`,
+          pins: [part.pins[strips.indexOf(strips[repeated])], part.pins[repeated]],
+        })
       if (isDigit(kind)) {
         for (const die of displayPaths(part)) branch(die.id, die.from, die.to, 10, value, true)
       } else output(part.pins[5], outputs?.[id] ?? 'Z', id)
       continue
     }
     if (kind === 'encoder') {
-      if (net(a) === net(d)) faults.push(`${id} · A and B share a net. Direction is ambiguous.`)
+      if (net(a) === net(d))
+        issues.push({
+          code: 'SHARED_NET',
+          message: `${id} · A and B share a net. Direction is ambiguous.`,
+          pins: [a, d],
+        })
       if (net(a) === net(b) || net(d) === net(b))
-        faults.push(`${id} · A contact is bypassed. Use separate strips for A, COM and B.`)
+        issues.push({
+          code: 'SHARED_NET',
+          message: `${id} · A contact is bypassed. Use separate strips for A, COM and B.`,
+          pins: [net(a) === net(b) ? a : d, b],
+        })
       // A floating common can appear high through either closed contact.
       // Diagnose isolated leads from connectivity, independently of phase.
       for (const [i, pin] of part.pins.entries()) {
@@ -227,13 +284,16 @@ export function solve(
           !t.groups[n].some((k) => t.holes[k].header) &&
           !c.parts.some((other) => other !== part && other.pins.some((k) => net(k) === n))
         )
-          faults.push(`${id} · Open ${['A', 'COM', 'B'][i]} at ${pin}. Check the jumper.`)
+          issues.push({
+            code: 'OPEN_CONTACT',
+            message: `${id} · Open ${['A', 'COM', 'B'][i]} at ${pin}. Check the jumper.`,
+            pins: [pin, 'GND'],
+          })
       }
     } else if (kind === 'dip') {
-      if (net(a) === net(b)) faults.push(`${id}.1 · Same strip. Switch 1 is bypassed.`)
-      if (net(d) === net(e)) faults.push(`${id}.2 · Same strip. Switch 2 is bypassed.`)
-    } else if (net(a) === net(kind === 'button' ? d : b))
-      faults.push(`${id} · Same strip. Separate the two contacts.`)
+      bypass(`${id}.1`, a, b, 'Switch 1 is bypassed.')
+      bypass(`${id}.2`, d, e, 'Switch 2 is bypassed.')
+    } else bypass(id, a, kind === 'button' ? d : b, 'Separate the two contacts.')
     switch (kind) {
       case 'led':
       case 'diode':
@@ -272,37 +332,49 @@ export function solve(
     for (const p of c.parts) {
       if (isDigit(p.kind)) {
         const common = v[net(p.pins[2])]
-        const floating: string[] = []
+        const floating: number[] = []
         displayLegs.forEach((name, index) => {
           if (name === 'COM') return
           amps[p.id + name.toUpperCase()] = 0
-          if (v[net(p.pins[index])] === undefined) floating.push(`${name} (${p.pins[index]})`)
+          if (v[net(p.pins[index])] === undefined) floating.push(index)
         })
         if (common === undefined)
-          faults.push(
-            `${p.id} · Open common. Connect pin 3 or 8 to ${p.kind === 'digitCA' ? 'the supply' : 'ground'}.`,
-          )
+          issues.push({
+            code: 'OPEN_COMMON',
+            message: `${p.id} · Open common. Connect pin 3 or 8 to ${p.kind === 'digitCA' ? 'the supply' : 'ground'}.`,
+            pins: [p.pins[2], 'GND'],
+          })
         else if (common === (p.kind === 'digitCA' ? 0 : supply))
-          faults.push(`${p.id} · Common polarity is reversed. Check the display type.`)
+          issues.push({
+            code: 'COMMON_POLARITY',
+            message: `${p.id} · Common polarity is reversed. Check the display type.`,
+            pins: [p.pins[2], 'GND'],
+          })
         else if (floating.length)
-          faults.push(
-            `${p.id} · Floating segment: ${floating.join(', ')}. Check the series resistor and jumper.`,
-          )
+          issues.push({
+            code: 'FLOATING_SEGMENT',
+            message: `${p.id} · Floating segment: ${floating.map((i) => `${displayLegs[i]} (${p.pins[i]})`).join(', ')}. Check the series resistor and jumper.`,
+            pins: [p.pins[floating[0]], 'GND'],
+            branch: p.id + displayLegs[floating[0]].toUpperCase(),
+          })
         continue
       }
       amps[p.id] = 0
       if (p.kind === 'dip' || p.kind === 'rgb' || p.kind === 'encoder') amps[p.id + 'B'] = 0
       if (p.kind === 'rgb') amps[p.id + 'G'] = 0
     }
-    for (const { id, a, b, g, offset } of all) {
+    for (const { id, a, b, g, offset, from, to } of all) {
       const i = v[a] === undefined ? 0 : g * (v[a] - v[b] - offset)
       amps[id] = i
       balance[a] = (balance[a] ?? 0) + i
       balance[b] = (balance[b] ?? 0) - i
       if (Math.abs(i) > 0.020001)
-        faults.push(
-          `${id.replace(/^I:/, '')} · ${Math.abs(i * 1000).toFixed(1)} mA outside the 20 mA teaching range.`,
-        )
+        issues.push({
+          code: 'CURRENT_RANGE',
+          message: `${id.replace(/^I:/, '')} · ${Math.abs(i * 1000).toFixed(1)} mA outside the 20 mA teaching range.`,
+          pins: [from, to],
+          branch: id,
+        })
     }
     const residual = Math.max(0, ...nodes.map((k) => Math.abs(balance[k] ?? 0)))
     if (!Number.isFinite(residual) || residual > 1e-7)
@@ -323,23 +395,56 @@ export function solve(
               ? 1
               : 'X'
       if (t.holes[pin].header && pin in drive && u > supply + 0.1)
-        faults.push(`${pin} · Voltage exceeds the ${supply} V logic domain.`)
+        issues.push({
+          code: 'DOMAIN_MISMATCH',
+          message: `${pin} · Voltage exceeds the ${supply} V logic domain.`,
+          pins: [pin, 'GND'],
+        })
     }
-    for (const k of conflict)
-      faults.push(`Drive conflict · ${t.groups[k].join(', ')} have opposing drivers.`)
+    for (const k of conflict) {
+      const drivers = paths.filter(
+        (p) =>
+          p.a === k &&
+          (p.id === `I:${p.from}`
+            ? typeof drive[p.from] === 'number'
+            : typeof outputs?.[p.id] === 'number'),
+      )
+      const sources = drivers.map((p) => (p.id.startsWith('I:') ? p.from : `${p.id} (${p.from})`))
+      for (const rail of ['GND', '5V', '3V3']) if (net(rail) === k) sources.push(rail)
+      issues.unshift({
+        code: 'DRIVE_CONFLICT',
+        message: `Drive conflict · ${sources.join(', ')} have opposing drivers.`,
+        pins: [drivers[0].from, 'GND'],
+        branch: drivers[0].id,
+      })
+    }
     for (const p of diodes) {
-      if (v[p.a] - v[p.b] < -0.2) faults.push(`${p.id} · Reverse bias. Check the anode and cathode.`)
+      if (v[p.a] - v[p.b] < -0.2)
+        issues.push({
+          code: 'REVERSE_BIAS',
+          message: `${p.id} · Reverse bias. Check the anode and cathode.`,
+          pins: [p.from, p.to],
+          branch: p.id,
+        })
       if (v[p.a] > p.offset && v[p.b] === undefined)
-        faults.push(`${p.id} · Open return. Where can the current return?`)
+        issues.push({
+          code: 'OPEN_RETURN',
+          message: `${p.id} · Open return. Where can the current return?`,
+          pins: [p.from, p.to],
+          branch: p.id,
+        })
     }
     for (const s of t.headers)
       if (drive[s.id] === 'Z' && t.used.has(s.id) && typeof logic[s.id] === 'string')
-        faults.push(
-          logic[s.id] === 'X' && /^A[0-5]$/.test(s.id)
-            ? `${s.id} · Valid analogue voltage, indeterminate digital bit. The ADC still samples the voltage.`
-            : `${s.id} · ${logic[s.id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
-        )
-    return { volts, amps, logic, faults, residual }
+        issues.push({
+          code: logic[s.id] === 'Z' ? 'FLOATING_INPUT' : 'INDETERMINATE',
+          pins: [s.id, 'GND'],
+          message:
+            logic[s.id] === 'X' && /^A[0-5]$/.test(s.id) && !conflict.has(net(s.id))
+              ? `${s.id} · Valid analogue voltage, indeterminate digital bit. The ADC still samples the voltage.`
+              : `${s.id} · ${logic[s.id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
+        })
+    return diagnosed({ volts, amps, logic, residual }, issues)
   }
   throw Error('Diode network did not converge in 32 iterations. Check polarity and series resistance.')
 }

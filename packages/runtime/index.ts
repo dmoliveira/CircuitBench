@@ -7,8 +7,10 @@ import { type Circuit, type Part, compile, profiles, switchSetting } from '../to
 import { brush, chatterUs, phaseTicks, positions } from '../topology/encoder'
 import {
   blank,
+  diagnosed,
   solve,
   commitCapacitors,
+  type Diagnostic,
   type Driver,
   type Inputs,
   type Reading,
@@ -19,6 +21,9 @@ export type Sample = {
   cycle: number
   values: Record<string, number | null>
   bits: Record<string, 0 | 1 | 'X' | 'Z'>
+  // A circuit edit can move a lead without advancing the clock. A timestamp
+  // alone cannot identify which side of that boundary a reading came from.
+  rewired?: true
 }
 export type Byte = { cycle: number; byte: number }
 // The first event number is one-based, matching the UI and CSV. Runs of
@@ -199,10 +204,16 @@ export class Lab {
         r = this.electrical(dt)
       }
     }
+    const issues: Diagnostic[] = []
     for (const { part, status } of this.chips)
-      if (status.fault) r.faults.push(`${part.id} · ${status.fault}`)
+      if (status.fault)
+        issues.push({
+          code: 'IC_STATE',
+          message: `${part.id} · ${status.fault}`,
+          pins: status.faultPin ? [status.faultPin, 'GND'] : [part.pins[2], part.pins[3]],
+        })
     if (this.sensors.length > 1) {
-      const addresses = new Map<string, string>()
+      const addresses = new Map<string, Part>()
       for (const {
         part,
         bus,
@@ -212,12 +223,15 @@ export class Lab {
         const key = `${bus}:${address}`
         const previous = addresses.get(key)
         if (previous)
-          r.faults.push(
-            `${previous} and ${part.id} · Duplicate I²C address 0x${address.toString(16)}. Their SDA outputs share one bus.`,
-          )
-        else addresses.set(key, part.id)
+          issues.push({
+            code: 'DUPLICATE_ADDRESS',
+            message: `${previous.id} and ${part.id} · Duplicate I²C address 0x${address.toString(16)}. Their SDA outputs share one bus.`,
+            pins: [previous.pins[0], part.pins[0]],
+          })
+        else addresses.set(key, part)
       }
     }
+    if (issues.length) r = diagnosed(r, [...r.diagnostics, ...issues])
     // An ADC observation between integration ticks must not move the grid
     // or change subsequent voltages by subdividing a backward-Euler step.
     if (dt && !probe) {
@@ -242,7 +256,9 @@ export class Lab {
         )
       })
     ) {
-      this.trace.push({ cycle: this.time, values, bits: r.logic })
+      const sample: Sample = { cycle: this.time, values, bits: r.logic }
+      if (edited && this.trace.length) sample.rewired = true
+      this.trace.push(sample)
       if (this.trace.length > 8192) {
         this.trace.splice(0, 2048)
         this.gap = true
@@ -385,7 +401,7 @@ export class Lab {
         ? Object.fromEntries(this.sensors.map(({ part, status }) => [part.id, { ...status }]))
         : undefined,
       reading: warnings.length
-        ? { ...this.reading, faults: [...warnings, ...this.reading.faults] }
+        ? diagnosed(this.reading, [...warnings, ...this.reading.diagnostics])
         : this.reading,
       adc: adc?.conversions ?? [],
       adcDropped: adc?.dropped ?? 0,

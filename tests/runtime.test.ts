@@ -136,6 +136,11 @@ test('unwired ADC samples have no voltage and disclose the initial or last sampl
   const { adc, reading } = lab.frame()
   expect(reading.volts.A0).toBeNull()
   expect(reading.faults.join()).toContain('held code 768')
+  expect(reading.diagnostics[0]).toMatchObject({
+    code: 'ADC_FLOATING',
+    sampleTick: adc.at(-1)!.cycle,
+    pins: ['A0', 'GND'],
+  })
   expect(adc.map((s) => s.voltage)).toEqual([null, 3.75, null])
   expect(text(lab)).toBe('0\r\n768\r\n768\r\n')
 })

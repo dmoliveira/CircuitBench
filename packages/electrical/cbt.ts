@@ -8,6 +8,7 @@ export type ThermometerStatus = {
   temperature?: number
   sampleTick?: number
   fault?: string
+  faultPin?: string
 }
 type Phase = 'idle' | 'address' | 'pointer' | 'send' | 'wait'
 const conversionTicks = 160000 // 10 ms at 16 MHz
@@ -79,16 +80,18 @@ export class CBT {
     const s = this.status
     const add = logic[strap]
     s.address = this.power || typeof add !== 'number' ? undefined : this.part.value + (1 - add)
-    s.fault =
-      this.power ??
-      (typeof clock !== 'number'
-        ? 'SCL is floating or indeterminate. Check its pull-up.'
-        : typeof data !== 'number'
-          ? 'SDA is floating or indeterminate. Check its pull-up.'
-          : s.address == null
-            ? 'Bias /ADD to select a stable address.'
-            : undefined)
-    if (s.fault || typeof data !== 'number') return this.begin('idle')
+    const abort = (message: string, pin?: string) => {
+      s.fault = message
+      s.faultPin = pin
+      this.begin('idle')
+    }
+    if (this.power) return abort(this.power)
+    if (typeof clock !== 'number')
+      return abort('SCL is floating or indeterminate. Check its pull-up.', scl)
+    if (typeof data !== 'number')
+      return abort('SDA is floating or indeterminate. Check its pull-up.', sda)
+    if (s.address == null) return abort('Bias /ADD to select a stable address.', strap)
+    s.fault = s.faultPin = undefined
     if (oldClock === 1 && clock === 1 && oldData !== data && typeof oldData === 'number') {
       // A repeated START resets the shift logic, but preserves the pointer.
       this.selectedAddress = s.address

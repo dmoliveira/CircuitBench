@@ -163,6 +163,12 @@ test('opposite preloads on a shared select cause real contention, then both outp
   expect(lab.reading.logic.D12).toBe('X')
   expect(lab.reading.volts.D12).toBeCloseTo(2.5, 2)
   expect(lab.reading.faults.join()).toContain('Drive conflict')
+  expect(lab.reading.diagnostics[0]).toMatchObject({
+    code: 'DRIVE_CONFLICT',
+    pins: [c.parts[0].pins[5], 'GND'],
+    branch: 'U1',
+  })
+  expect(lab.reading.diagnostics[0].message).toMatch(/U1 .*U2 /)
   expect(lab.reading.amps.U1).toBeGreaterThan(0.099)
   expect(lab.reading.amps.U2).toBeLessThan(-0.099)
   lab.advance(16000)

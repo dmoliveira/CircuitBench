@@ -1,4 +1,5 @@
 import { AVRADC, adcConfig, type CPU } from 'avr8js'
+import type { Diagnostic } from '../electrical'
 
 export type Conversion = {
   pin: string
@@ -36,7 +37,7 @@ export class UnoADC extends AVRADC {
   conversions: Conversion[] = []
   dropped = 0
   private lastCode: (number | undefined)[] = []
-  private floating = new Map<number, string>()
+  private floating = new Map<number, Diagnostic>()
   get warnings() {
     return [...this.floating.values()]
   }
@@ -110,10 +111,12 @@ export class UnoADC extends AVRADC {
     if (sample.voltage === null) {
       const fallback =
         this.lastCode[channel] === undefined ? 'initial code 0' : `held code ${sample.code}`
-      this.floating.set(
-        channel,
-        `${sample.pin} · Floating at ADC sample. Firmware received ${fallback}. Connect a voltage source and sample again.`,
-      )
+      this.floating.set(channel, {
+        code: 'ADC_FLOATING',
+        message: `${sample.pin} · Floating at ADC sample. Firmware received ${fallback}. Connect a voltage source and sample again.`,
+        pins: [sample.pin, 'GND'],
+        sampleTick: sample.cycle,
+      })
     } else {
       this.lastCode[channel] = sample.code
       this.floating.delete(channel)

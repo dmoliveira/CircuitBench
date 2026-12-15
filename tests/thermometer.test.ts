@@ -94,6 +94,9 @@ test('a missing target leaves SDA high on the ninth bit; a missing pull-up leave
       expect(lab.reading.logic[pin]).toBe('Z')
       expect(lab.reading.volts[pin]).toBeNull()
       expect(lab.reading.faults.join()).toContain(`${pin} is floating`)
+      const wire = lab.reading.diagnostics.find((d) => d.code === 'IC_STATE')!.pins[0]
+      expect(wire).toBe(id === 'R1' ? 'e18' : 'e19')
+      expect(lab.topology.net(wire)).toBe(lab.topology.net(pin))
       expect(lines(lab)).toBe('0x48 BUS LOW\r\n'.repeat(2))
     } else {
       expect(lines(lab)).toBe('0x48 NACK\r\n'.repeat(2))
