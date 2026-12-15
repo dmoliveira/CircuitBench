@@ -7,3 +7,4 @@ playwright-report/
 .env*
 *.local
 .cache/
+__pycache__/

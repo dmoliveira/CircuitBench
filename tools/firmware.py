@@ -18,7 +18,7 @@ tools = Path(os.environ.get("AVR_BIN",Path.home()/"Library/Arduino15/packages/ar
 manifest = {}
 for source in sorted(root.glob("*/*.ino")):
     name=source.stem
-    if name == "ConsoleC3":
+    if name.endswith("C3"):
         continue
     output=Path("build")/name
     subprocess.run(["arduino-cli","compile","--fqbn",core,"--output-dir",output,source.parent],check=True,timeout=90)

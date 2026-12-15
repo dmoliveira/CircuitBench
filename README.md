@@ -59,7 +59,7 @@ The notebook includes predictions, explanations, modifications, printable worksh
 
 **Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Six sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
-**ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The separate [native console probe](tools/console_c3.py) boots a complete flash image in Espressif QEMU. No claim of Wi-Fi, BLE or general ESP32 compatibility.
+**ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 
 **Measurement limits:** ideal regulated supplies, generic parts, finite GPIO resistance and simplified diode curves. The [reference report](evidence/) records a 9.159 mV maximum numerical error for one RC fixture, identical Uno serial bytes and a real difference in emulator timing. Treat unverified peripheral, damage, thermal and high-frequency behaviour as outside the model.
 

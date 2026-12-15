@@ -17,6 +17,7 @@ import Notebook from './Notebook'
 import {firmware,sha} from './firmware'
 import {download} from './firmware'
 import {localProject,pack,unpack,type Project} from '../../packages/schema/project'
+import {local,NativePads,request} from './Companion'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
@@ -27,7 +28,7 @@ const cameras={'Top view':home,'Precision':{...home,tilt:0},'Low angle':{...home
 const narrow=()=>innerWidth<1000
 const initialUrl=new URL(location.href)
 const firstLab=Math.max(0,Math.min(lessons.length-1,Number(initialUrl.searchParams.get('lab'))-1||0))
-type Popup='notebook'|'project'|'settings'|'migration'|'connect'|'board'|'view'|'level'|null
+type Popup='notebook'|'project'|'settings'|'migration'|'connect'|'board'|'view'|'level'|'native'|null
 const repo='https://github.com/dmoliveira/CircuitBench'
 
 function Modal({close,title,children,wide}:{close:()=>void;title:string;children:ReactNode;wide?:boolean}){
@@ -56,6 +57,8 @@ function App(){
   const worker=useRef<Worker|null>(null),input=useRef<HTMLInputElement>(null),started=useRef(false)
   const profile=profiles[c.board],advanced=level==='Advanced',stale=draft!==program.source
   const [epoch,Epoch]=useState(0)
+  const [services,Services]=useState({uno:false,c3:false})
+  useEffect(()=>{if(local)request<typeof services>('capabilities').then(Services).catch(e=>Message(String(e)))},[])
   const projectFile=useRef<HTMLInputElement>(null)
   const [record,Record]=useState<Pick<Project,'events'|'end'>>()
   function post(cmd:Command){worker.current?.postMessage(cmd)}
@@ -283,7 +286,7 @@ function App(){
             <button disabled={!undo.length} title="Undo" onClick={()=>history(true)}><Undo2/></button><button disabled={!redo.length} title="Redo" onClick={()=>history(false)}><Redo2/></button>
           </div>
         </div>
-      </>:view==='Schematic'?<Schematic c={c} t={t} f={f} pick={select}/>:<Suspense fallback={<p>Opening editor…</p>}><Code program={program} draft={draft} write={s=>{if(started.current)reset();Draft(s)}} c3={c.board==='c3'} load={()=>input.current?.click()} reset={()=>{reset();const orig=firmware(key,c.board);Program(orig);Draft(orig.source)}} apply={()=>{try{new TeachingC3(draft,()=>{});reset();Program({...program,image:draft,source:draft});Message('Teaching sketch applied.')}catch(e){Message(String(e))}}}/></Suspense>}
+      </>:view==='Schematic'?<Schematic c={c} t={t} f={f} pick={select}/>:<Suspense fallback={<p>Opening editor…</p>}><Code program={program} draft={draft} compiler={services.uno} compiled={prog=>{reset();Record(undefined);Program(prog);Draft(prog.source);Message(`Compiled · ${prog.hash.slice(0,12)}`)}} write={s=>{if(started.current)reset();Draft(s)}} c3={c.board==='c3'} load={()=>input.current?.click()} reset={()=>{reset();Record(undefined);const orig=firmware(key,c.board);Program(orig);Draft(orig.source)}} apply={()=>{try{new TeachingC3(draft,()=>{});reset();Record(undefined);Program({...program,image:draft,source:draft});Message('Teaching sketch applied.')}catch(e){Message(String(e))}}}/></Suspense>}
     </section>
     {right&&<Guide {...{c,t,f,select,selected,edit,lesson,num,inspect,press,progress,running,set,advanced,remove}} tab={Inspect} open={()=>P('notebook')} close={()=>Right(false)}
       step={id=>{const p=c.parts.find(p=>p.id===id)!;place(p.kind);Moving(id)}} changeLab={()=>{const i=(num+1)%lessons.length;load(lessons[i].key,i)}}/>}
@@ -291,7 +294,7 @@ function App(){
       send={text=>post({type:'send',text})} trigger={pin=>post({type:'trigger',pin})} rc={key==='rc'} pwm={key==='pwm'} expand={()=>{if(tab<0)Tab(0);Big(!big)}}/>
     <footer>
       <div className="dropdown"><button onClick={()=>P('board')} title="Select board"><Cpu/>{profile.name}<ChevronDown/></button>
-        {menu('board',(['uno','c3'] as const).map(board=><button key={board} onClick={()=>board===c.board?close():P('migration')}>{profiles[board].name}{board==='c3'?' · Teaching':''}{board===c.board&&<Check/>}</button>))}</div>
+        {menu('board',<>{(['uno','c3'] as const).map(board=><button key={board} onClick={()=>board===c.board?close():P('migration')}>{profiles[board].name}{board==='c3'?' · Teaching':''}{board===c.board&&<Check/>}</button>)}{services.c3&&<button onClick={()=>{if(running)run();P('native')}}>Native C3 · pad test</button>}</>)}</div>
       <span className={'power '+(running?'on':'')}><i/>{running?'Running':f.cycle?'Paused':'Power off'}</span>
       <span>{profile.engine}</span><button className="footCode" onClick={()=>View('Code')}><FileCode2/>{stale?'Edited · ':''}{program.name}{c.board==='uno'?'.hex':''}</button>
       <span className="spacer"/><span>{hover||`${c.parts.length} parts · ${c.wires.length} wires`}</span>
@@ -300,6 +303,7 @@ function App(){
     </footer>
     {(message||f.error)&&!popup&&<button className="toast" onClick={()=>{Message('');if(f.error)reset()}}>{message||f.error}<X/></button>}
     {popup==='notebook'&&<Modal wide close={close} title="Lab notebook"><Notebook num={num} start={i=>load(lessons[i].key,i)}/></Modal>}
+    {popup==='native'&&<Modal close={close} title="Native C3 · IO5 to IO4"><NativePads/></Modal>}
     {popup==='project'&&<Modal title="Projects & examples" close={close}><div className="modalBody">
       <div className="eyebrow">Current experiment</div>
       <div className="examples">
@@ -343,6 +347,6 @@ function App(){
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
-if(import.meta.env.PROD&&'serviceWorker' in navigator){
+if(import.meta.env.PROD&&!local&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline cache unavailable:',e))
 }

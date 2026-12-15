@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build && tsx tools/site.ts",
     "test": "vitest run",
     "preview": "vite preview",
+    "companion": "python3 apps/companion/server.py",
     "e2e": "playwright test"
   },
   "engines": {

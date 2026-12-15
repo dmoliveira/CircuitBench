@@ -1,0 +1,141 @@
+diff --git a/hw/gpio/esp32_gpio.c b/hw/gpio/esp32_gpio.c
+index 5e25782..72a5cb1 100644
+--- a/hw/gpio/esp32_gpio.c
++++ b/hw/gpio/esp32_gpio.c
+@@ -18,6 +18,7 @@
+ #include "hw/irq.h"
+ #include "hw/qdev-properties.h"
+ #include "hw/gpio/esp32_gpio.h"
++#include "qemu/timer.h"
+ 
+ 
+ 
+@@ -28,6 +29,8 @@ static uint64_t esp32_gpio_read(void *opaque, hwaddr addr, unsigned int size)
+ 
+     if (addr == s->strap_offset) {
+         r = s->strap_mode;
++    } else if (s->cb_c3 && addr == 0x564) {
++        r = s->cb_func4;
+     } else if (s->out_off && addr == s->out_off) {
+         r = s->gpio_out;
+     } else if (s->enable_off && addr == s->enable_off) {
+@@ -36,6 +39,17 @@ static uint64_t esp32_gpio_read(void *opaque, hwaddr addr, unsigned int size)
+         /* Output-enabled pins loop back; undriven pins reflect pull-up state */
+         r = (s->gpio_out & s->gpio_enable) |
+             (s->gpio_pullup & ~s->gpio_enable);
++        if (s->cb_c3) {
++            const uint32_t mask = 1u << 5;
++            if ((s->iomux_regs[5] & 0x7200) != 0x1200 ||
++                (s->cb_low & mask)) {
++                r &= ~mask;
++            }
++            if (s->cb_in != (r & mask)) {
++                s->cb_input_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++            }
++            s->cb_in = r & mask;
++        }
+     }
+ 
+     return r;
+@@ -58,6 +72,19 @@ static void esp32_gpio_write(void *opaque, hwaddr addr,
+         s->gpio_enable |= (uint32_t)value;
+     } else if (s->enable_w1tc_off && addr == s->enable_w1tc_off) {
+         s->gpio_enable &= ~(uint32_t)value;
++    } else if (s->cb_c3 && addr == 0x564) {
++        s->cb_func4 = value;
++    }
++    if (s->cb_c3) {
++        uint32_t pad = 0;
++        if ((s->iomux_regs[4] & 0x7000) == 0x1000 &&
++            (s->cb_func4 & 0x1ff) == 128) {
++            pad = s->gpio_out & s->gpio_enable & (1u << 4);
++        }
++        if (s->cb_out != pad) {
++            s->cb_output_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++        }
++        s->cb_out = pad;
+     }
+ }
+ 
+@@ -70,7 +97,7 @@ static const MemoryRegionOps gpio_ops = {
+ static uint64_t esp32_iomux_read(void *opaque, hwaddr addr, unsigned int size)
+ {
+     Esp32GpioState *s = ESP32_GPIO(opaque);
+-    int pin = addr / 4;
++    unsigned int pin = addr / 4 - s->cb_c3;
+     if (pin < s->num_gpios) {
+         return s->iomux_regs[pin];
+     }
+@@ -81,7 +108,7 @@ static void esp32_iomux_write(void *opaque, hwaddr addr,
+                               uint64_t value, unsigned int size)
+ {
+     Esp32GpioState *s = ESP32_GPIO(opaque);
+-    int pin = addr / 4;
++    unsigned int pin = addr / 4 - s->cb_c3;
+     if (pin < s->num_gpios) {
+         s->iomux_regs[pin] = (uint32_t)value;
+         if (value & (1 << ESP_IOMUX_FUN_PU_BIT)) {
+diff --git a/hw/gpio/esp32c3_gpio.c b/hw/gpio/esp32c3_gpio.c
+index 1e84238..eaffef8 100644
+--- a/hw/gpio/esp32c3_gpio.c
++++ b/hw/gpio/esp32c3_gpio.c
+@@ -22,6 +22,27 @@
+ 
+ static void esp32c3_gpio_init(Object *obj)
+ {
++    Esp32GpioState *s = ESP32_GPIO(obj);
++    s->cb_c3 = true;
++    s->num_gpios = 22;
++    s->out_off = 0x04;
++    s->out_w1ts_off = 0x08;
++    s->out_w1tc_off = 0x0c;
++    s->enable_off = 0x20;
++    s->enable_w1ts_off = 0x24;
++    s->enable_w1tc_off = 0x28;
++    s->in_off = 0x3c;
++    s->cb_func4 = 128;
++    object_property_add_uint32_ptr(obj, "cb-low", &s->cb_low, OBJ_PROP_FLAG_READWRITE);
++    object_property_add_uint32_ptr(obj, "cb-enable", &s->gpio_enable, OBJ_PROP_FLAG_READ);
++    object_property_add_uint32_ptr(obj, "cb-in", &s->cb_in, OBJ_PROP_FLAG_READ);
++    object_property_add_uint32_ptr(obj, "cb-out", &s->cb_out, OBJ_PROP_FLAG_READ);
++    object_property_add_uint32_ptr(obj, "cb-latch", &s->gpio_out, OBJ_PROP_FLAG_READ);
++    object_property_add_uint32_ptr(obj, "cb-func4", &s->cb_func4, OBJ_PROP_FLAG_READ);
++    object_property_add_uint32_ptr(obj, "cb-mux4", &s->iomux_regs[4], OBJ_PROP_FLAG_READ);
++    object_property_add_uint32_ptr(obj, "cb-mux5", &s->iomux_regs[5], OBJ_PROP_FLAG_READ);
++    object_property_add_uint64_ptr(obj, "cb-input-ns", &s->cb_input_ns, OBJ_PROP_FLAG_READ);
++    object_property_add_uint64_ptr(obj, "cb-output-ns", &s->cb_output_ns, OBJ_PROP_FLAG_READ);
+     /* Set the default value for the property */
+     object_property_set_int(obj, "strap_mode", ESP32C3_STRAP_MODE_FLASH_BOOT, &error_fatal);
+ }
+diff --git a/hw/riscv/esp32c3.c b/hw/riscv/esp32c3.c
+index f3a824c..7de960a 100644
+--- a/hw/riscv/esp32c3.c
++++ b/hw/riscv/esp32c3.c
+@@ -493,6 +493,8 @@ static void esp32c3_machine_init(MachineState *machine)
+         sysbus_realize(SYS_BUS_DEVICE(&ms->gpio), &error_fatal);
+         MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&ms->gpio), 0);
+         memory_region_add_subregion_overlap(sys_mem, DR_REG_GPIO_BASE, mr, 0);
++        mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&ms->gpio), 1);
++        memory_region_add_subregion_overlap(sys_mem, 0x60009000, mr, 1);
+     }
+ 
+     /* (Extmem) Cache realization */
+diff --git a/include/hw/gpio/esp32_gpio.h b/include/hw/gpio/esp32_gpio.h
+index 39d8733..a12c1b4 100644
+--- a/include/hw/gpio/esp32_gpio.h
++++ b/include/hw/gpio/esp32_gpio.h
+@@ -44,6 +44,14 @@ typedef struct Esp32GpioState {
+     /* IO_MUX state */
+     uint32_t iomux_regs[ESP_GPIO_MAX_PINS];
+     uint32_t num_gpios;
++    /* CircuitBench C3 polling fixture: open contact or external low. */
++    bool cb_c3;
++    uint32_t cb_low;
++    uint32_t cb_func4;
++    uint32_t cb_in;
++    uint32_t cb_out;
++    uint64_t cb_input_ns;
++    uint64_t cb_output_ns;
+ } Esp32GpioState;
+ 
+ typedef struct Esp32GpioClass {

@@ -245,6 +245,7 @@ footer .menu{left:0;right:auto;top:auto;bottom:calc(100% + 8px)}
 .cm-content,.cm-gutters{font:500 13px/1.65 var(--mono)}
 .buildInfo{padding:8px 14px;color:var(--muted);font-size:12px;line-height:1.6}
 .buildInfo b,.buildInfo summary{color:var(--gold)}
+.buildInfo pre{white-space:pre-wrap;max-height:100px;overflow:auto;font-size:11px}
 summary{cursor:pointer}
 dialog{padding:0;background:#20272a;color:#edf1ee;border:1px solid #485155;border-radius:15px;width:min(450px,96vw);max-width:none;max-height:92dvh;box-shadow:0 20px 80px #0006}
 dialog::backdrop{background:#091012a8;backdrop-filter:blur(5px)}

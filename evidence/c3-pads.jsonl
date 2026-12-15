@@ -1,0 +1,5 @@
+{"mux4": 4610, "mux5": 4866, "func4": 128, "enable": 16, "low": 0, "in": 32, "latch": 0, "out": 0, "input-ns": 25656616, "output-ns": 0}
+{"mux4": 4610, "mux5": 4866, "func4": 128, "enable": 16, "low": 32, "in": 0, "latch": 16, "out": 16, "input-ns": 27731464, "output-ns": 27732304}
+{"mux4": 4610, "mux5": 4866, "func4": 128, "enable": 16, "low": 0, "in": 32, "latch": 0, "out": 0, "input-ns": 29842336, "output-ns": 29843176}
+{"mux4": 4610, "mux5": 4866, "func4": 128, "enable": 16, "low": 32, "in": 0, "latch": 16, "out": 16, "input-ns": 33671344, "output-ns": 33672184}
+{"mux4": 4610, "mux5": 4866, "func4": 128, "enable": 16, "low": 0, "in": 32, "latch": 0, "out": 0, "input-ns": 37796456, "output-ns": 37797296}
