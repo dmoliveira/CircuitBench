@@ -14,6 +14,11 @@
     "hex": "6ca0af35d8e5820e40bbaa5d55553a5bf5569cb411d1baf0bdf20454aabcc68a",
     "elf": "71f3f07d3a589be1a879eaec6571fd3f258c80463ed485e63c0f5036eff6c8fa"
   },
+  "CountTurns": {
+    "source": "29662b38b3e0bc02990dc67cb0b1c224170809ae66c964a170496c508426376b",
+    "hex": "44f0dfe40258d8d34b3e72601f9d0b36c31e0e1d5152d38da612b99326ed9eb6",
+    "elf": "87be59e73fcc55d95689f4985cc0a663dc5a9fe796ba8ba575680f9aab3e9c9a"
+  },
   "Debounce": {
     "source": "69d8bc14d856452c08e91afced5d8b08940d414ad37be6f7498925c6e0c5b654",
     "hex": "db66f04ba1ef81f66ccd314bdfe4e89a4a5442114db447c8f97b30e00939aa5d",
