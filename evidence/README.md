@@ -66,6 +66,13 @@ The [switch deployment](https://github.com/dmoliveira/CircuitBench/actions/runs/
 * **Timer1.** At RV1 = 50%, the former two-click reading was `2.0418902401127017 ms`. The [scope capture](../docs/images/pwm.webp) marks actual edges. Across 160 successive 10 ms windows, the latest complete period spanned 32,637–32,643 CPU ticks, with 16,381–16,387 ticks high. Each rounded to 50.2% duty. The analytic targets are 32,640 and 16,384 ticks. One noisy button press instead yields seven D2 edges in 6.36 ms; a 346 Hz estimate from the last pair of rises would be misleading.
 * **Real export.** The [browser checks](../e2e/instruments.pw.ts) match marked PWM times to exported GPIO edges, stop on D2 falling before D8 rises, check eight VCD channels and exercise touch and keyboard cursors. In lab 19 the two drops were 2.898550725 V and 0.072463768 V with a 1 kΩ resistor, yielding 25 Ω. All 60 notebook cells validated with `nbformat`; each of the 20 Python cells executed with and without that exported file.
 
+* **Public build.** All four instrument tests passed against [the deployed scope](https://github.com/dmoliveira/CircuitBench/actions/runs/49539994894); all 19 lesson links were present. The hosted `.ipynb` matched the committed file (SHA-256 `37f82199192058a86cc726dacd82b8a8c19ba2b2180fe17676bd83fcea916375`).
+* **Current identity.** Imported the same `.cbench` with a diode named D8 downstream of pin D8 and stepped 1 ms on Pages. Previously `I:D8` was +4.186952 mA with no separate diode current. [The fix](https://github.com/dmoliveira/CircuitBench/actions/runs/49540491332) yields −4.186952 mA into the driver, +4.186952 mA into the diode and the same 4.895326 V pad voltage.
+
+## Cycle 8 · notebook recovery
+
+In Chromium with `localStorage` blocked, opening lab 19's notebook previously removed the entire application after a `SecurityError`. The [browser checks](../e2e/projects.pw.ts) exercise temporary notes in two lessons, a download and a subsequent step on a 390 px screen. With normal storage, returning from the notebook preserves a paused 3.151 V cursor reading, and reloading recovers the note and review mark. In separate production checks, Chromium printed all 78 numbered observations to A4 PDF at 1440 px and 390 px, including after a simulated quota error. `pdftotext` recovered every numbered line.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

@@ -9,6 +9,12 @@
 
 The library uses IndexedDB on the current site. It retains 12 recent automatic drafts. Named snapshots are kept separately until removed or browser storage is cleared. Editing a snapshot starts a new draft. If two tabs edit the same revision, the second writer gets a separate draft. The browser can deny storage, evict site data or erase private sessions. Use **Export .cbench** for a copy you control. Offline application assets are a separate cache.
 
+## Take your notes with you
+
+The lab notebook stores one note and a **Reviewed** mark per lesson in this browser, separately from each circuit. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.
+
+**Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
+
 ## History and replay
 
 **Undo** (`Ctrl/⌘ Z`) and **Redo** (`Ctrl/⌘ Shift Z` or `Ctrl Y`) move through the most recent 500 circuit edits. The counters on the toolbar show how many are available. Dropping a part with its jumpers counts as one edit. With power off, one slider sweep or one switch flip also counts as one edit. A new edit after Undo starts a branch and clears Redo. Local snapshots and autosaves retain both stacks. The source editor handles its own text undo.

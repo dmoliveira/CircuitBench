@@ -338,7 +338,7 @@ dialog.wide{width:min(875px,96vw)}
 .openLocal svg{color:var(--mint)}
 .openLocal svg.lucide-bookmark{color:var(--gold)}
 .notebook{display:flex;height:min(675px,78dvh)}
-.notebook nav{width:235px;overflow:auto;padding:18px 12px;flex-shrink:0}
+.notebook nav{width:235px;overflow:auto;padding:18px 12px;flex-shrink:0;scroll-padding:8px}
 .notebook nav button{display:flex;width:100%;margin-bottom:3px;background:none;justify-content:flex-start;padding:10px;gap:12px}
 .notebook nav .eyebrow{margin:0 10px 14px}
 .notebook nav small{font:500 11px var(--mono);color:#91a2a8}
@@ -354,6 +354,11 @@ dialog.wide{width:min(875px,96vw)}
 .noteFooter{gap:12px}
 .noteFooter label{margin-right:auto}
 .noteFooter .run{background:#16717b;color:white}
+.noteFiles{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;border-top:1px solid #232d2e24;margin-top:16px;padding-top:9px}
+.noteFiles small{color:#495454;margin-left:auto}
+.noteFiles a,.notebook .noteFiles button:not(.run){color:#10605c;font-size:12px;font-weight:600;padding:6px 0}
+.notebook article .temporary{border-left:3px solid #b96028;padding:3px 0 3px 10px;margin-top:12px;font-size:12px;color:#723a0f}
+.printNotes{display:none}
 @media(min-width:1600px){.guideBody{padding:22px}.step b,.trayTabs button{font-size:14px}.step p{font-size:13px}.step{padding-bottom:20px}}
 @media(max-width:1240px){
   header{gap:10px;padding:0 14px}.rightControls{gap:5px}.timer{display:none}
@@ -381,6 +386,7 @@ dialog.wide{width:min(875px,96vw)}
   header{gap:3px;padding:0 10px}.trayTabs button{padding:0 9px}
   .notebook{flex-direction:column}.notebook nav{width:100%;display:flex;overflow-x:auto;padding:8px}.notebook nav .eyebrow{display:none}.notebook nav button{white-space:nowrap;width:auto}
   .notebook article{padding:20px}.notebook article h2{font-size:23px}.noteFooter{flex-wrap:wrap}
+  .noteFiles small{order:2;width:100%}.noteFiles button{margin-left:auto}
 }
 @media(max-width:560px){
   main{--b:215px;grid-template-rows:55px minmax(0,1fr) var(--b) 30px}
@@ -414,7 +420,8 @@ dialog.wide{width:min(875px,96vw)}
 @media(max-height:600px){main{--b:41px}.viewportBase{flex-direction:row}.zoom{position:static}.panelTabs{height:42px}.viewRow{top:6px}.viewportBase{bottom:6px}main.expanded{--b:48vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
-  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button{display:none!important}
+  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary{display:none!important}
+  .printNotes{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px}
   main,dialog[open],dialog[open] .notebook,dialog[open] article{display:block;position:static;width:100%;height:auto;max-height:none;overflow:visible;color:#222;background:white;box-shadow:none;border:none}
   dialog::backdrop{background:white}
 }

@@ -1156,7 +1156,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       {popup === 'notebook' && (
         <Modal wide close={close} title="Lab notebook">
-          <Notebook num={num} start={(i) => load(lessons[i].key, i)} />
+          <Notebook
+            num={num}
+            resume={lesson.key === key ? close : undefined}
+            start={(i) => load(lessons[i].key, i)}
+          />
         </Modal>
       )}
       {popup === 'native' && (

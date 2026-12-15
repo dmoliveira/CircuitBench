@@ -1,6 +1,6 @@
 # Teaching with CircuitBench
 
-An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. Print before and after the exercise. Notes and review flags live in this browser. Classroom contrast is available under settings.
+An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. **Back to lab** resumes the current experiment. Print before and after the exercise or collect the plain-text **Download notes** file. Review marks are self-assessments. Classroom contrast is available under settings.
 
 ## A 40-minute practical
 
@@ -31,7 +31,7 @@ Each die has its own 1 kΩ resistor. Include the 25 Ω output resistance and 10 
 | Open | Closed | 2.4999875 | 511 |
 | Closed | Closed | 2.9999900 | 614 |
 
-The serial sample uses the unrounded voltage. Halfway thresholds leave a worst-case margin of about 51 counts in this nominal model. Set R1 equal to R2: the two single-contact states now coincide. Compare with the last prediction in the [Python notebook](CircuitBench.ipynb). Discuss resistor tolerances and noise before carrying a threshold over to hardware.
+The serial sample uses the unrounded voltage. Halfway thresholds leave a worst-case margin of about 51 counts in this nominal model. Set R1 equal to R2: the two single-contact states now coincide. Compare with lab 18 in the [Python notebook](CircuitBench.ipynb). Discuss resistor tolerances and noise before carrying a threshold over to hardware.
 
 ## Oscilloscope practical
 

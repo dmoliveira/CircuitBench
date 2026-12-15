@@ -2,6 +2,7 @@ import { type Example } from '../topology/examples'
 export type Lesson = {
   key: Example
   name: string
+  hardware?: string
   level: string
   question: string
   test: string
@@ -172,6 +173,7 @@ export const lessons: Lesson[] = [
   {
     key: 'button',
     name: 'Board migration',
+    hardware: 'Uno R3 → ESP32-C3',
     level: 'Advanced',
     question: 'What changes at 3.3 volts?',
     test: 'Record a clean Uno press, then choose ESP32-C3 from the board selector. Review the new pin roles and repeat.',

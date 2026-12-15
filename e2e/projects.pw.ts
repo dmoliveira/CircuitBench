@@ -5,6 +5,61 @@ import { strToU8, unzipSync, zipSync } from 'fflate'
 const projects = (p: Page) => p.getByTitle('Projects and examples').click()
 const stored = (p: Page) => expect(p.locator('.saveState')).toHaveText('Saved locally')
 
+test('worksheet review survives reload and returning to the bench preserves a paused measurement', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=12')
+  await p.getByTitle('Step 1 ms').click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await p.locator('.scopeGrid').press('End')
+  await p.getByTitle('Lab notebook').click()
+  await p.getByLabel('Lab notes').fill('At τ: 3.151 V')
+  await p.getByRole('checkbox', { name: 'Reviewed' }).check()
+  await p.getByRole('button', { name: 'Back to lab' }).click()
+  await expect(p.locator('.cursor')).toContainText('3.151 V')
+  await p.reload()
+  await p.getByTitle('Lab notebook').click()
+  await expect(p.getByLabel('Lab notes')).toHaveValue('At τ: 3.151 V')
+  await expect(p.getByRole('checkbox', { name: 'Reviewed' })).toBeChecked()
+  await p.getByRole('button', { name: /Measure a GPIO driver/ }).click()
+  await expect(p.getByLabel('Lab notes')).toHaveValue('')
+  await p.getByRole('button', { name: 'Open lab' }).click()
+  await expect(p.getByLabel('Channel 1 reference')).toHaveValue('b21')
+})
+
+test('blocked worksheet storage keeps a usable lab and exports temporary notes across lessons', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.addInitScript(() =>
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Disabled', 'SecurityError')
+      },
+    }),
+  )
+  await p.goto('./?lab=19#notebook')
+  await expect(p.locator('.notebook [aria-current=page]')).toBeInViewport({ ratio: 1 })
+  await expect(p.locator('.notebook').getByRole('status')).toContainText('temporary')
+  const text = 'R1: 1 kΩ\nEstimate: 24.84 Ω'
+  await p.getByLabel('Lab notes').fill(text)
+  await p.getByRole('checkbox', { name: 'Reviewed' }).check()
+  await p.getByRole('button', { name: /Four levels, one pin/ }).click()
+  await p.getByLabel('Lab notes').fill('511 counts')
+  await p.keyboard.press('Escape')
+  await p.getByTitle('Lab notebook').click()
+  await expect(p.getByLabel('Lab notes')).toHaveValue(text)
+  const file = p.waitForEvent('download')
+  await p.getByText('Download notes', { exact: true }).click()
+  const notes = readFileSync(await (await file).path(), 'utf8')
+  expect(notes).toContain('511 counts')
+  expect(notes).toContain('Lab 19 · Measure a GPIO driver · Reviewed')
+  expect(notes).toContain(text)
+  await p.getByRole('button', { name: 'Back to lab' }).click()
+  await p.getByTitle('Step 1 ms').click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+})
+
 test('one setup sweep takes one undo and local copies can be renamed and removed', async ({
   page: p,
 }) => {
