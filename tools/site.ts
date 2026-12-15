@@ -7,7 +7,7 @@ const index = (i: number) => String(i + 1).padStart(2, '0')
 const entries = lessons
   .map(
     (l, i) => `<article><small>LAB ${index(i)} · ${l.level}</small>
-<h2>${l.name}</h2><strong>${l.question}</strong><p>${l.test}</p>
+<h2>${l.name}</h2><strong>${l.question}</strong>${l.predict ? `<p>${l.predict}</p>` : ''}<p>${l.test}</p>
 <details><summary>Explain the reading</summary><p>${l.why}</p><p>${l.change}</p></details>
 <a href="../?lab=${i + 1}">Open simulation →</a></article>`,
   )
@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Learn breadboard wiring, Ohm’s law, RGB LEDs and Arduino GPIO. Measure ADC, PWM and RC timing with a virtual oscilloscope in ${lessons.length} guided labs.">
+<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC, PWM, RC timing, a Wheatstone bridge and UART frames. Use a virtual meter, scope and serial monitor.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -68,7 +68,27 @@ for w in (0,25,50,75,100):
     else:
         print(f"{w}% wiper: {1000/period_ms:.1f} Hz, T {period_ms:.3f} ms, High {period_ms*compare/255:.3f} ms, Duty {100*compare/255:.1f}%")`,
   'import math\nfor n in (50,100,200):\n    v=0\n    for step in range(n): v=(v+5/n)/(1+1/n)\n    print("steps",n,"V(tau)",v,"error mV",1000*(5*(1-math.exp(-1))-v))',
-  'print("8N1 frame (ms):", 1000*10/9600)',
+  `import csv, pathlib
+# Echo uses a 16 MHz clock, U2X0 = 1 and UBRR0 = 207.
+bit_us = 8 * (207+1) / 16
+print("Requested 9600 baud:", round(1e6*10/9600,3), "µs per 8N1 frame")
+print("Configured:", bit_us, "µs per bit,", 10*bit_us, "µs per frame")
+for word in ("hello", "héllo"):
+    for ending in ("", "\\n", "\\r\\n"):
+        packet = (word + ending).encode("utf-8")
+        print(word, repr(ending), len(packet), "bytes:", packet.hex(" "))
+print("CR data bits in time order:", [(13 >> n) & 1 for n in range(8)])
+csv_path = pathlib.Path("serial.csv")
+if csv_path.exists():
+    with csv_path.open(newline="") as file:
+        events = list(csv.DictReader(file))
+    output = bytes(int(r["decimal"]) for r in events)
+    print("Retained TX bytes:", len(output), repr(output[:80]))
+    for a,b in list(zip(events,events[1:]))[:12]:
+        delta = (int(b["cycle"])-int(a["cycle"]))/16
+        print(f"#{b['event']}: {delta:.4f} µs between callbacks")
+else:
+    print("Optional: export serial.csv in the Serial monitor and place it beside this notebook.")`,
   'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
   'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
   'for supply in [5,3.3]: print(supply,(supply-2)*1000/1035,"mA")',
@@ -109,6 +129,41 @@ for closed in (False,True):
         a1 = vb+parallel(1000,tail)*amps
         print("S1", "closed" if closed else "open", "R5",r5,"Ω")
         print(f"Off: {passive:.2f} Ω. On: {a0:.6f} − {a1:.6f} = {a0-a1:.6f} V; I5 {amps*1e6:.2f} µA")`,
+  `import json, pathlib
+startup = b"READY\\r\\nUP\\r\\n"
+print(len(startup), "frames before DOWN")
+print("Nominal time at 9600 baud:", round(1000*10*len(startup)/9600,3), "ms")
+print("Configured frame time alone:", 1040*len(startup)/1000, "ms")
+
+# Repeat with each lab 21 export. Look up a byte and a GPIO transition
+# independently; do not treat the printed text as the current pin value.
+def down_delay(data):
+    tx = data["serial"]
+    i = bytes(b["byte"] for b in tx).find(b"DOWN\\r\\n")
+    if i < 0:
+        return "No complete DOWN line in this capture"
+    tick_ps = 10**12 // data["clockHz"]
+    stamp = tx[i]["cycle"] * tick_ps
+    rise, previous = None, None
+    for row in data["signals"]:
+        t = int(row["tPs"])
+        if t > stamp:
+            break
+        level = row["bits"].get("D8")
+        if level not in (0,1):
+            rise = None
+        elif previous == 0 and level == 1:
+            rise = t
+        previous = level
+    if rise is None:
+        return "No preceding D8 rise in the retained interval"
+    return f"D8 at first D: {previous}; D8 rise to write: {(stamp-rise)/1e6:.4f} µs"
+
+path = pathlib.Path("circuitbench.json")
+if path.exists():
+    print(down_delay(json.loads(path.read_text())))
+else:
+    print("Export lab 21 trace JSON as circuitbench.json beside this notebook.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -119,7 +174,7 @@ const cells = [
 lessons.forEach((l, i) =>
   cells.push(
     md(
-      `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}`,
+      `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}`,
     ),
     code(computations[i]),
     md(`**Explain:** ${l.why}\n\n**Modify:** ${l.change}\n\n**My observations:** …`),

@@ -134,8 +134,10 @@ function frameView(c: Circuit, name = 'Top view') {
   return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
-const lessonTab = (key: Example) =>
-  key === 'serial' ? 1 : lessons.find((l) => l.key === key)?.meter ? 3 : 0
+function lessonTab(key: Example) {
+  const lesson = lessons.find((l) => l.key === key)
+  return lesson?.serial ? 1 : lesson?.meter ? 3 : 0
+}
 const initialUrl = new URL(location.href)
 const firstLab = Math.max(
   0,
@@ -684,7 +686,9 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       if (
         popup ||
         view === 'Code' ||
-        (e.target as Element)?.closest('input,textarea,select,[contenteditable=true]') ||
+        (e.target as Element)?.closest(
+          'input,textarea,select,[contenteditable=true],.terminal pre,.byteList,.uartBits',
+        ) ||
         (e.code === 'Space' && (e.target as Element)?.closest('[role=switch]'))
       )
         return

@@ -20,6 +20,7 @@ export const examples = {
   switches: 'Switch divider',
   driver: 'Measure a GPIO driver',
   bridge: 'Wheatstone bridge',
+  latency: 'Serial latency',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -102,6 +103,10 @@ export function example(key: Example): Circuit {
     ])
   }
   if (key === 'open') c.wires.splice(1, 1)
+  if (key === 'latency') {
+    // A latch lets students hold D2 low for exactly one paused step.
+    c.parts[2] = part('S1', 'toggle', 0.1, 'i22', 'i25')
+  }
   if (key === 'reverse') c.parts[1].pins.reverse()
   if (['first', 'blink', 'pwm'].includes(key)) {
     c.parts.pop()

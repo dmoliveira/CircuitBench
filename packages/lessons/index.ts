@@ -5,9 +5,11 @@ export type Lesson = {
   hardware?: string
   level: string
   question: string
+  predict?: string
   test: string
   why: string
   change: string
+  serial?: boolean
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
     probes?: [[string, string], [string, string]]
@@ -151,11 +153,15 @@ export const lessons: Lesson[] = [
   {
     key: 'serial',
     name: 'Echo a packet',
+    serial: true,
     level: 'Intermediate',
-    question: 'Which bytes actually arrived?',
-    test: 'Run and open the Serial monitor. Send hello and switch between text and hexadecimal.',
-    why: 'The actual Echo sketch reads the receive buffer and writes each byte back. The monitor timestamps byte callbacks, not wire edges.',
-    change: 'Compare LF with CRLF. At nominal 9600 baud, ten symbol times take about 1.042 ms.',
+    question: 'How many bytes are in héllo?',
+    predict:
+      'Count the letters. Predict the number of bytes with no line ending, with LF and with CRLF.',
+    test: 'Run, choose CRLF and send héllo. Pause and log the line. Check Hex, then open Timing and expand the instruments. Select CR and tap the raised data bits.',
+    why: 'UTF-8 uses c3 a9 for é. CR and LF add 0d 0a, so eight bytes return. The 8N1 model shows a start bit, eight data bits (least significant first), no parity and one stop bit.',
+    change:
+      'Send hello with LF. Compare the 1040 µs frame with the time between writes in Timing. Export the CSV and try the Python notebook.',
   },
   {
     key: 'light',
@@ -242,5 +248,19 @@ export const lessons: Lesson[] = [
       ],
       msPerDiv: 50,
     },
+  },
+  {
+    key: 'latency',
+    name: 'Serial latency',
+    serial: true,
+    level: 'Advanced',
+    question: 'Is the LED still on when DOWN appears?',
+    predict:
+      'The sketch prints READY and UP before it sees the switch close. Estimate how long those two lines take at 9600 baud, including both CRLF pairs.',
+    test: 'In Guided mode, step 1 ms. Close S1, step 1 ms again, then reopen S1. Run until DOWN and UP appear. Pause, tap DOWN, then Show on scope. Tap ↑ D8 to measure the delay.',
+    why: 'The sketch drives D8 before it prints. Eleven bytes are already in flight or waiting. The 1 ms flash ends before the first D of DOWN reaches the transmit register. Its timestamp describes the write, not the switch.',
+    change:
+      'Log the interval. Reset with S1 open. This time step 12 times before the 1 ms closure so the first UP finishes. Which delay changed?',
+    scope: { msPerDiv: 2, anchored: true, channel: 1 },
   },
 ]

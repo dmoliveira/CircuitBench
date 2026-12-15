@@ -82,7 +82,8 @@ export default function Notebook({
         <h2>{lesson.question}</h2>
         <h3>Predict</h3>
         <p>
-          Sketch the current path and write down the reading you expect before turning on the supply.
+          {lesson.predict ??
+            'Sketch the current path and write down the reading you expect before turning on the supply.'}
         </p>
         <h3>Build & measure</h3>
         <p>{lesson.test}</p>
