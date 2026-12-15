@@ -5,6 +5,7 @@ import { Uno } from '../packages/board-uno'
 import {
   capture,
   cursorWindow,
+  intervalStats,
   locateEvent,
   measure,
   precedingEdges,
@@ -122,6 +123,28 @@ test('a signed probe subtracts its reference and weights held values by duration
   const floating = series(samples, w, { pin: 'D9', reference: 'A0' })
   expect(readAt(floating, w, 80)).toBe('Z')
   expect(measure(floating, w).mean).toBeUndefined()
+})
+
+test('cursor statistics use held voltage and elapsed ticks, excluding the next edge and unknown gaps', () => {
+  const w = windowAt(80, 70)
+  const trace = [sample(15, 0, 1.5), sample(25, 1, 5), sample(25, 1, 4.5), sample(40, 'Z', null)]
+  const probes = [
+    { pin: 'D9', reference: 'A0' },
+    { pin: 'A1', reference: 'GND' },
+  ]
+  const points = series(trace, w, probes[0])
+  // The half-open interval [20,40) holds −1 V for 5 ticks, +2 V for 15.
+  const expected = { low: -1, high: 2, peakToPeak: 3, mean: 1.25, rms: Math.sqrt(3.25) }
+  expect(intervalStats(points, w, [10, 30])).toEqual(expected)
+  expect(intervalStats(points, w, [15, 10])).toMatchObject({ mean: -1, rms: 1, peakToPeak: 0 })
+  expect(intervalStats(points, w, [4, 30])).toBeUndefined()
+  expect(intervalStats(points, w, [10, 31])).toBeUndefined()
+  expect(intervalStats(points, w, [10, 10])).toBeUndefined()
+  expect(intervalStats(points, { ...w, end: 30 }, [10, 30])).toBeUndefined()
+  const scope = { probes, window: w, cursors: [30, 10] }
+  const saved = JSON.parse(capture({ ...emptyFrame, cycle: 80, trace }, 'uno', '', scope))
+  expect(saved.scope.interval).toMatchObject({ unit: 'V', channels: [expected, null] })
+  expect(saved.scope.cursorPs).toEqual(['2500000', '1250000'])
 })
 
 test('a missing prefix, indeterminate bit or zero-width glitch cannot complete a digital pulse', () => {

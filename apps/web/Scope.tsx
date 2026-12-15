@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react'
 import { X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import {
+  intervalStats,
   measure,
   precedingEdges,
   readAt,
@@ -32,6 +33,14 @@ const elapsed = (cycles: number) => {
   return `${(cycles / 16000).toFixed(3)} ms`
 }
 
+function volts(n: number) {
+  const magnitude = Math.abs(n)
+  if (magnitude < 1e-9) return '0.000 V'
+  if (magnitude < 0.001) return `${(n * 1e6).toFixed(1)} µV`
+  if (magnitude < 0.1) return `${(n * 1000).toFixed(2)} mV`
+  return voltage(n)
+}
+
 export function cursorNote(f: Frame, w: Window, probes: Probe[], cursors: number[]) {
   const points = probes.map((probe) => series(f.trace, w, probe))
   const rows = cursors.map((offset, i) => {
@@ -45,8 +54,30 @@ export function cursorNote(f: Frame, w: Window, probes: Probe[], cursors: number
       .filter(Boolean)
     return `${i ? 'B' : 'A'} [${t / 16000} ms] ${readings.join(' · ') || 'Not recorded'}`
   })
-  if (cursors.length === 2) rows.push(`Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`)
+  if (cursors.length === 2) {
+    rows.push(`Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`)
+    probes.forEach((probe, i) => {
+      if (!probe.reference) return
+      const s = intervalStats(points[i], w, cursors)
+      if (s)
+        rows.push(
+          `${probeName(probe)} · Mean ${volts(s.mean)} · Vpp ${volts(s.peakToPeak)} · RMS ${volts(s.rms)}`,
+        )
+    })
+  }
   return rows.join('\n')
+}
+
+// Fit both visible traces on a shared scale. Round outwards so the axis
+// labels represent the plotted limits, even when zooming into small ripple.
+function fitScale(range: { low: number; high: number }, other?: typeof range) {
+  const low = Math.min(range.low, other?.low ?? Infinity)
+  const high = Math.max(range.high, other?.high ?? -Infinity)
+  if (high - low < 0.001) return
+  const step = [500, 200, 100, 50, 20, 10, 5, 2, 1].find((s) => 4 * s <= (high - low) * 1000) ?? 1
+  const bottom = (Math.floor((low * 1000) / step) * step) / 1000
+  const top = (Math.ceil((high * 1000) / step) * step) / 1000
+  return { bottom, top }
 }
 
 function frequency(period: number) {
@@ -83,21 +114,30 @@ export function Scope({
   setCursors,
 }: Props) {
   const [channel, choose] = useState(initialChannel)
+  const [fits, setFits] = useState<string[]>([])
   const active = channel < probes.length ? channel : initialChannel
   const grid = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointer: number; index: number; before: number[] } | undefined>(undefined)
   const digital = !probes[0].reference
+  const paired = !digital && cursors.length === 2
   const lanes = probes.map((probe, i) => {
     const points = series(f.trace, w, probe)
     const previous = saved && comparison && series(saved.trace, comparison, probe)
+    const stats = paired ? intervalStats(points, w, cursors) : undefined
+    const visible = stats && f.paused && measure(points, w).range
+    const bounds =
+      visible && fitScale(visible, previous && comparison && measure(previous, comparison).range)
+    const key = `${i}:${probeName(probe)}`
+    const fit = bounds && fits.includes(key) ? bounds : undefined
     const bipolar = !digital && probe.reference !== 'GND'
     const height = 100 / probes.length
-    const zero = (i + (bipolar ? 0.5 : 0.83)) * height
     const overRange = (data: typeof points) =>
       data.some(({ value }) => typeof value === 'number' && Math.abs(value) > supply + 1e-6)
     const range = supply < 5 && (overRange(points) || (previous && overRange(previous))) ? 5 : supply
-    const gain = height * (digital ? 0.58 : (bipolar ? 0.36 : 0.68) / range)
-    return { probe, points, previous, zero, gain, bipolar, range }
+    const gain =
+      height * (fit ? 0.68 / (fit.top - fit.bottom) : digital ? 0.58 : (bipolar ? 0.36 : 0.68) / range)
+    const zero = fit ? (i + 0.83) * height + fit.bottom * gain : (i + (bipolar ? 0.5 : 0.83)) * height
+    return { probe, points, previous, zero, gain, bipolar, range, stats, key, fit, canFit: !!bounds }
   })
   const { points, probe } = lanes[active]
   const { pulse, mean, range, edges, edgeSpan } = measure(points, w)
@@ -134,6 +174,7 @@ export function Scope({
   }
 
   function mark(next: number[]) {
+    if (next.length < 2) setFits([])
     setCursors(next)
     grid.current?.focus({ preventScroll: true })
   }
@@ -142,11 +183,11 @@ export function Scope({
     const a = readAt(data, w, time(cursors[0]))
     if (cursors.length === 1) return typeof a === 'number' && !digital ? voltage(a) : (a ?? '—')
     const b = readAt(data, w, time(cursors[1]))
-    if (!digital) return typeof a === 'number' && typeof b === 'number' ? voltage(b - a) : '—'
+    if (!digital) return typeof a === 'number' && typeof b === 'number' ? volts(b - a) : '—'
     return `${a ?? '—'}→${b ?? '—'}`
   }
   return (
-    <div className="screen">
+    <div className={`screen${lanes.some((l) => l.fit) ? ' hasFit' : ''}`}>
       <div
         className="scopeGrid"
         ref={grid}
@@ -186,12 +227,12 @@ export function Scope({
           if (!f.cycle) return
           if (e.key === 'Escape') {
             drag.current = undefined
-            return setCursors([])
+            return mark([])
           }
           const last = cursors.at(-1) ?? 0
           const step = e.shiftKey ? 1 : Math.max(1, Math.round(w.span / 100))
           if (e.key === 'Enter')
-            return setCursors(cursors.length === 1 ? [last, clamp(last + w.span / 10)] : [0])
+            return mark(cursors.length === 1 ? [last, clamp(last + w.span / 10)] : [0])
           const next =
             e.key === 'Home'
               ? 0
@@ -202,16 +243,26 @@ export function Scope({
         }}
       >
         <svg preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true">
-          {lanes.map(({ points, previous, zero, gain }, i) => (
+          {lanes.map(({ points, previous, zero, gain, fit, stats }, i) => (
             <g key={i} fill="none" stroke={tones[i]} strokeDasharray="5 5">
               <line
                 x1="0"
-                y1={zero}
+                y1={zero - (fit?.bottom ?? 0) * gain}
                 x2="1000"
-                y2={zero}
+                y2={zero - (fit?.bottom ?? 0) * gain}
                 opacity=".42"
                 vectorEffect="non-scaling-stroke"
               />
+              {stats && (
+                <line
+                  x1={x(cursors[0])}
+                  x2={x(cursors[1])}
+                  y1={zero - stats.mean * gain}
+                  y2={zero - stats.mean * gain}
+                  strokeDasharray="2 3"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
               {previous && comparison && (
                 <path
                   d={signal(previous, comparison, zero, gain)}
@@ -248,18 +299,21 @@ export function Scope({
             />
           ))}
         </svg>
-        {lanes.map(({ probe, points, zero, gain, bipolar, range }, i) => (
+        {lanes.map(({ probe, points, zero, gain, bipolar, range, fit }, i) => (
           <div key={i} className="laneLabels">
-            <span className="axis" style={{ color: tones[i], top: `${zero}%` }}>
+            <span
+              className="axis"
+              style={{ color: tones[i], top: `${zero - gain * (fit?.bottom ?? 0)}%` }}
+            >
               {digital && typeof points.at(-1)?.bit === 'string' && <b>{points.at(-1)?.bit} </b>}
-              {digital ? probe.pin : '0 V'} ▸
+              {digital ? probe.pin : `${fit?.bottom ?? 0} V`} ▸
             </span>
             {!digital && (
-              <span className="axis" style={{ top: `${zero - gain * range}%` }}>
-                {range} V
+              <span className="axis" style={{ top: `${zero - gain * (fit?.top ?? range)}%` }}>
+                {fit?.top ?? range} V
               </span>
             )}
-            {bipolar && (
+            {bipolar && !fit && (
               <span className="axis" style={{ top: `${zero + gain * range}%` }}>
                 −{range} V
               </span>
@@ -434,6 +488,40 @@ export function Scope({
           ) : (
             <span>{readAt(points, w, w.end) === 'Z' ? 'Floating · Z' : 'No samples in view'}</span>
           )}
+        </div>
+      )}
+      {paired && (
+        <div className="intervalStats" role="group" aria-label="Voltages between cursors">
+          {lanes.map(({ probe, key, stats, fit, canFit }, i) => (
+            <div key={key} style={{ color: tones[i] }}>
+              <b title={probeName(probe)}>{probeName(probe)}</b>
+              {stats ? (
+                <>
+                  <span title="Time-weighted average between cursors · dotted line">
+                    Mean <b>{volts(stats.mean)}</b>
+                  </span>
+                  <span title="Peak to peak · maximum minus minimum">
+                    Vpp <b>{volts(stats.peakToPeak)}</b>
+                  </span>
+                  <span title="Root mean square, including DC">
+                    RMS <b>{volts(stats.rms)}</b>
+                  </span>
+                  <button
+                    title={
+                      fit ? `Restore ${probeName(probe)} scale` : `Fit ${probeName(probe)} vertically`
+                    }
+                    aria-pressed={!!fit}
+                    disabled={!canFit}
+                    onClick={() => setFits(fit ? fits.filter((k) => k !== key) : [...fits, key])}
+                  >
+                    {fit ? 'Reset' : 'Fit'}
+                  </button>
+                </>
+              ) : (
+                <span>{cursors[0] === cursors[1] ? 'Separate cursors' : 'Incomplete interval'}</span>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -76,6 +76,39 @@ export function readAt(points: Point[], w: Window, cycle: number) {
   for (let i = points.length - 1; i >= 0; i--) if (points[i].cycle <= cycle) return points[i].value
 }
 
+// Integrate the actually recorded, piecewise-constant waveform. The right
+// edge starts the next interval: it can change ΔV without contributing any
+// time, energy or peaks to this one. Cursor order only matters for ΔV.
+export function intervalStats(points: Point[], w: Window, cursors: number[]) {
+  if (cursors.length !== 2) return
+  const start = w.start + Math.min(...cursors)
+  const end = w.start + Math.max(...cursors)
+  if (start < w.start || end > w.end || start === end || !points.length || points[0].cycle > start)
+    return
+  let low = Infinity,
+    high = -Infinity,
+    area = 0,
+    squares = 0
+  for (let i = 0; i < points.length; i++) {
+    const { cycle, value } = points[i]
+    if (cycle >= end) break
+    const dt = Math.min(end, points[i + 1]?.cycle ?? end) - Math.max(start, cycle)
+    if (dt <= 0) continue
+    if (typeof value !== 'number') return
+    low = Math.min(low, value)
+    high = Math.max(high, value)
+    area += value * dt
+    squares += value * value * dt
+  }
+  return {
+    low,
+    high,
+    peakToPeak: high - low,
+    mean: area / (end - start),
+    rms: Math.sqrt(squares / (end - start)),
+  }
+}
+
 // A cursor can refer to a serial callback between electrical events. Find
 // preceding transitions in the same known interval, never through X or Z.
 export function precedingEdges(points: Point[], w: Window, cycle: number) {

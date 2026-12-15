@@ -1,7 +1,7 @@
 import type { Frame, Sample } from '../runtime'
 import { ps } from '../runtime'
 import type { Topology } from '../topology'
-import type { Probe, Window } from './measurement'
+import { intervalStats, series, type Probe, type Window } from './measurement'
 export * from './measurement'
 
 export function channels(t: Topology) {
@@ -49,6 +49,18 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
       spanPs: ps(scope.window.span),
       endPs: ps(scope.window.end),
       cursorPs: scope.cursors.map((offset) => ps(scope.window.start + offset)),
+      interval:
+        scope.cursors.length === 2 && scope.probes.every((probe) => probe.reference)
+          ? {
+              bounds: '[earlier cursor, later cursor)',
+              unit: 'V',
+              channels: scope.probes.map(
+                (probe) =>
+                  intervalStats(series(frame.trace, scope.window, probe), scope.window, scope.cursors) ??
+                  null,
+              ),
+            }
+          : undefined,
     },
     reference: 'GND',
     interval: 'event',
