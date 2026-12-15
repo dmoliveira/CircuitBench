@@ -122,6 +122,14 @@ Both engines visited all 1,024 codes monotonically. **2,498 agreed; 2,503 differ
 
 The [simavr source](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_adc.c#L137-L140) multiplies by 1,023 before integer division. CircuitBench uses AVR8js's `floor(1024 × Vin / Vref)` clipped to 0…1023. [DS40002061B](https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf) §24.7 gives the 1,024 scale; §24.6.3 describes ideal transitions at half-LSB offsets. The floor convention is explicit, not a claim of ideal or physical accuracy. F04 covers monotonicity and documented boundaries for this Uno configuration only.
 
+### Sample timing
+
+The original callback captured the last available grid voltage (0.428301 V at tick 1,440) when ReadA0 requested a conversion at tick 1,486. On the charging 1 kΩ / 1 µF example the sketch therefore printed **87**. The [Uno adapter](../packages/board-uno/adc.ts) now uses the acquisition and completion deadlines in DS40002061B Table 24-1. ADEN at tick 1,403, prescaler 128, first ADC edge after the request at 1,531. Hold due at 3,259, observed at 3,260 (203.75 µs), result ready at 4,731. The 0.917587 V sample gives **187**; the analytic value at that tick is 0.921669 V. The first serial callback is later still, at tick 6,648. The original 1 ms reading stays at 3.151443938 V.
+
+The same flash in simavr requested ADC0 at tick 3,278 on all 5,001 static trials. [Its scheduler](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_adc.c#L301-L313) waits 14 full divider periods from the register write, instead of waiting for the next prescaler edge then 13.5 periods. This explains the 18-tick difference. F04 covers the static transfer function, not identical acquisition timing.
+
+[Regressions](../tests/runtime.test.ts) move the dial between request and hold, change it again at the paused hold boundary, replay those inputs, disable a pending conversion, exercise the internal reference and check floating inputs before and after a known sample. The static sweep retained the same thresholds. All six [bridge cases](../tools/bridge.ts) still agreed with ngspice to 1.581 × 10⁻¹² V and gave the expected UART codes.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

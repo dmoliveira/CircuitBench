@@ -3,7 +3,7 @@ import { readFileSync as read } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Lab } from '../packages/runtime'
 import { Uno } from '../packages/board-uno'
-import { usart0Config } from 'avr8js'
+import { adcConfig, usart0Config } from 'avr8js'
 import { parseHex } from '../packages/board-uno/hex'
 import { lessonSource } from '../packages/board-c3'
 import { example } from '../packages/topology/examples'
@@ -84,11 +84,85 @@ test('masking RX interrupts keeps unread data, disabling the receiver flushes it
 test('the running ReadA0 image preserves the fixed RC sample grid and the first time constant', () => {
   const lab = new Lab(example('rc'), image('ReadA0'))
   lab.advance(16000)
+  const [first] = lab.frame().adc
+  expect(first).toMatchObject({ request: 1486, start: 1531, first: true, prescaler: 128, code: 187 })
+  expect(first.cycle - first.start).toBeGreaterThanOrEqual(13.5 * 128)
+  expect(first.cycle - first.start).toBeLessThan(13.5 * 128 + 4)
+  expect(first.ready - first.start).toBe(25 * 128)
+  expect(lab.trace.find((s) => s.cycle === first.cycle)?.values.A0).toBe(first.voltage)
+  expect(first.voltage).toBeCloseTo(5 * (1 - Math.exp(-first.cycle / 16000)), 2)
   expect(lab.time).toBe(16000)
   expect(lab.reading.volts.A0).toBeCloseTo(3.151444, 5)
   lab.advance(800000)
+  expect(text(lab)).toBe('187\r\n')
   expect(lab.trace.length).toBeLessThan(2048)
   expect(lab.trace[0].cycle).toBe(0)
+})
+test('ReadA0 follows a moving wiper until hold, then ignores changes until the next conversion', () => {
+  const lab = new Lab(example('pot'), image('ReadA0'))
+  lab.advance(2000)
+  lab.set('RV1', 25)
+  lab.advance(3260) // Pause exactly at hold; a live edit here follows the sample.
+  lab.set('RV1', 75)
+  expect(lab.frame().adc).toHaveLength(0)
+  lab.advance(960000)
+  const [first, next] = lab.frame().adc
+  expect(first).toMatchObject({ pin: 'A0', voltage: 1.25, code: 256 })
+  expect(next).toMatchObject({ first: false, voltage: 3.75, code: 768 })
+  expect((next.start - first.start) % 128).toBe(0)
+  expect(next.cycle - next.start).toBeGreaterThanOrEqual(1.5 * 128)
+  expect(next.cycle - next.start).toBeLessThan(1.5 * 128 + 4)
+  expect(next.ready - next.start).toBeGreaterThanOrEqual(13 * 128)
+  expect(next.ready - next.start).toBeLessThan(13 * 128 + 4)
+  expect(text(lab)).toBe('256\r\n768\r\n')
+  const replay = new Lab(example('pot'), image('ReadA0'))
+  replay.events = lab.log.slice()
+  replay.advance(lab.cpu.cycles)
+  expect(replay.frame().adc).toEqual(lab.frame().adc)
+})
+test('unwired ADC samples have no voltage and disclose the initial or last sampled fallback code', () => {
+  const c = example('pot')
+  const open = { ...c, wires: c.wires.filter((w) => !w.pins.includes('A0')) }
+  const lab = new Lab(open, image('ReadA0'))
+  lab.advance(120000)
+  expect(lab.frame().reading.faults.join()).toContain('initial code 0')
+  lab.edit(c)
+  lab.set('RV1', 75)
+  lab.advance(960000)
+  expect(lab.frame().reading.faults).toEqual([])
+  lab.set('RV1', 25)
+  lab.edit(open)
+  lab.advance(1790000)
+  const { adc, reading } = lab.frame()
+  expect(reading.volts.A0).toBeNull()
+  expect(reading.faults.join()).toContain('held code 768')
+  expect(adc.map((s) => s.voltage)).toEqual([null, 3.75, null])
+  expect(text(lab)).toBe('0\r\n768\r\n768\r\n')
+})
+
+test('disabling an ADC after hold aborts delivery and restarts the long acquisition on enable', () => {
+  const lab = new Lab(example('pot'), image('ReadA0'))
+  if (!(lab.cpu instanceof Uno)) throw Error()
+  const { cpu } = lab.cpu
+  const { ADCSRA, ADMUX, ADCL, ADCH } = adcConfig
+  lab.advance(3600)
+  cpu.writeData(ADCSRA, 0x87) // writing zero to ADSC alone cannot cancel conversion
+  expect(cpu.readData(ADCSRA) & 0x40).toBe(0x40)
+  cpu.writeData(ADCSRA, 0)
+  cpu.writeData(ADMUX, 0xe0) // 1.1 V reference, left-justified
+  cpu.writeData(ADCSRA, 0xc7)
+  lab.advance(5000)
+  expect(lab.frame().adc).toHaveLength(0)
+  expect(cpu.readData(ADCSRA) & 0x50).toBe(0x40)
+  lab.advance(7200)
+  expect(lab.frame().adc).toMatchObject([{ first: true, reference: 1.1, code: 1023 }])
+  expect([cpu.readData(ADCL), cpu.readData(ADCH)]).toEqual([0xc0, 0xff])
+  expect(cpu.readData(ADCSRA) & 0x50).toBe(0x10)
+  cpu.writeData(ADCSRA, 0x8f)
+  expect(cpu.nextInterrupt).toBe(adcConfig.adcInterrupt)
+  cpu.writeData(ADCSRA, 0x9f)
+  expect(cpu.nextInterrupt).toBe(-1)
+  expect(cpu.readData(ADCSRA) & 0x10).toBe(0)
 })
 test('application integrity, little endian and HEX rejection', () => {
   for (const [name, entry] of Object.entries(manifest)) {

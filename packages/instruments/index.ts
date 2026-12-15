@@ -53,10 +53,22 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
     reference: 'GND',
     interval: 'event',
     interpolation: 'hold',
-    gap: frame.gap || frame.serialDropped > 0,
+    gap: frame.gap || frame.serialDropped > 0 || frame.adcDropped > 0,
     signalGap: frame.gap,
     signals: frame.trace.map(({ cycle, values, bits }, id) => ({ id, tPs: ps(cycle), values, bits })),
     units,
+    adc: board === 'uno' ? frame.adc : undefined,
+    adcMeta:
+      board === 'uno'
+        ? {
+            timeUnit: 'cycle',
+            voltageUnit: 'V',
+            cycle: 'sample and hold',
+            source: 'A0–A5 manual single conversion',
+            floating: 'null voltage; last valid code on that pin, initially zero',
+            dropped: frame.adcDropped,
+          }
+        : undefined,
     serial: frame.serial,
     serialMeta: {
       timeUnit: 'cycle',

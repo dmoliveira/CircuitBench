@@ -1,4 +1,5 @@
 import { Uno } from '../board-uno'
+import type { Conversion } from '../board-uno/adc'
 import { TeachingC3 } from '../board-c3'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import {
@@ -32,6 +33,8 @@ export type Frame = {
   serialDropped: number
   serialFormats: SerialFormat[]
   serialPort?: Uno['serialPort']
+  adc: Conversion[]
+  adcDropped: number
   trace: Sample[]
   drive: Record<string, Driver>
   inputs: Inputs
@@ -53,6 +56,8 @@ export const emptyFrame: Frame = {
   serial: [],
   serialDropped: 0,
   serialFormats: [],
+  adc: [],
+  adcDropped: 0,
   trace: [],
   drive: {},
   inputs: {},
@@ -87,6 +92,7 @@ export class Lab {
   gap = false
   cap = false
   deadline = Infinity
+  private chargeAt = 0
   time = 0
   energy: Inputs = {}
   lastFrame = 0
@@ -141,20 +147,26 @@ export class Lab {
     this.inputs = inputs
     this.events = []
     this.energy = {}
-    this.lastFrame = this.time = this.cpu.cycles
+    this.lastFrame = this.time = this.chargeAt = this.cpu.cycles
     // Record a boundary even when the only change is a removed branch.
-    this.resolve(0, this.cpu.cycles, true)
+    this.resolve(this.cpu.cycles, true)
   }
   integrate(to: number) {
     for (const [id, i] of Object.entries(this.reading.amps))
       if (i > 0) this.energy[id] = (this.energy[id] ?? 0) + i * (to - this.time)
     this.time = to
   }
-  resolve(dt = 0, at = this.cpu.cycles, edited = false) {
+  private resolve(at = this.cpu.cycles, edited = false, probe = false) {
     this.integrate(at)
     if (this.cpu.dirty) this.drive = this.cpu.drivers()
+    const dt = this.cap ? (at - this.chargeAt) / 16e6 : 0
     const r = solve(this.c, this.topology, this.drive, this.inputs, this.history, dt || 1e-12)
-    if (dt) commitCapacitors(this.c, r, this.history)
+    // An ADC observation between integration ticks must not move the grid
+    // or change subsequent voltages by subdividing a backward-Euler step.
+    if (dt && !probe) {
+      commitCapacitors(this.c, r, this.history)
+      this.chargeAt = at
+    }
     this.reading = r
     this.cpu.sample(r)
     const values = { ...r.volts }
@@ -182,7 +194,7 @@ export class Lab {
   }
   set(id: string, value: number, bounce = false) {
     this.events = this.events.filter((e) => e.id !== id)
-    if (this.cap && this.cpu.cycles > this.time) this.resolve((this.cpu.cycles - this.time) / 16e6)
+    if (this.cap && this.cpu.cycles > this.chargeAt) this.resolve()
     this.apply(id, value)
     if (bounce)
       for (const [i, us] of [450, 960, 1830, 3400, 4720, 6360].entries())
@@ -205,28 +217,37 @@ export class Lab {
   advance(until: number, trigger?: Trigger) {
     let changes = 0
     const cpu = this.cpu
+    const adc = cpu instanceof Uno ? cpu.adc : undefined
     while (cpu.cycles < until) {
       const edge = this.events[0]?.cycle ?? Infinity
       cpu.advance(Math.min(until, edge, this.deadline))
       const at = cpu.cycles
-      if (cpu.dirty || at >= this.deadline || at >= edge) {
+      const acquire = adc && at >= adc.sampleAt
+      if (cpu.dirty || at >= this.deadline || at >= edge || acquire) {
         const before = this.reading.logic
-        if (this.cap && at > this.time) {
+        if (this.cap && at > this.chargeAt) {
           // Integrate with the previous drives before applying the new edge.
           const dirty = cpu.dirty
           cpu.dirty = false
           if (at >= this.deadline) {
-            this.resolve((this.deadline - this.time) / 16e6, this.deadline)
+            this.resolve(this.deadline)
             this.deadline += 160
           }
-          if ((dirty || at >= edge) && at > this.time) this.resolve((at - this.time) / 16e6)
+          if ((dirty || at >= edge) && at > this.chargeAt) this.resolve()
           cpu.dirty = dirty
         }
+        if (cpu.dirty) this.resolve()
+        if (acquire) {
+          if (this.cap && at > this.time) this.resolve(at, false, true)
+          adc.hold?.()
+        }
+        // A control change logged while paused follows the CPU boundary
+        // (including any sample already held there). Replay in that order.
         while (this.events.length && this.events[0].cycle <= at) {
           const e = this.events.shift()!
           this.apply(e.id, e.value)
         }
-        if (cpu.dirty || at >= edge) this.resolve()
+        if (at >= edge) this.resolve()
         if (trigger && crossed(trigger.edge, before[trigger.pin], this.reading.logic[trigger.pin]))
           return true
         if (++changes > 50000)
@@ -237,6 +258,8 @@ export class Lab {
   }
   frame(): Frame {
     const cycle = this.cpu.cycles
+    const adc = this.cpu instanceof Uno ? this.cpu.adc : undefined
+    const warnings = adc?.warnings ?? []
     const brightness: Inputs = {}
     for (const id in this.reading.amps) {
       const avg =
@@ -255,7 +278,11 @@ export class Lab {
       cycle,
       brightness,
       drive: this.drive,
-      reading: this.reading,
+      reading: warnings.length
+        ? { ...this.reading, faults: [...warnings, ...this.reading.faults] }
+        : this.reading,
+      adc: adc?.conversions ?? [],
+      adcDropped: adc?.dropped ?? 0,
       inputs: this.inputs,
       pc: this.cpu.pc,
       baud: this.cpu.baud,

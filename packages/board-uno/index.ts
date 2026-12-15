@@ -2,9 +2,7 @@ import {
   CPU,
   AVRIOPort,
   AVRTimer,
-  AVRADC,
   AVRUSART,
-  adcConfig,
   usart0Config,
   portBConfig,
   portCConfig,
@@ -15,13 +13,14 @@ import {
   avrInstruction,
 } from 'avr8js'
 import { parseHex } from './hex'
+import { UnoADC } from './adc'
 import type { Reading, Driver } from '../electrical'
 
 const modes: Driver[] = [0, 1, 'Z', 'pull']
 export const rxLimit = 4096
 export class Uno {
   cpu: CPU
-  adc: AVRADC
+  adc: UnoADC
   uart: AVRUSART
   dirty = true
   pins: { name: string; bit: number; port: AVRIOPort }[] = []
@@ -43,7 +42,7 @@ export class Uno {
         })
       }
     }
-    this.adc = new AVRADC(cpu, adcConfig)
+    this.adc = new UnoADC(cpu)
     this.uart = new AVRUSART(cpu, usart0Config, 16000000)
     preserveUsartFlags(cpu)
     this.uart.onByteTransmit = (b) => {
@@ -110,12 +109,12 @@ export class Uno {
       const level = r.logic[name]
       if (typeof level === 'number') this.samples[name] = level
       port.setPin(bit, this.samples[name] === 1)
-      if (name[0] === 'A' && r.volts[name] != null) this.adc.channelValues[bit] = r.volts[name]
+      if (name[0] === 'A') this.adc.channelValues[bit] = r.volts[name]
     }
   }
   advance(until: number) {
     const cpu = this.cpu
-    while (cpu.cycles < until && !this.dirty) {
+    while (cpu.cycles < until && cpu.cycles < this.adc.sampleAt && !this.dirty) {
       avrInstruction(cpu)
       cpu.tick()
     }

@@ -59,6 +59,10 @@ for (const [mv, ref] of reference.entries()) {
   const code = registers[adcConfig.ADCL] | (registers[adcConfig.ADCH] << 8)
   const voltage = lab.reading.volts.A0
   assert.ok(voltage !== null)
+  const [sample] = lab.cpu.adc.conversions
+  assert.equal(sample.voltage, voltage)
+  assert.equal(sample.code, code)
+  assert.equal(sample.reference, 5)
   difference = Math.max(difference, Math.abs(voltage - mv / 1000))
   assert.equal(code, Math.min(1023, Math.floor((mv * 1024) / 5000)), `CircuitBench at ${mv} mV`)
   assert.equal(ref.code, Math.floor((mv * 1023) / 5000), `simavr at ${mv} mV`)
