@@ -1,0 +1,80 @@
+<div align="center">
+
+[![CircuitBench – virtual electronics lab with an Uno and a working LED circuit](docs/images/hero.jpg)](https://dmoliveira.github.io/CircuitBench/)
+
+# CircuitBench · Arduino Simulator & 3D Electronics Lab
+
+[![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
+[![Open notebook](https://img.shields.io/badge/📓_16_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+
+[![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
+[![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
+[![Uno](https://img.shields.io/badge/Arduino_Uno-real_AVR_firmware-16717B)](evidence/)
+[![C3](https://img.shields.io/badge/ESP32--C3-teaching_model-E6A543)](decisions/001-boundaries.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](tsconfig.json)
+
+**Build a circuit, run real Arduino Uno firmware and find out why an LED can stay dark when its output pin is high.**
+
+[Live workbench](https://dmoliveira.github.io/CircuitBench/) · [Lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook) · [Model evidence](evidence/) · [Coverage](capabilities.json) · [Instructors](docs/teaching.md)
+
+</div>
+
+## 💡 Your first minute
+
+1. [Open the prewired bench](https://dmoliveira.github.io/CircuitBench/?lab=1), click **Run** and hold **Space** or the black pushbutton.
+2. Watch D2 fall, then D8 rise. The red LED draws about **2.899 mA**. Release the button and check the serial monitor.
+3. Pause, select the upper dark ground lead **W2** and choose **Disconnect wire**. Resume and press again. D8 still goes high, but the LED current is **0 mA**. Where can the current return?
+4. Undo the edit, run and try again. Switch to **Schematic** to follow the same connections without the physical layout.
+
+[![CircuitBench running the ButtonLamp firmware, with live D2 and D8 scope traces](docs/images/bench.webp)](https://dmoliveira.github.io/CircuitBench/)
+
+## 🧪 Choose a starting point
+
+| Level | Interactive experiments | What to measure |
+| --- | --- | --- |
+| 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
+| 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
+| 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
+
+The notebook includes predictions, explanations, modifications, printable worksheets and local notes. Review marks are self-assessments. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
+
+<p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🛠️ Build your own
+
+- **Place:** drag a part to a strip, or select it and choose the first hole. `R` rotates the footprint. Switch to the blank bench from the project menu.
+- **Connect:** press `W`, choose two sockets and click empty space for optional bends. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
+- **Measure:** select a pin, probe two points, set the scope timebase, click two cursors or export a logic trace as VCD. Open **Advanced** for rising-edge capture and model details.
+- **Navigate:** drag the mat to pan, right-drag to orbit, scroll to zoom and press `Home` to fit. `Esc` cancels placement. Undo rewires the circuit without rewinding the CPU.
+
+| Available parts | Behaviour |
+| --- | --- |
+| Resistor, potentiometer, capacitor | Loaded nodal network, adjustable track, backward Euler history |
+| LED, common-cathode RGB LED, diode | Directional piecewise conduction, relative light from forward current |
+| Pushbutton, toggle, two-way DIP switch | Contact pairs, finite closed resistance, optional repeatable bounce |
+| Photoresistor, thermistor | Adjustable light and temperature with explicit generic transfer laws |
+
+## ⚙️ Firmware and physics
+
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Six sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+
+**ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The separate [native console probe](tools/console_c3.py) boots a complete flash image in Espressif QEMU. No claim of Wi-Fi, BLE or general ESP32 compatibility.
+
+**Measurement limits:** ideal regulated supplies, generic parts, finite GPIO resistance and simplified diode curves. The [reference report](evidence/) records a 9.159 mV maximum numerical error for one RC fixture, identical Uno serial bytes and a real difference in emulator timing. Treat unverified peripheral, damage, thermal and high-frequency behaviour as outside the model.
+
+## 🚀 Run locally
+
+```sh
+git clone https://github.com/dmoliveira/CircuitBench.git
+cd CircuitBench
+npm ci
+npm run dev
+```
+
+Use Node.js 26.15 and npm 11.21 for the tested toolchain. `npm test` runs numerical, topology and real firmware tests. `npm run build` produces `dist/`; `npm run preview` serves it locally. GitHub Actions tests and publishes `main` to Pages. No paid simulator, account or physical board is needed.
+
+## 🔬 Reproduce or contribute
+
+Start with [the delivery plan](PLAN.md), [architecture](decisions/001-boundaries.md), [model notes](docs/models.md) and [reference runs](evidence/). A useful issue includes the circuit, board, firmware hash, expected reading and smallest failing stimulus. New devices need an observable electrical effect and a negative fixture.
+
+Original project art is rendered from the live scene by [`tools/art.mjs`](tools/art.mjs). See [licences and attribution](NOTICE.md). CircuitBench is an independent educational project.
