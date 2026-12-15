@@ -10,7 +10,7 @@ export const catalogue = {
   toggle: ['Toggle switch', 'S', 0.1, 'Ω', 2],
   ldr: ['Photoresistor', 'LDR', 10000, 'Ω', 2],
   ntc: ['Thermistor', 'NTC', 10000, 'Ω', 2],
-  diode: ['Diode', 'D', 0.7, 'V', 2],
+  diode: ['Diode', 'VD', 0.7, 'V', 2],
   rgb: ['RGB LED', 'RGB', 2, 'V', 4],
   dip: ['DIP switch', 'DS', 0.1, 'Ω', 4],
 } as const

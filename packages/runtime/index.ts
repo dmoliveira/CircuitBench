@@ -112,28 +112,27 @@ export class Lab {
     this.events = []
     this.energy = {}
     this.lastFrame = this.time = this.cpu.cycles
-    this.resolve()
+    // Record a boundary even when the only change is a removed branch.
+    this.resolve(0, this.cpu.cycles, true)
   }
   integrate(to: number) {
     for (const [id, i] of Object.entries(this.reading.amps))
       if (i > 0) this.energy[id] = (this.energy[id] ?? 0) + i * (to - this.time)
     this.time = to
   }
-  resolve(dt = 0, at = this.cpu.cycles) {
+  resolve(dt = 0, at = this.cpu.cycles, edited = false) {
     this.integrate(at)
     if (this.cpu.dirty) this.drive = this.cpu.drivers()
     const r = solve(this.c, this.topology, this.drive, this.inputs, this.history, dt || 1e-12)
     if (dt) commitCapacitors(this.c, r, this.history)
     this.reading = r
     this.cpu.sample(r)
-    const values = { ...r.volts, ...r.amps }
-    // Pin currents have a separate key so they never replace the pad voltage.
-    for (const pin in this.drive) {
-      values[pin] = r.volts[pin]
-      values['I:' + pin] = r.amps[pin] ?? 0
-    }
+    const values = { ...r.volts }
+    for (const id in r.amps) values[id in r.volts ? `I:part:${id}` : id] = r.amps[id]
+    for (const pin in this.drive) values[`I:${pin}`] ??= 0
     const last = this.trace.at(-1)
     if (
+      edited ||
       !last ||
       Object.keys(values).some((k) => {
         const x = values[k],

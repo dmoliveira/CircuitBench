@@ -10,6 +10,22 @@ const sample = (cycle: number, bit: Sample['bits'][string], volts: number | null
   values: { D9: volts, A0: 2.5, GND: 0 },
 })
 
+test('a legacy D8 diode cannot overwrite the Uno D8 driver current or the pad voltage', () => {
+  const c = example('blink')
+  c.parts[1] = { ...c.parts[1], kind: 'diode', value: 0.7, id: 'D8' }
+  const lab = new Lab(c, readFileSync('fixtures/firmware/Blink.hex', 'utf8'))
+  lab.advance(160000)
+  const amps = (5 - 0.7) / (1000 + 25 + 2)
+  const sample = lab.trace.at(-1)!.values
+  expect(sample.D8).toBeCloseTo(5 - amps * 25, 9)
+  expect(sample['I:D8']).toBeCloseTo(-amps, 9)
+  expect(sample['I:part:D8']).toBeCloseTo(amps, 9)
+  lab.edit({ ...c, parts: c.parts.slice(0, 1) })
+  const trace = JSON.parse(capture(lab.frame(), 'uno', 'diode'))
+  expect(trace.units).toMatchObject({ D8: 'V', 'I:D8': 'A', 'I:part:D8': 'A' })
+  expect(trace.signals.at(-1).values['I:part:D8']).toBeUndefined()
+})
+
 test('a signed probe subtracts its reference and weights held values by duration, not event count', () => {
   const w = windowAt(125, 100)
   const samples = [sample(0, 0, 0), sample(50, 1, 5), sample(51, 1, 5), sample(52, 1, 5)]

@@ -30,6 +30,11 @@ export function vcd(trace: Sample[], pins: string[], end?: number) {
 }
 type ScopeCapture = { probes: Probe[]; window: Window; cursors: number[] }
 export function capture(frame: Frame, board: string, hash: string, scope?: ScopeCapture) {
+  // A removed component can still appear in the recorded history. Voltage
+  // keys are the terminal names that also have receiver levels.
+  const units: Record<string, 'V' | 'A'> = {}
+  for (const { values, bits } of frame.trace)
+    for (const id in values) units[id] ??= id in bits ? 'V' : 'A'
   return JSON.stringify({
     schema: 1,
     board,
@@ -50,12 +55,7 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
     interpolation: 'hold',
     gap: frame.gap,
     signals: frame.trace.map(({ cycle, values, bits }, id) => ({ id, tPs: ps(cycle), values, bits })),
-    units: Object.fromEntries(
-      Object.keys(frame.trace.at(-1)?.values ?? {}).map((k) => [
-        k,
-        (k in frame.reading.amps && !(k in frame.drive)) || k.startsWith('I:') ? 'A' : 'V',
-      ]),
-    ),
+    units,
     serial: frame.serial,
   })
 }

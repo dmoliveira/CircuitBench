@@ -119,7 +119,9 @@ export function solve(
       if (k in strong && strong[k] !== v) conflict.add(k)
       strong[k] = v
     }
-    branch(pin, pin, 'GND', d === 'pull' ? 30000 : 25, v)
+    // A legacy diode can be named D8 as well. Driver and component
+    // currents must stay distinct even when they share a printed label.
+    branch(`I:${pin}`, pin, 'GND', d === 'pull' ? 30000 : 25, v)
   }
   for (const {
     id,
@@ -201,7 +203,9 @@ export function solve(
       balance[a] = (balance[a] ?? 0) + i
       balance[b] = (balance[b] ?? 0) - i
       if (Math.abs(i) > 0.020001)
-        faults.push(`${id} · ${Math.abs(i * 1000).toFixed(1)} mA outside the 20 mA teaching range.`)
+        faults.push(
+          `${id.replace(/^I:/, '')} · ${Math.abs(i * 1000).toFixed(1)} mA outside the 20 mA teaching range.`,
+        )
     }
     const residual = Math.max(0, ...nodes.map((k) => Math.abs(balance[k] ?? 0)))
     if (!Number.isFinite(residual) || residual > 1e-7)
