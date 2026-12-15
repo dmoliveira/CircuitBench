@@ -40,11 +40,20 @@ const code = (source: string) => ({
 })
 const computations = [
   'print("Predicted current (mA):", 1000 * (5 - 2) / (1000 + 25 + 10))',
-  'print("Same clip:", "a10"[1:] == "e10"[1:] and all(s[0] in "abcde" for s in ("a10","e10")))',
+  `# Metal clips join rows a–e or f–j. Each rail is split after column 15.
+def clip(s):
+    if s[0] in 'TB':
+        return s[:2], int(s[2:]) > 15
+    return s[0] in 'abcde', int(s[1:])
+for a,b in [('a10','e10'),('a10','f10'),('T+2','T+22')]:
+    print(a,b,'0 Ω' if clip(a)==clip(b) else 'open')`,
   'for r in [1000, 2000]: print(r, 3000 / (r + 10), "mA")',
   'for closed in [False,True]: print("Path closed?",closed,3000/1035 if closed else 0,"mA")',
   'print(5 * 10000 / (10000 + 10000), "V")',
-  'load = 1 / (1/10000 + 1/10000)\nprint(5*load/(10000+load), "V")',
+  `load = 1 / (1/10000 + 1/10000)
+mid = 5*load/(10000+load)
+print("Unpowered:",load,"Ω; powered:",mid,"V")
+print("R1, R2, R3 (µA):", [round(x*1e6/10000,2) for x in [5-mid,mid,mid]])`,
   'for w in (0,.25,.5,.75,1): print(w, min(1023,int(1024*w)))',
   'edges_us = [0,450,960,1830,3400,4720,6360]\nprint("Raw closing edges:",len(edges_us[::2]))',
   'print("Earliest stable decision (ms):", 6.36 + 20)',
@@ -85,6 +94,21 @@ for r1 in (1000,2000):
     ch1, ch2 = amps*r1, amps*25
     print(f"R1 {r1} Ω: CH1 {ch1:.3f} V, CH2 {ch2:.3f} V")
     print(f"Driver: {r1*ch2/ch1:.2f} Ω full precision, {r1*round(ch2,3)/round(ch1,3):.2f} Ω rounded")`,
+  `# Each powered divider has a Thevenin voltage and series resistance.
+# With power off, the rails are separate floating conductors.
+def parallel(*resistors):
+    return 1 / sum(1/r for r in resistors)
+for closed in (False,True):
+    tail = parallel(1000,1000+0.1) if closed else 1000
+    vb = 5*tail/(1000+tail)
+    rth = 500 + parallel(1000,tail)
+    for r5 in (1000,2000,float("inf")):
+        passive = parallel(r5,2000,1000+tail)
+        amps = (2.5-vb)/(rth+r5)
+        a0 = 2.5-500*amps
+        a1 = vb+parallel(1000,tail)*amps
+        print("S1", "closed" if closed else "open", "R5",r5,"Ω")
+        print(f"Off: {passive:.2f} Ω. On: {a0:.6f} − {a1:.6f} = {a0-a1:.6f} V; I5 {amps*1e6:.2f} µA")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

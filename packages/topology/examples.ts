@@ -19,6 +19,7 @@ export const examples = {
   mixer: 'RGB colour mixer',
   switches: 'Switch divider',
   driver: 'Measure a GPIO driver',
+  bridge: 'Wheatstone bridge',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -69,6 +70,36 @@ export function example(key: Example): Circuit {
     w('b9', 'b12', '#f3503a')
     w('GND2', 'j23', '#394452')
     w('A0', 'g17', '#42c7fd')
+  }
+  if (key === 'bridge') {
+    // Two horizontal dividers. R5 bridges their midpoints across the
+    // trench. Closing S1 puts R6 in parallel with the lower right arm.
+    c.parts = [
+      part('R1', 'resistor', 1000, 'b9', 'b15'),
+      part('R2', 'resistor', 1000, 'c15', 'c21'),
+      part('R3', 'resistor', 1000, 'i9', 'i15'),
+      part('R4', 'resistor', 1000, 'h15', 'h21'),
+      part('R5', 'resistor', 1000, 'd15', 'g15'),
+      part('R6', 'resistor', 1000, 'b27', 'b21'),
+      part('S1', 'toggle', 0.1, 'f27', 'e27'),
+    ]
+    c.wires = []
+    w('5V', 'j9', '#ef4939')
+    w('GND2', 'j21', '#37404b')
+    w('e9', 'f9', '#ef4939')
+    w('e21', 'f21', '#37404b')
+    w('A0', 'a15', '#ffac24', [
+      [-18, 28],
+      [-3, 18],
+      [0, -13],
+      [14, -26],
+      [41, -25],
+    ])
+    w('A1', 'j15', '#54bdec')
+    w('f15', 'h27', '#956fe2', [
+      [49, 1],
+      [67, 1],
+    ])
   }
   if (key === 'open') c.wires.splice(1, 1)
   if (key === 'reverse') c.parts[1].pins.reverse()

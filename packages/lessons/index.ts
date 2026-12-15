@@ -32,7 +32,7 @@ export const lessons: Lesson[] = [
     meter: { pins: ['a10', 'e10'] },
     level: 'Beginner',
     question: 'Which holes share a conductor?',
-    test: 'With power off, use the multimeter to compare a10 with e10, then f10. Compare T+2 with T+22.',
+    test: 'Leave the power off. The meter starts on a10 and e10. Tap the black − probe control, then f10 on the breadboard. Compare T+2 with T+22 using the two menus.',
     why: 'Five sockets share a spring clip. The centre trench separates clips; each supply rail also has a deliberate break after column 15.',
     change: 'Fit a jumper from T+2 to T+22. Repeat the continuity test.',
   },
@@ -42,7 +42,7 @@ export const lessons: Lesson[] = [
     meter: { pins: ['d12', 'd14'], branch: 'LED1' },
     level: 'Beginner',
     question: 'Which way does current flow?',
-    test: 'Run and select LED1. Record the anode and cathode voltages and current. Check R1 carries the same current.',
+    test: 'Run. The meter reads across LED1. Swap the probes and check the sign. Choose Branch current and compare LED1 with R1.',
     why: 'The model needs a forward voltage above 2 V. With 1 kΩ and a 10 Ω diode slope, I = (5 − 2) / 1010 A.',
     change:
       'Reverse LED1 and repeat. Then restore it and try a 2 kΩ resistor. Predict the ratio before measuring.',
@@ -64,7 +64,7 @@ export const lessons: Lesson[] = [
     meter: { pins: ['A0', 'GND'] },
     level: 'Intermediate',
     question: 'What happens at the midpoint?',
-    test: 'Read A0 with the multimeter. Compare the result with 5 × R2 / (R1 + R2). Check the ADC reading in Serial.',
+    test: 'Record the resistance from A0 to ground with power off. Run to read A0 in volts. Compare with 5 × R2 / (R1 + R2) and check the ADC reading in Serial.',
     why: 'Equal resistors split 5 V equally. The ideal voltage probe draws no current. The 10-bit ADC maps the midpoint to about 512.',
     change:
       'Add a 10 kΩ resistor between i14 and i20 or open Loaded divider. Explain the new value with parallel resistance.',
@@ -75,7 +75,7 @@ export const lessons: Lesson[] = [
     meter: { pins: ['A0', 'GND'] },
     level: 'Intermediate',
     question: 'Will a load change the reading?',
-    test: 'Measure A0. Inspect R1, R2 and R3 and sum the two branch currents.',
+    test: 'With power off, read the resistance from A0 to ground. Run, note the voltage, then choose Branch current. Compare R1 with the sum of R2 and R3.',
     why: 'Two 10 kΩ paths to ground act like 5 kΩ. A0 falls to 5 / 3 V, and Kirchhoff’s current law still holds.',
     change: 'Remove R3 and measure the source current again. How would a real meter change the reading?',
   },
@@ -223,6 +223,24 @@ export const lessons: Lesson[] = [
       ],
       channel: 0,
       msPerDiv: 10,
+    },
+  },
+  {
+    key: 'bridge',
+    name: 'Wheatstone bridge',
+    level: 'Advanced',
+    question: 'Can a 1 kΩ resistor read 500 Ω and carry no current?',
+    test: 'With S1 open, measure across R5. Run and compare A0 with A1. Close S1, record the difference, then choose Branch current to read R5. Reverse the arrow.',
+    why: 'With power off, two 2 kΩ paths shunt R5, giving 500 Ω. Powered, the equal dividers both sit at 2.5 V. Closing S1 adds R6 in parallel with R4, lowering A1. R5 now conducts from A0 to A1 and loads both dividers.',
+    change:
+      'With S1 closed, remove R5 using the current probe’s Inspect button. Switch back to Voltage. Why does the difference increase? Undo to restore R5.',
+    meter: { pins: ['d15', 'g15'], branch: 'R5' },
+    scope: {
+      probes: [
+        ['A0', 'GND'],
+        ['A1', 'GND'],
+      ],
+      msPerDiv: 50,
     },
   },
 ]

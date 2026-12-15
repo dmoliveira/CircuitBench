@@ -27,6 +27,7 @@ const programs: Partial<Record<Example, keyof typeof manifest>> = {
   serial: 'Echo',
   mixer: 'ColourMixer',
   driver: 'ColourMixer',
+  bridge: 'ReadA0',
   pot: 'ReadA0',
   divider: 'ReadA0',
   loaded: 'ReadA0',
