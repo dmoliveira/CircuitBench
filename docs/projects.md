@@ -19,6 +19,8 @@ In the serial monitor, **Text** logs the latest complete LF or CRLF line at its 
 
 In **ADC**, choose a retained conversion to log its hold time, pin, voltage, result, reference and ready time. The arrows and slider select by absolute sample number; **Latest** resumes following new readings. `adc.csv` records the 16 MHz tick counts for request, start, hold and ready. A floating input has a blank `input_V` and `fallback=1`. The JSON export uses `null` for the voltage. To compare a signal with the conversion, pause and use **Mark hold** or **Hold → ready**. These set CH1 to the sampled pin against ground and need a matching electrical trace.
 
+In **SPI**, tap a byte, paired bit or waveform to hold a specific transfer. **Log reading** records the probes, mode, bit order, hex byte pairs, warnings and selected sample tick. Choose **Latest** to follow new transfers. A clipped selection becomes unavailable. **CSV** exports all complete retained CS pulses using the current decoder settings. `spi.csv` has one row per sample, or one status row for an invalid pulse. **Show on logic** marks the paused sample on the analyser, where VCD exports the measured wires. For a second decoder setting on the same capture, change the menu and export again.
+
 **Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
 
 ## History and replay

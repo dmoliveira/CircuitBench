@@ -190,6 +190,32 @@ Maximum absolute differences across six cases: **0.050 mV mean**, **0.841 mV RMS
 
 **Production checks.** 40 unit tests, 37 browser checks and the separate native companion test passed. The [touch test](../e2e/instruments.pw.ts) measures both switch positions, logs both readings and compares exported ticks and statistics before and after fitting and zooming. Checked layouts from 320 to 1440 px, including expanded 568 × 320. `nbformat` validated all 72 cells; all 24 Python cells ran without captures and with each switch export. Recomputing mean, Vpp and RMS from the raw events differed from the JSON summary by at most 1.34 × 10⁻¹⁵ V.
 
+## Cycle 16 · Wire-level SPI
+
+**B01 passes for [ShiftLab](../fixtures/firmware/ShiftLab/ShiftLab.ino) and the [CB8](../docs/models.md#cb8-shift-register) in [lab 24](https://dmoliveira.github.io/CircuitBench/?lab=24).** The 2,820 loaded bytes have SHA-256 `64f628a7d20ccaf985476728cad951cba44a1b278ed8f5c4c0d1a6081929925a`. Uno, AVR8js 0.21.1, 16 MHz, cycle zero at reset, instruction-boundary GPIO, CS active low, three 8-bit words under one selection. Excludes hardware SPI timing, other word widths and commercial devices.
+
+[Wire captures and both decodes](spi.jsonl) · [Fixture](../tools/spi.ts) · [Python API v3 runner](../tools/sigrok-spi.py). Reproduce from the repository after `npm ci` with Python 3 and this external checkout:
+
+```sh
+git clone --branch libsigrokdecode-0.5.3 --depth 1 https://github.com/sigrokproject/libsigrokdecode.git build/libsigrokdecode
+SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/spi.ts
+```
+
+The runner checks the SHA-256 of [upstream `pd.py`](https://github.com/sigrokproject/libsigrokdecode/blob/97991a3919da6a07c4c87308ae66fb441bd512e3/decoders/spi/pd.py) before executing it unchanged. Each `levels` array contains `[tick, D13 clock, D12 MISO, D11 MOSI, D10 select]`, starting when all four lines have definite levels. The host supplies channel changes and decoder settings. Sigrok independently identifies select edges, samples and bytes from the same wires. This comparison tests decoding; it does not independently measure the Uno's clock speed.
+
+| Mode | Edge | First → last sample, MSB first | First → last sample, LSB first |
+| ---: | --- | ---: | ---: |
+| 0 | Rising | 2949 → 12983 | 2914 → 12863 |
+| 1 | Falling | 3019 → 13053 | 2984 → 12933 |
+| 2 | Falling | 2949 → 12983 | 2914 → 12863 |
+| 3 | Rising | 3021 → 13055 | 2986 → 12935 |
+
+All 384 selected clock transitions followed the expected polarity and phase. Both decoders agreed on **16 select transitions, 192 sample ticks and 24 MOSI/MISO pairs**. The known pattern `A6 3D 00` produced `96 A6 3D` (MSB first) or `69 A6 3D` (LSB first). All eight firmware reports agreed. The [negative tests](../tests/shift.test.ts) check a wrong sample edge, broken clock, floating data, missing wires and simultaneous opposing drivers. Two CB8 outputs with opposite preloads give approximately 2.5 V and `X`; both release after deselection.
+
+**Replay regression.** Three switch changes while paused at tick 4201 originally produced 130 electrical states live but just 128 after replay. The worker now solves each change in order. After a schema 2 round trip all 130 states and 48 UART callbacks match, including the transition from mode 0 MSB to mode 3 LSB.
+
+**Production checks.** 46 unit tests, 39 browser checks and the separate native companion test passed. The [touch exercise](../e2e/instruments.pw.ts) matches sample 7347 in SPI, VCD and worksheet notes. A selected transfer expired after clipping, disabled logging and recovered via Latest. Layouts checked at 320–1440 px and expanded 568 × 320. `nbformat` validated 75 cells; all 25 code cells ran without data and with the normal, reversed, wrong-phase and unplugged browser exports.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

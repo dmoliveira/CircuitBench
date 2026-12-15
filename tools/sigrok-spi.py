@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Drive the unmodified libsigrokdecode 0.5.3 SPI decoder from GPIO events.
 
 The runner implements just its Python API v3 host calls. It supplies raw

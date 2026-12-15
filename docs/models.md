@@ -18,6 +18,27 @@ Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses.
 
+## CB8 shift register
+
+The [CB8](../packages/electrical/cb8.ts) is a CircuitBench teaching IC. In [lab 24](https://dmoliveira.github.io/CircuitBench/?lab=24) its gold dot sits at f16. Count along the lower row, then back along the upper row. The Uno uses software SPI, with ordinary GPIO for all four signals.
+
+| Pin | Socket | Connection | Behaviour |
+| --- | --- | --- | --- |
+| 1 · /PHA | f16 | D2 and DS1.1 | Ground selects the trailing clock edge |
+| 2 · /POL | f17 | D3 and DS1.2 | Ground selects idle high |
+| 3 · VCC | f18 | 5V | Direct supply required |
+| 4 · GND | f19 | GND2 | Direct ground required |
+| 5 · SCK | e19 | D13 | Serial clock input |
+| 6 · MISO | e18 | D12 | 25 Ω output when driving, otherwise released |
+| 7 · MOSI | e17 | D11 | Data input, sampled at the selected edge |
+| 8 · /CS | e16 | D10 | Falling edge starts a transfer; high releases MISO |
+
+**Register contract.** The inspector sets the preload as a decimal byte (0–255, default 150 = `96` hex). Each valid selection latches the two straps and reloads that byte. CPHA 0 presents bit 7 immediately. CPHA 1 waits for the leading edge. Each sample shifts left one place and inserts MOSI at bit 0. The opposite edge presents the next bit 7. The final register and sample count remain inspectable after release. Editing the wiring resets the chip; a new transfer requires deselection first. There are no other registers or commands.
+
+**Electrical model.** The chip reads solved logic levels. All chips evaluate a common state before new drives load the next solve at the same tick. Only the settled output reaches the Uno. A missing rail, floating select or clock, ambiguous mode on selection or missing MOSI at acquisition releases the output. Two opposite drives yield `X`. Positive `U1` current flows into MISO. The mechanical model assumes DIP-8 spacing. There is no propagation delay, specified setup/hold window, quiescent load or back-powering. Comparisons cover a GPIO controller, not the AVR hardware SPI unit or a commercial chip.
+
+**Decoder.** The [passive decoder](../packages/instruments/spi.ts) uses four chosen receiver levels and the final state of each tick. It requires an observed assertion and release, matching idle polarity, and 16 clock edges per byte. A changed data bit on the sample tick becomes `X` because ordering cannot be established. Any `X` or `Z` makes that direction’s byte `??`. Clean-looking bytes alone cannot establish the correct phase. The selector supports active high and low; the CB8 itself uses active low. See the [independent comparison](../evidence/#cycle-16--wire-level-spi).
+
 ## Uno ADC
 
 * **Clock.** For manual single conversions on A0–A5, `request` is the ADCSRA write hook. `start` is the following prescaler edge measured from the enable write. The first sample-and-hold is due 13.5 ADC clocks later; subsequent samples take 1.5 clocks. Results are due after 25 and 13 clocks respectively, measured from `start`. `cycle` records the actual hold at an instruction boundary, `ready` the AVR8js completion callback. Disabling the converter cancels the pending sample. The bundled sketches use a fixed divide-by-128 clock (125 kHz). Auto-trigger, free-running, internal inputs, changes to the divider during conversion and external AREF wiring are outside this timing model.

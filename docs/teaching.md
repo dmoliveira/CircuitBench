@@ -122,6 +122,28 @@ Have students reverse the CH1 probes, then export a JSON capture. Place `circuit
 
 [Generate the handout](../tools/ripple.mjs) · [Scope definitions](models.md#time-and-evidence) · [ngspice data](../evidence/filter.csv)
 
+## SPI practical
+
+**[24 · SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24)** The Uno is the controller. Give each student eight spaces on a strip of paper. Write `10010110` in the spaces, slide one bit off the left and enter one bit of `10100110` at the right. Repeat eight times. What is in the register? Which bits did the Uno read?
+
+![Four measured SPI signals with dots on the sample edges and arrows joining a sent byte to its later reply](images/spi.webp)
+
+1. **Measure.** In Guided mode step 1 ms. The pulse on D10 lasts **666.75 µs**. Tap `3D / A6`, bit 5, then **Log reading** and **Show on logic**. Tick 7347 is **459.1875 µs** from reset or **294.625 µs** from selection. The MOSI and MISO levels are both 1. The serial text is still incomplete at 1 ms; step three more times to see `Mode 0 MSB RX 96 A6 3D`.
+2. **Separate observation from control.** Change only the decoder to mode 1 on that recording. Some MISO bits now change on the sampled falling edge. The decoder reports `??` and a phase warning. Mode 2 expects the wrong idle level. Neither menu changes the wires. Change the physical switches, run for at least 40 simulated ms, pause and choose **Latest**. Match the decoder to the table.
+
+| DS1.2 · polarity | DS1.1 · phase | Mode | Clock idle | Sample |
+| --- | --- | ---: | --- | --- |
+| Open | Open | 0 | Low | First, rising |
+| Open | Closed | 1 | Low | Second, falling |
+| Closed | Open | 2 | High | First, falling |
+| Closed | Closed | 3 | High | Second, rising |
+
+3. **Reverse the order.** Close S1 and repeat with **LSB first**. The preload still leaves bit 7 first. Reading `10010110` with the first bit worth 1 gives `69` hex. The following two replies still read `A6 3D` because the Uno reversed the order on both send and receive. Set the chip preload to 129 decimal. Can the same test distinguish `81` from its reversal?
+4. **Diagnose an open return.** Restore the initial switches and mode. In Schematic remove **W4**, then run. D12 reads `FF FF FF` because its 30 kΩ pull-up holds the open input high. Change only the SPI MISO probe to **e18**: the chip still emits `96 A6 3D`. After release, the isolated chip pin floats. Undo the edit, resume and compare. Removing W5 instead prevents the chip from responding at all.
+5. **Analyse.** Place `spi.csv` beside the [notebook](CircuitBench.ipynb). The lab 24 cell reconstructs each byte from bit numbers and values. Sample intervals in the first mode 0 MSB transfer span **25.875–33.5 µs**. Inspect the software loop and the gaps between calls before assigning a single clock frequency.
+
+[Original sketch](../fixtures/firmware/ShiftLab/ShiftLab.ino) · [Pinout](models.md#cb8-shift-register) · [Generate the handout](../tools/spi-chart.mjs) · [Independent decoder](../evidence/#cycle-16--wire-level-spi)
+
 ## Serial practical
 
 **[13 · Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13)** Ask students to count letters, then predict bytes. In Guided mode press **Step 1 ms** to let the [sketch](../fixtures/firmware/Echo/Echo.ino) enable its receiver. Type `héllo`, choose CRLF and send. The paused board has eight bytes queued. **Run** until the line returns, pause and **Log reading**. Use **Hex** to find the two bytes for `é`.
