@@ -2,7 +2,7 @@
   "schema": 1,
   "edition": "01",
   "targets": [
-    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"linear DC, piecewise diodes, backward Euler","time":"instruction","evidence":"ButtonLamp and toggle compared with simavr 1.7","engine":"avr8js 0.21.1","manifest":"fixtures/firmware/manifest.json"},
+    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"linear DC, piecewise diodes, backward Euler","time":"instruction","evidence":"ButtonLamp, toggle and Echo bytes compared with simavr 1.7; UART timing differs","engine":"avr8js 0.21.1","manifest":"fixtures/firmware/manifest.json"},
     {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","evidence":"teaching fixture implemented"},
     {"id":"esp32-c3.qemu","firmware":"ConsoleC3","electrical":"none","time":"icount 3","engine":"esp_develop_9.2.2_20261109","evidence":"evidence/c3.log"},
     {"id":"esp32-c3.qemu.cb01","firmware":"PadC3","electrical":"IO5 external low/release and IO4 GPIO output only","time":"icount 3, uncalibrated","engine":"7411393 plus qemu-7411393.patch","evidence":"evidence/c3-pads.jsonl"}

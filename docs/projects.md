@@ -15,13 +15,15 @@ The lab notebook stores one note and a **Reviewed** mark per lesson in this brow
 
 **Log reading** appends a line beneath your prediction. It is available on the meter and when the scope or logic analyser has a cursor. A meter observation might read `[1 ms] R5 · d15 → g15: 454.51 µA`. Scope or logic entries include the selected channels and times. The note stays editable. Logging a reading does not consume a circuit undo step.
 
+In the serial monitor, **Text** logs the latest complete LF or CRLF line at its final byte. **Timing** logs the selected byte and its callback time; **Hex** logs the latest byte. To record a specific earlier line's first byte, pause and tap its underlined text. Export `serial.csv` for all retained output, or `circuitbench.json` to include the electrical trace and Uno framing history. These measurements are separate from the project archive.
+
 **Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
 
 ## History and replay
 
 **Undo** (`Ctrl/⌘ Z`) and **Redo** (`Ctrl/⌘ Shift Z` or `Ctrl Y`) move through the most recent 500 circuit edits. The counters on the toolbar show how many are available. Dropping a part with its jumpers counts as one edit. With power off, one slider sweep or one switch flip also counts as one edit. A new edit after Undo starts a branch and clears Redo. Local snapshots and autosaves retain both stacks. The source editor handles its own text undo.
 
-Live control changes are timestamped inputs. **Reset and power off** stops the processor, releases momentary buttons and retains the final dial, sensor and latching switch settings. A normal **Run** starts from those positions, including after reopening the project. **Replay from reset** instead uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or sending host serial data during a run invalidates that run's replay. CPU registers, capacitor charge and instrument displays are not restored as a running process.
+Live control changes are timestamped inputs. **Reset and power off** stops the processor, releases momentary buttons and retains the final dial, sensor and latching switch settings. A normal **Run** starts from those positions, including after reopening the project. **Replay from reset** instead uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or accepting host serial input, even while paused, invalidates that run's replay. Rejected input and observing serial output do not. CPU registers, capacitor charge and instrument displays are not restored as a running process.
 
 ## Portable `.cbench` format
 

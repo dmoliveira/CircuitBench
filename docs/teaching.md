@@ -1,6 +1,6 @@
 # Teaching with CircuitBench
 
-An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. **Back to lab** resumes the current experiment. **Log reading** appends the meter display or marked scope and logic samples to the prediction. On a phone look for the notebook-and-pen icon beside the download arrow. Print before and after the exercise or collect the plain-text **Download notes** file. Review marks are self-assessments. Classroom contrast is available under settings.
+An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. **Back to lab** resumes the current experiment. **Log reading** appends a meter reading, serial line, byte or marked scope and logic samples to the prediction. On a phone look for the notebook-and-pen icon beside the download arrow. Print before and after the exercise or collect the plain-text **Download notes** file. Review marks are self-assessments. Classroom contrast is available under settings.
 
 ## A 40-minute practical
 
@@ -81,6 +81,36 @@ The endpoints have no measurable switching frequency. At intermediate settings a
 | 2 kΩ | 2.948 V | 0.037 V | 25.10 Ω | 25.00 Ω |
 
 Have students reverse the CH1 probes, then export a JSON capture. Place `circuitbench.json` beside the [Jupyter notebook](CircuitBench.ipynb) and execute its last cell. Discuss sign convention, finite displayed resolution, and why a fixed 25 Ω model cannot characterise a physical output pin over its operating range.
+
+## Serial practical
+
+**[13 · Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13)** Ask students to count letters, then predict bytes. In Guided mode press **Step 1 ms** to let the [sketch](../fixtures/firmware/Echo/Echo.ino) enable its receiver. Type `héllo`, choose CRLF and send. The paused board has eight bytes queued. **Run** until the line returns, pause and **Log reading**. Use **Hex** to find the two bytes for `é`.
+
+| Text | No ending | LF | CRLF | Hex with CRLF |
+| --- | ---: | ---: | ---: | --- |
+| `hello` | 5 | 6 | 7 | `68 65 6c 6c 6f 0d 0a` |
+| `héllo` | 6 | 7 | 8 | `68 c3 a9 6c 6c 6f 0d 0a` |
+
+Choose **Timing** and select **CR**, byte 7. Expand the instruments. Read the reconstructed frame from the left: low start, `1 0 1 1 0 0 0 0`, high stop. Tap each high **data** bit to add the weights `1 + 4 + 8 = 13`. Try LF. Which two weights now add to 10? D0–D7 here are positions in a byte, unrelated to the board pin labels.
+
+The requested 9600 baud would give `10 / 9600 = 1.04167 ms` per 8N1 frame. The actual Uno divider gives **104 µs per bit**, or **1.040 ms** per frame. **Timing** measures the intervals between firmware writes. Ask students to explain why they can see **1044.125 µs** instead. The processor also has instructions and interrupt handlers to run. Place the exported `serial.csv` beside the [Python notebook](CircuitBench.ipynb) and compare the intervals in cell 13's experiment.
+
+**[21 · Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21)** Keep the [ButtonLamp sketch](../fixtures/firmware/ButtonLamp/ButtonLamp.ino) and the duration of the switch closure fixed. Change only when the switch closes.
+
+1. In Guided mode take one **Step 1 ms**, close S1, step once and reopen S1. Run until the monitor shows `READY`, `UP`, `DOWN`, `UP`. Pause and tap the underlined `DOWN`. The monitor selects its **first byte**, number 12.
+2. Tap **Show on scope** (the pulse icon on a phone). Record D8 at this instant. Then tap **↑ D8**. Cursor A goes to the preceding rising edge and B stays on the byte. **Log reading** records both times, voltages and the interval.
+3. **Reset and power off** with S1 open. Reopen the serial monitor. Take **12** initial steps before closing S1 for one step. Repeat the measurement. Tap the magnifier to zoom to 1 µs/div and again to restore the original scale.
+
+![Serial latency: measured LED output and reconstructed first D in the two experiments](images/latency.webp)
+
+| Initial steps | A · D8 rises | B · first D written | B − A | D8 at B |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.0105625 ms | 11.6022500 ms | 10.5916875 ms | 0.000 V |
+| 12 | 12.0059375 ms | 12.0149375 ms | 9.0000 µs | 4.928 V |
+
+`READY\r\nUP\r\n` accounts for 11 frames, or **11.44 ms** of configured frame time. In trial one, the transmit queue still holds startup messages when the LED lights. In trial two it has drained. The sketch changes D8 before printing in both cases. A **complete** line arrives later than its first byte, so looking at the LED after reading the line misses the distinction. The callback marks the write to the emulated USART; it cannot tell us exactly when a physical receiver would see a start bit.
+
+**Independent analysis:** export each scope JSON in turn as `circuitbench.json`. The lab 21 Python cell finds the first `DOWN` and the preceding D8 rise in the raw events without using either cursor. Compare the result with the worksheet. Can students identify what changes if they measure from D2 falling instead?
 
 ## Advanced extension
 

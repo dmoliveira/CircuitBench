@@ -99,6 +99,14 @@ In lab 20 an interrupted replay used to close S1 on power-off even when stopped 
 
 This comparison checks data and order. The [simavr baud calculation](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_uart.c#L234-L242) includes an extra parity slot even for 8N1. The engines also differ in buffering and input pacing. These callback intervals do not establish physical UART timing.
 
+## Cycle 11 · serial timing and scope alignment
+
+**Framing and retention.** The [measurement checks](../tests/measurement.test.ts) change framing during one capture, verifying 8N1 at 104 µs/bit, 7E2 at 52 µs/bit, odd parity and suppression in synchronous mode. In a 4,600-byte UTF-8 run at phone width, the retained suffix matched all 3,576 expected bytes, the evicted selection expired and electrical history remained complete. A separate 8,400-write check varied the registers and compared each of 3,280 retained bytes against its original format after 5,120 evictions.
+
+**Same input duration, different backlog.** The [touch check](../e2e/instruments.pw.ts) closes S1 for one 1 ms step, after either 1 or 12 initial steps. The serial text `READY\r\nUP\r\nDOWN\r\nUP\r\n` was identical. In the first trial D8 rose at 16,169 ticks and the first `D` was written at 185,636. In the second the corresponding ticks were 192,095 and 192,239. The latter pair spans just 0.045% of the original 20 ms scope width. Zooming to 1 µs/div separates the cursors by 90% of the plot without changing `cursorPs` in JSON. Recreate the [comparison](../docs/images/latency.webp) with `node tools/latency.mjs` against the production preview on port 4197.
+
+All 66 notebook cells validated with `nbformat`. All 22 Python cells executed with no files, then with the eight-byte [Echo](../fixtures/firmware/Echo/Echo.ino) CSV and each lab 21 JSON export. The raw-event analysis independently recovered 10,591.6875 µs and 9.0000 µs. These are firmware-to-peripheral observations in the browser simulation; see [the teaching notes](../docs/teaching.md#serial-practical).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
