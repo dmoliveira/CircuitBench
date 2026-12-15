@@ -658,6 +658,15 @@ dialog.wide{width:min(875px,96vw)}
 .noteFiles{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;border-top:1px solid #232d2e24;margin-top:16px;padding-top:9px}
 .noteFiles small{color:#495454;margin-left:auto}
 .noteFiles a,.notebook .noteFiles button:not(.run){color:#10605c;font-size:12px;font-weight:600;padding:6px 0}
+.challenge{margin-top:17px;padding:15px 17px 8px;background:#e0eadf;border:1px solid #afc7bb;border-radius:10px}
+.notebook .challenge h3{margin:0 0 5px;color:#105a54}
+.notebook .challenge p{font-size:13px}
+.challenge .cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px;margin:11px 0}
+.notebook .cases button:not(.run){background:#fffdf5;color:#14544f;justify-content:flex-start;min-height:42px;white-space:normal;text-align:left;border:1px solid #aec6bc}
+.notebook .cases button:hover:not(:disabled){background:#c7e6d5;color:#0b423b}
+.challenge .cases svg{width:14px;fill:currentColor;stroke:none}
+.challenge .noteFiles{margin-top:8px;padding-top:4px}
+.challenge a:hover{text-decoration:underline}
 .notebook article .temporary{border-left:3px solid #b96028;padding:3px 0 3px 10px;margin-top:12px;font-size:12px;color:#723a0f}
 .printNotes{display:none}
 @media(min-width:1600px){.guideBody{padding:22px}.step b,.trayTabs button{font-size:14px}.step p{font-size:13px}.step{padding-bottom:20px}}
@@ -774,7 +783,7 @@ dialog.wide{width:min(875px,96vw)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
-  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary{display:none!important}
+  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.challenge .cases{display:none!important}
   .printNotes{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px}
   main,dialog[open],dialog[open] .notebook,dialog[open] article{display:block;position:static;width:100%;height:auto;max-height:none;overflow:visible;color:#222;background:white;box-shadow:none;border:none}
   dialog::backdrop{background:white}

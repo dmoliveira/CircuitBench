@@ -3,6 +3,7 @@ import { lens } from '../../packages/scene/digit'
 import type { Frame } from '../../packages/runtime'
 import type { Circuit, Part, Topology } from '../../packages/topology'
 import { digitDetent, segments7, displayPaths } from '../../packages/topology/digit'
+import { displayCommon } from '../../packages/topology/examples'
 import { setting } from './LiveControl'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
@@ -31,35 +32,21 @@ export function commonMove(c: Circuit, t: Topology, part: Part) {
   if (c.board !== 'uno' || part.id !== 'DIS1' || part.pins[2] !== 'g16' || part.pins[7] !== 'd16') return
   const ca = part.kind === 'digitCA'
   const wire = c.wires.find((w) => w.id === 'W9')
-  const next = ca ? 'i2' : 'GND'
+  const next = displayCommon(ca)
   if (
     !wire ||
     wire.pins[0] !== (ca ? 'GND' : 'i2') ||
     wire.pins[1] !== 'a16' ||
-    t.used.has(next) ||
+    t.used.has(next.pins[0]) ||
     t.net('i2') !== t.net('5V')
   )
     return
   const clips = ['a16', 'f16']
   const leads = [...t.used.keys()].filter((k) => clips.includes(t.holes[k].strip))
   if (leads.length !== 4 || !c.wires.some((w) => w.pins.join(',') === 'A5,j16')) return
-  const pins = [next, 'a16']
-  const bends = ca
-    ? [
-        [5, 8],
-        [5, -23],
-        [22, -37],
-        [40, -32],
-      ]
-    : [
-        [-43, -41],
-        [27, -41],
-        [45, -26],
-      ]
-  const colour = ca ? '#ed473e' : '#414b58'
   return {
     label: `Move W9 to ${ca ? 'i2 · 5 V' : 'GND'}`,
-    circuit: { ...c, wires: c.wires.map((w) => (w === wire ? { ...wire, pins, bends, colour } : w)) },
+    circuit: { ...c, wires: c.wires.map((w) => (w === wire ? next : w)) },
   }
 }
 

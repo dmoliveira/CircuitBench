@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Download, Printer } from 'lucide-react'
+import { ArrowRight, Check, Download, Play, Printer } from 'lucide-react'
 import { lessons } from '../../packages/lessons'
+import type { Experiment } from '../../packages/lessons/classroom'
 import { download } from './firmware'
 import { readNotebook, saveNote } from './notes'
 
@@ -13,12 +14,13 @@ export default function Notebook({
 }: {
   num: number
   resume?: () => void
-  start: (i: number) => void
+  start: (i: number, experiment?: Experiment) => void
 }) {
   const [page, setPage] = useState(num)
   const [{ pages, temporary }, setBook] = useState(readNotebook)
   const active = useRef<HTMLButtonElement>(null)
   const lesson = lessons[page]
+  const pack = lesson.classroom
   const { text, reviewed } = pages[page]
   const count = pages.filter((p) => p.reviewed).length
   const hasNotes = pages.some((p) => p.text || p.reviewed)
@@ -87,6 +89,29 @@ export default function Notebook({
         </p>
         <h3>Build & measure</h3>
         <p>{lesson.test}</p>
+        {pack && (
+          <section className="challenge" aria-label="Replay challenge">
+            <h3>Replay challenge</h3>
+            <p>{pack.prompt}</p>
+            <div className="cases">
+              {pack.experiments.map((experiment) => (
+                <button
+                  key={experiment.name}
+                  aria-label={`Replay ${experiment.name}`}
+                  onClick={() => start(page, experiment)}
+                >
+                  <Play aria-hidden="true" />
+                  {experiment.name}
+                </button>
+              ))}
+            </div>
+            <p>Each replay opens a fresh circuit. Your notes stay on this page.</p>
+            <div className="noteFiles">
+              <a href={pack.zip}>Classroom pack (ZIP) ↓</a>
+              <a href={pack.pdf}>Worksheet &amp; key (PDF) ↓</a>
+            </div>
+          </section>
+        )}
         <details>
           <summary>Explain the result</summary>
           <p>{lesson.why}</p>

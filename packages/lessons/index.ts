@@ -1,4 +1,5 @@
 import { type Example } from '../topology/examples'
+import { type Classroom, displayClass } from './classroom'
 export type Lesson = {
   key: Example
   name: string
@@ -13,6 +14,7 @@ export type Lesson = {
   adc?: boolean
   spi?: boolean
   i2c?: boolean
+  classroom?: Classroom
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
     probes?: [[string, string], [string, string]]
@@ -347,6 +349,7 @@ export const lessons: Lesson[] = [
     name: 'Seven-segment display',
     level: 'Beginner',
     serial: true,
+    classroom: displayClass,
     question: 'Can an 8 turn into a 0 by accident?',
     predict: 'Which bar can go dark while the other six still form a number?',
     test: 'Press Run. Use the dial presets to compare 1, F and 8. Close S1 to add a point. Tap DIS1 to see the current through each bar.',

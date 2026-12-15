@@ -68,6 +68,7 @@ import { centre } from '../../packages/scene/models'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
+import type { Experiment } from '../../packages/lessons/classroom'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime'
 import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
@@ -566,6 +567,16 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       Right(false)
     }
     window.history.replaceState(null, '', `?lab=${Math.max(0, i) + 1}`)
+    return prog
+  }
+  function startLesson(i: number, experiment?: Experiment) {
+    const lesson = lessons[i]
+    const run = experiment?.build()
+    const prog = load(lesson.key, i, run?.circuit)
+    if (run && experiment) {
+      Name(experiment.name)
+      playRecording({ initial: run.circuit, events: run.events, end: run.end }, prog.image)
+    }
   }
   function migrate() {
     const dest = c.board === 'uno' ? 'c3' : 'uno'
@@ -672,12 +683,16 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     if (!capture) return
     reset()
     close()
-    Record(capture)
     SetTimeline(replayStart(timeline, capture.initial))
+    playRecording(capture, program.image)
+  }
+  function playRecording(recording: Recording, image: string) {
+    Record(recording)
+    Run(true)
     started.current = true
-    origin.current = capture.initial
-    post({ type: 'load', c: capture.initial, firmware: program.image, runId: ++runId.current })
-    post({ type: 'replay', events: capture.events, end: capture.end })
+    origin.current = recording.initial
+    post({ type: 'load', c: recording.initial, firmware: image, runId: ++runId.current })
+    post({ type: 'replay', events: recording.events, end: recording.end })
   }
   useEffect(() => {
     const button = c.parts.find((p) => p.kind === 'button')
@@ -1231,11 +1246,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       {popup === 'notebook' && (
         <Modal wide close={close} title="Lab notebook">
-          <Notebook
-            num={num}
-            resume={lesson.key === key ? close : undefined}
-            start={(i) => load(lessons[i].key, i)}
-          />
+          <Notebook num={num} resume={lesson.key === key ? close : undefined} start={startLesson} />
         </Modal>
       )}
       {popup === 'native' && (

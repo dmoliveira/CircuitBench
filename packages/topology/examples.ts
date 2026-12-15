@@ -1,4 +1,4 @@
-import { buttonCircuit, type Circuit, type Kind, type Part } from '.'
+import { buttonCircuit, type Circuit, type Kind, type Part, type Wire } from '.'
 
 export const examples = {
   button: 'Button & LED',
@@ -31,6 +31,26 @@ export const examples = {
 export type Example = keyof typeof examples
 function part(id: string, kind: Kind, value: number, ...pins: string[]): Part {
   return { id, kind, value, pins }
+}
+// The original display lab and its polarity change share the same routes.
+export function displayCommon(anode: boolean): Wire {
+  return {
+    id: 'W9',
+    pins: [anode ? 'i2' : 'GND', 'a16'],
+    colour: anode ? '#ed473e' : '#414b58',
+    bends: anode
+      ? [
+          [5, 8],
+          [5, -23],
+          [22, -37],
+          [40, -32],
+        ]
+      : [
+          [-43, -41],
+          [27, -41],
+          [45, -26],
+        ],
+  }
 }
 export function example(key: Example): Circuit {
   if (key === 'sample') return example('rc')
@@ -94,11 +114,7 @@ export function example(key: Example): Circuit {
       [51, 29],
       [65, 20],
     ])
-    w('GND', 'a16', '#414b58', [
-      [-43, -41],
-      [27, -41],
-      [45, -26],
-    ])
+    c.wires.push(displayCommon(false))
     w('A5', 'j16', '#99a2ab', [
       [-6, 26],
       [26, 26],

@@ -1,6 +1,53 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
+test('notebook replays use the same inputs, keep notes and leave editable circuits', async ({
+  page,
+}) => {
+  // Start on a different sketch. A challenge must load its own firmware.
+  await page.goto('./?lab=1')
+  await page.getByTitle('Step 1 ms').click()
+  await page.getByTitle('Lab notebook').click()
+  await page.getByRole('button', { name: /Seven-segment display/ }).click()
+  const notes = page.getByLabel('Lab notes')
+  await notes.fill('Prediction: same command')
+  const measured = page.locator('.displayFace strong')
+  const pair = async (anode: boolean) => {
+    const results = []
+    for (const fault of [false, true]) {
+      const n = (anode ? 3 : 1) + Number(fault)
+      await expect(notes).toHaveValue('Prediction: same command')
+      await page.getByRole('button', { name: new RegExp(`Replay 0${n} `) }).click()
+      await expect(page.locator('.project span')).toHaveText(new RegExp(`^0${n} `))
+      await expect(page.locator('.power')).toHaveText('Paused', { timeout: 10000 })
+      await expect(measured).toHaveText(`Measured ${fault ? 0 : 8}`)
+      await expect(page.locator('.terminal pre')).toContainText(`${anode ? 'CA' : 'CC'} 8. mask FF`)
+      const pending = page.waitForEvent('download')
+      await page.getByTitle('Export trace JSON').click()
+      const trace = JSON.parse(readFileSync(await (await pending).path(), 'utf8'))
+      expect(trace.endPs).toBe('441300875000')
+      expect(trace.signals.at(-1).values.DIS1G).toBeCloseTo(fault ? 0 : 3 / 1035, 12)
+      results.push({
+        serial: trace.serial,
+        adc: trace.adc,
+        ticks: trace.signals.map((s: { tPs: string }) => s.tPs),
+      })
+      if (n < 4) await page.getByTitle('Lab notebook').click()
+    }
+    expect(results[0]).toEqual(results[1])
+  }
+  await pair(false)
+  await pair(true)
+  await page.getByTitle('Wire', { exact: true }).click()
+  await page.getByRole('button', { name: 'By name' }).click()
+  await page.getByLabel('Start socket').fill('D5')
+  await page.getByLabel('End socket').fill('a8')
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(measured).toHaveText('Measured 8')
+  await page.getByTitle('Undo').click()
+  await expect(measured).toHaveText('Measured 0')
+})
+
 test('the same serial 8 turns into a measured 0 on an open middle bar and Undo restores current', async ({
   page,
 }) => {
