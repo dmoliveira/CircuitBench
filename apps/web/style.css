@@ -262,6 +262,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .measurements button:not(:disabled):hover,.cursor button:hover{background:#39494e}
 .measurements strong{font-weight:500;color:#e8eeef}
 .cursor button{margin-left:auto}
+.cursor button.edgeCursor{margin-left:0;color:var(--mint)}
 .cursor svg{height:14px;width:14px}
 @container (max-width:480px){
   .measurements,.cursor{font-size:10px;gap:8px;margin-left:-30px}
@@ -293,6 +294,8 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .serialViews button{border-radius:5px}
 .serialCount{border-left:1px solid #414a50;padding-left:10px;margin-left:6px}
 .terminal pre{margin:0;color:var(--mint);white-space:pre-wrap;overflow-wrap:anywhere;flex:1;overflow:auto;font:500 12px/1.55 var(--mono);padding-left:2px}
+.terminal pre .lineLink{font:inherit;display:inline;color:inherit;padding:0;white-space:inherit;overflow-wrap:anywhere;text-align:left;border-radius:2px;text-decoration:underline dotted #7ae5c166;text-underline-offset:3px}
+.terminal pre .lineLink:hover{color:#fff}
 .terminal form{display:flex;gap:8px;align-items:center}
 .terminal input{flex:1}
 .terminal form input,.terminal form select{font-size:12px;padding:5px}

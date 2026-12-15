@@ -2,7 +2,16 @@ import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { usart0Config } from 'avr8js'
 import { Uno } from '../packages/board-uno'
-import { capture, locateEvent, measure, readAt, series, signal, windowAt } from '../packages/instruments'
+import {
+  capture,
+  locateEvent,
+  measure,
+  precedingEdges,
+  readAt,
+  series,
+  signal,
+  windowAt,
+} from '../packages/instruments'
 import { lineNote, reconstruct, serialCsv, serialNote } from '../packages/instruments/serial'
 import { type Sample, Lab, emptyFrame } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
@@ -18,7 +27,7 @@ test('a serial marker respects trace retention, the capture end and both scope o
   expect(locateEvent(trace, 320000, 15999, 100)).toBeUndefined()
   expect(locateEvent(trace, 320000, 320001, 100)).toBeUndefined()
   expect(locateEvent(trace, 320000, 192003, 0.01)).toEqual({ scale: 1, offset: 32003 })
-  expect(locateEvent(trace, 320000, 192003, 0.01, true)).toEqual({ scale: 5, offset: 192003 })
+  expect(locateEvent(trace, 320000, 192003, 0.01, true)).toEqual({ scale: 2, offset: 192003 })
   expect(locateEvent(trace, 320000000, 16000, 1)).toBeUndefined()
 })
 
@@ -123,6 +132,10 @@ test('a missing prefix, indeterminate bit or zero-width glitch cannot complete a
   expect(readAt(data, w, 9)).toBeUndefined()
   expect(readAt(data, w, 35)).toBe('X')
   expect(readAt(data, w, 45)).toBe(0)
+  expect(precedingEdges(data, w, 45)).toEqual({})
+  expect(precedingEdges(data, w, 55)).toEqual({ rising: 50 })
+  expect(precedingEdges(data, w, 100)).toEqual({ rising: 50, falling: 60 })
+  expect(precedingEdges(data, w, 101)).toEqual({})
   expect(measure(data, w)).toMatchObject({ edges: 3, pulse: undefined, mean: undefined })
   expect(signal(data, w, 100, 50)).toContain('H300.000M400.000')
 })

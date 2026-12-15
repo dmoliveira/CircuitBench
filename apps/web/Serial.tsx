@@ -1,8 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Activity, ArrowDownToLine, FileDown, Send } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import { rxLimit } from '../../packages/board-uno'
-import { hexByte, reconstruct, serialCsv, serialEvent } from '../../packages/instruments/serial'
+import {
+  completeLines,
+  hexByte,
+  reconstruct,
+  serialCsv,
+  serialEvent,
+} from '../../packages/instruments/serial'
 import { download } from './firmware'
 import { UartFrame } from './UartFrame'
 
@@ -41,7 +47,7 @@ export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
   const [follow, Follow] = useState(true)
   useLayoutEffect(() => {
     if (follow && pre.current) pre.current.scrollTop = pre.current.scrollHeight
-  }, [follow, total, view])
+  }, [follow, total, view, f.paused])
   const info = !uno ? (
     'Teaching · TX only'
   ) : f.baud && !port?.frameCycles ? (
@@ -149,11 +155,13 @@ export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
             Follow(el.scrollHeight - el.scrollTop - el.clientHeight < 3)
           }}
         >
-          {!count
-            ? waiting
-            : view === 'Hex'
-              ? serial.map((b) => hexByte(b.byte)).join(' ')
-              : new TextDecoder().decode(Uint8Array.from(serial, (b) => b.byte))}
+          {!count ? (
+            waiting
+          ) : view === 'Hex' ? (
+            serial.map((b) => hexByte(b.byte)).join(' ')
+          ) : (
+            <Output f={f} inspect={(selected) => change({ ...state, view: 'Timing', selected })} />
+          )}
         </pre>
       )}
       {uno && (
@@ -199,6 +207,37 @@ export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
         </form>
       )}
     </div>
+  )
+}
+
+function Output({ f, inspect }: { f: Frame; inspect: (index: number) => void }) {
+  const bytes = Uint8Array.from(f.serial, (b) => b.byte)
+  // Keep the live terminal plain and the paused tab order bounded. Offsets
+  // come from bytes, so a UTF-8 character cannot shift a later line's link.
+  const lines = f.paused ? completeLines(f, 32) : []
+  const decoder = new TextDecoder()
+  if (!lines.length) return decoder.decode(bytes)
+  return (
+    <>
+      {decoder.decode(bytes.subarray(0, lines[0].start))}
+      {lines.map(({ start, text, ending }) => (
+        <Fragment key={start}>
+          {text && (
+            <button
+              className="lineLink"
+              title={`Inspect in Timing · byte #${f.serialDropped + start + 1}`}
+              onClick={() => {
+                if (window.getSelection()?.isCollapsed !== false) inspect(f.serialDropped + start)
+              }}
+            >
+              {text}
+            </button>
+          )}
+          {ending}
+        </Fragment>
+      ))}
+      {new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(lines.at(-1)!.end + 1))}
+    </>
   )
 }
 

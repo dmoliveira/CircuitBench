@@ -95,20 +95,30 @@ export function serialNote(f: Frame, selected?: number) {
   return `[${e.ms} ms] ${source} #${f.serialDropped + i + 1} · 0x${e.hex} (${e.byte}) ${e.label}${delta}`
 }
 
-export function lineNote(f: Frame) {
+export function completeLines(f: Frame, limit: number) {
   const { serial } = f
+  const rows: { start: number; end: number; text: string; ending: string }[] = []
   let end = serial.length - 1
   while (end >= 0 && serial[end].byte !== 10) end--
-  if (end < 0) return
-  let start = end
-  while (start > 0 && serial[start - 1].byte !== 10) start--
-  // Without the previous LF we cannot tell where a clipped first line began.
-  if (!start && f.serialDropped) return
-  const cr = end > start && serial[end - 1].byte === 13
-  const text = new TextDecoder().decode(
-    Uint8Array.from(serial.slice(start, end - Number(cr)), (b) => b.byte),
-  )
-  return `[${serial[end].cycle / 16000} ms] ${f.serialPort ? 'TX' : 'Teaching'} line · ${JSON.stringify(text)} · ${cr ? 'CRLF' : 'LF'}`
+  while (end >= 0 && rows.length < limit) {
+    let start = end
+    while (start > 0 && serial[start - 1].byte !== 10) start--
+    // Without the previous LF we cannot tell where a clipped first line began.
+    if (!start && f.serialDropped) break
+    const cr = end > start && serial[end - 1].byte === 13
+    const text = new TextDecoder('utf-8', { ignoreBOM: start > 0 }).decode(
+      Uint8Array.from(serial.slice(start, end - Number(cr)), (b) => b.byte),
+    )
+    rows.push({ start, end, text, ending: cr ? '\r\n' : '\n' })
+    end = start - 1
+  }
+  return rows.reverse()
+}
+
+export function lineNote(f: Frame) {
+  const row = completeLines(f, 1)[0]
+  if (!row) return
+  return `[${f.serial[row.end].cycle / 16000} ms] ${f.serialPort ? 'TX' : 'Teaching'} line · ${JSON.stringify(row.text)} · ${row.ending === '\r\n' ? 'CRLF' : 'LF'}`
 }
 
 export function serialCsv(f: Frame) {

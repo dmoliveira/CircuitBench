@@ -6,7 +6,7 @@ import type { Sample } from '../runtime'
 export type Probe = { pin: string; reference?: string }
 export type Point = { cycle: number; value: number | 'X' | 'Z'; bit: Level }
 export type Window = { start: number; span: number; end: number }
-export const timeDivisions = [0.001, 0.01, 0.1, 0.5, 1, 5, 10, 20, 50, 100, 200, 500, 1000]
+export const timeDivisions = [0.001, 0.01, 0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
 
 export function windowAt(cycle: number, span: number, anchored = false): Window {
   const start = anchored ? 0 : Math.max(0, cycle - span)
@@ -56,6 +56,22 @@ export function series(trace: Sample[], w: Window, { pin, reference }: Probe) {
 export function readAt(points: Point[], w: Window, cycle: number) {
   if (cycle < w.start || cycle > w.end) return
   for (let i = points.length - 1; i >= 0; i--) if (points[i].cycle <= cycle) return points[i].value
+}
+
+// A cursor can refer to a serial callback between electrical events. Find
+// preceding transitions in the same known interval, never through X or Z.
+export function precedingEdges(points: Point[], w: Window, cycle: number) {
+  const found: { rising?: number; falling?: number } = {}
+  if (cycle < w.start || cycle > w.end) return found
+  for (let i = points.length - 1; i > 0; i--) {
+    const { cycle: tick, bit } = points[i]
+    if (tick > cycle) continue
+    const before = points[i - 1].bit
+    if (tick < w.start || typeof bit !== 'number' || typeof before !== 'number') break
+    if (tick !== cycle && bit !== before) found[bit ? 'rising' : 'falling'] ??= tick
+    if (found.rising != null && found.falling != null) break
+  }
+  return found
 }
 
 export function signal(points: Point[], w: Window, zero: number, gain: number) {

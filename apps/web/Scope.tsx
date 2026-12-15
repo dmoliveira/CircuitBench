@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import {
   measure,
+  precedingEdges,
   readAt,
   series,
   signal,
@@ -100,6 +101,7 @@ export function Scope({
   const { pulse, mean, range, edges, edgeSpan } = measure(points, w)
   const period = pulse && pulse.next - pulse.rise
   const time = (offset: number) => w.start + offset
+  const preceding = f.paused && cursors.length === 1 ? precedingEdges(points, w, time(cursors[0])) : {}
   const recorded = w.end - w.start
   const end = (100 * recorded) / w.span
   const clipped = Math.max(0, (f.trace[0]?.cycle ?? 0) - w.start)
@@ -301,6 +303,20 @@ export function Scope({
               {probeName(probes[i])} {reading(i)}
             </span>
           ))}
+          {(['rising', 'falling'] as const).map((edge) => {
+            const tick = preceding[edge]
+            if (tick == null) return null
+            return (
+              <button
+                key={edge}
+                className="edgeCursor"
+                title={`Measure from previous ${edge} edge of ${probe.pin}`}
+                onClick={() => mark([tick - w.start, cursors[0]])}
+              >
+                {edge === 'rising' ? '↑' : '↓'} {probe.pin}
+              </button>
+            )
+          })}
           <button title="Clear cursors" onClick={() => mark([])}>
             <X />
           </button>
