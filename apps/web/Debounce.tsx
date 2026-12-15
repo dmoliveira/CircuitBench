@@ -201,7 +201,7 @@ export function Debounce({
                 >
                   {intervals.map((e, i) => (
                     <option key={e.cycle} value={e.cycle}>
-                      #{i + 1} · D2 {e.input ? '↑' : '↓'} · {duration(e.cycle)}
+                      #{i + 1} {e.input ? '↑' : '↓'} · {duration(e.cycle)}
                     </option>
                   ))}
                 </select>

@@ -108,8 +108,72 @@ mid = 5*load/(10000+load)
 print("Unpowered:",load,"Ω; powered:",mid,"V")
 print("R1, R2, R3 (µA):", [round(x*1e6/10000,2) for x in [5-mid,mid,mid]])`,
   'for w in (0,.25,.5,.75,1): print(w, min(1023,int(1024*w)))',
-  'edges_us = [0,450,960,1830,3400,4720,6360]\nprint("Raw closing edges:",len(edges_us[::2]))',
-  'print("Earliest stable decision (ms):", 6.36 + 20)',
+  `# Lab 08 · Compare the same D2 capture with different ideal hold times.
+import csv, pathlib
+
+def hold_sweep(rows):
+    # Active low. Begin at the level before the first measured change.
+    for hold_ms in (0, 0.5, 1, 2, 5, 10, 19.5, 20, 50):
+        output = int(rows[0]["d2"])
+        changes = []
+        for r in rows:
+            start = int(r["input_tick"])
+            target = 1-int(r["d2"])
+            due = start + round(hold_ms*16000)
+            if target != output and int(r["until_tick"]) >= due:
+                changes.append(due)
+                output = target
+        print(f"{hold_ms:4g} ms: {len(changes)} ideal changes")
+        if round(hold_ms*16000) == int(rows[0]["hold_ticks"]):
+            assert changes == [int(r["ideal_tick"]) for r in rows if r["ideal_tick"]]
+
+path = pathlib.Path("debounce.csv")
+if path.exists():
+    with path.open(newline="") as file:
+        rows = list(csv.DictReader(file))
+    if not rows or any(int(r[k]) for r in rows for k in ("clipped","rewired","gaps")):
+        print("Try a full replay with definite levels.")
+    else:
+        print("D2 changes:", len(rows), "· D8 changes in these intervals:", sum(int(r["d8_edges"]) for r in rows))
+        hold_sweep(rows)
+else:
+    offsets = [0,450,960,1830,3400,4720,6360]
+    print("Low-going changes during a single noisy press (µs):", offsets[::2])
+    print("For the hold sweep, export Debounce → CSV from 02 Bounce beside this notebook.")`,
+  `# Lab 09 · Compare the measured output and the continuous-time prediction.
+import csv, pathlib
+
+def contact_delays(rows):
+    widths = {}
+    for n, r in enumerate(rows,1):
+        start = int(r["input_tick"])
+        held = int(r["until_tick"])-start
+        duration = f"{held/16000:g} ms"
+        if r["boundary"] != "next":
+            duration += " to " + r["boundary"]
+        observed = r["observation"]
+        if r["d8_tick"]:
+            delay = int(r["d8_tick"])-start
+            assert 0 < delay <= held and delay == int(r["delay_ticks"])
+            observed = f"+{delay/16000:.7g} ms"
+        print(f'#{n}: D2 {r["d2"]} for {duration}; D8 {observed}; ideal: {r["decision"]}')
+        if r["d2"] == "0" and r["boundary"] == "next" and r["observation"] in ("paired","none"):
+            widths.setdefault(held,set()).add(r["observation"])
+    for width, decisions in widths.items():
+        if len(decisions) > 1:
+            print(f"{width} ticks ({width/16000:g} ms): equal low times, different D8 decisions.")
+
+path = pathlib.Path("debounce.csv")
+if path.exists():
+    with path.open(newline="") as file:
+        rows = list(csv.DictReader(file))
+    if not rows or any(int(r[k]) for r in rows for k in ("clipped","rewired","gaps")):
+        print("Try a full replay with definite levels.")
+    else:
+        contact_delays(rows)
+else:
+    print("For 05 Phase test, export Debounce → CSV beside this notebook.")
+    print("A 19.5 ms pulse spans", round(19.5*16000), "ticks. How often does millis() change?")`,
   'print("Expected frequency (Hz):", 1/.8)',
   `# Phase-correct PWM: Timer1 counts up to 255, then down again at F_CPU/64.
 period_ms = 1000 * 510 * 64 / 16e6

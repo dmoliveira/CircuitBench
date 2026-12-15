@@ -8,7 +8,7 @@ Search the [lesson index](https://dmoliveira.github.io/CircuitBench/notebook/) b
 
 Combine a level with **With replays** and share the address bar link. For a first class try the [beginner replay](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner&replays=1). **Hide reviewed** appears once a learner checks a worksheet and applies on that device. Filters never include notes or marks in the shared link.
 
-After an initial online visit, the index, simulator, worksheets, eleven full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
+After an initial online visit, the index, simulator, worksheets, thirteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
 
 ## A 40-minute practical
 
@@ -58,6 +58,37 @@ Use **Lab guide → Check my circuit** in [01 · Button & LED](https://dmoliveir
 4. **Analyse.** Download **Check JSON** beside the [Jupyter workbook](CircuitBench.ipynb). Run the lab 01 cell to compare applied and requested times, edge delays, current and the result of disconnecting D8. Keep a `.cbench` file alongside it to reproduce your wiring and firmware. Logging a check does not mark a worksheet reviewed.
 
 See the [measurement rules and limits](models.md#button-and-led-check). This short exercise expects clean contacts and a fast response; a deliberate 20 ms debounce delay belongs in lab 09.
+
+## Switch timing practical
+
+**[08 · Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8#notebook)** · **[09 · Debounced button](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook)** · [Measurement rules](models.md#contact-bounce-and-debounce) · [Python workbook](CircuitBench.ipynb)
+
+**Predict.** Draw one press and release. D2 has a pull-up; pressing the switch connects it to ground. Which edge should turn on the LED? Ask pairs to predict how many times a polling loop might see that edge.
+
+**Measure.** Give one student lab 08 and the other lab 09. Use **02 Bounce** on both. In **Debounce**, count changes in each lane. Select **#7**, the final D2 fall of the press. Try **10 ms** to see the burst, then **Fit** for the whole recording. **Logic** places cursors on the input and the following D8 edge. Record the delay and change **Ideal hold**. Which result is your prediction and which did the application produce?
+
+![One closing burst spans 6.36 ms with four falls and three rises. The two sketches drive D8 differently.](images/bounce.webp)
+
+**Modify.** Test an edited sketch with **Code**, rebuild locally or import an application HEX, then **Replays → Use my circuit and HEX**. Fit one pushbutton on D2 and measure D8. Try to reject case 03 while detecting both presses in 04. Check both the event count and the response time. For 05, propose a counterexample to the claim “20 counts always means 20 ms.”
+
+<details>
+<summary>Instructor key · both edges count</summary>
+
+| Case | Requested press/release (ms) | D2 | D8 raw | D8 debounced | Ideal 20 ms |
+|---|---|---:|---:|---:|---:|
+| 01 Clean | 45 / 100 | 2 | 2 | 2 | 2 |
+| 02 Bounce | 45 / 100 | 14 | 14 | 2 | 2 |
+| 03 Short tap | 30 / 42 | 14 | 14 | 0 | 0 |
+| 04 Double | 30 / 76, 120 / 178 | 28 | 28 | 4 | 4 |
+| 05 Phase test | 29 / 48.5, 90 / 109.5 | 4 | 4 | 2 | 0 |
+
+Case 02: #7 is at tick 821,761. D8 follows **133 ticks (8.3125 µs)** later in lab 08 and **326,815 ticks (20.4259375 ms)** later in lab 09. From the first contact the latter delay is about 26.79 ms. With 0, 0.5, 1 and 2 ms ideal holds, the prediction changes 14, 10, 6 and 2 times. A 50 ms hold misses the entire press.
+
+Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` values span 20 and 19 counts respectively. The loop changes D8 after 19.237 ms on the first press and leaves it low on the second. The continuous filter accepts both at 19.5 ms and neither at 20 ms. Recompiling can change polling phase; compare your own capture with the [two-emulator record](../evidence/README.md#cycle-23--contact-timing).
+
+![Timing plot of two equal pulses with millis readings 28 to 48 and 89 to 108](images/debounce.webp)
+
+</details>
 
 ## Interrupt practical
 

@@ -118,6 +118,11 @@ export const lessons: Lesson[] = [
     predict: 'Count the changes you expect from pressing and releasing a mechanical pushbutton once.',
     test: 'Compare 01 Clean and 02 Bounce in Debounce. Count the D2 and D8 changes. Select edge #7 and zoom to 10 ms. How many times did D2 fall during one press?',
     why: 'The contact reverses six times in 6.36 ms. This sketch polls D2 and drives D8 without debouncing. The Ideal lane predicts what a stability filter would do to the measured input.',
+    figure: {
+      image: 'bounce',
+      caption:
+        '02 Bounce: D2 falls four times during one press. Including release, D8 changes 14 times in lab 08 but only twice in lab 09.',
+    },
     change:
       'Change Ideal hold from 0 to 0.5, 1 and 2 ms. Does D8 change? Run 02 in lab 09 to test a different sketch on the same contacts.',
     scope: { msPerDiv: 1, channel: 0 },
@@ -132,6 +137,11 @@ export const lessons: Lesson[] = [
     predict: 'Should a program that waits for 20 counts of millis() always reject a 19.5 ms press?',
     test: 'Run 02 Bounce. Select #7, then Logic to measure the last D2 fall to D8 rise. Return to Debounce. Try 03 Short tap, 04 Double and 05 Phase test.',
     why: 'The sketch compares integer millis() readings. The ideal filter measures continuous time in CPU ticks. Two equal pulses can cross different numbers of clock updates.',
+    figure: {
+      image: 'debounce',
+      caption:
+        '05 Phase test: the sketch records 28 → 48 and 89 → 108. Both presses last 19.5 ms, but only the first spans 20 counts. D8 rises after 19.237 ms.',
+    },
     change:
       'In 05, compare #1 and #3. Change Ideal hold to 19.5 ms and back to 20 ms. Is there any one fixed hold time that reproduces both decisions?',
     scope: { msPerDiv: 5 },

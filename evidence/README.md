@@ -382,6 +382,9 @@ node tools/lamp-chart.mjs
 mkdir -p build
 cc -O2 fixtures/references/uno.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(pkg-config --cflags --libs libelf) -o build/contact-ref
 node_modules/.bin/tsx tools/contacts.ts
+# Check the ten production captures and regenerate both teaching figures.
+# Default: local preview port 4197. Optionally pass the deployed base URL.
+node tools/contacts-chart.mjs
 ```
 
 ## Native C3 investigation

@@ -41,7 +41,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Eleven lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Thirteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
 
@@ -62,6 +62,16 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 [Repair instructions](docs/teaching.md#led-mysteries) · [ButtonLamp sketch](fixtures/firmware/ButtonLamp/ButtonLamp.ino) · [What a warning means](docs/models.md#diagnostic-evidence) · [ngspice and simavr checks](evidence/#cycle-22--led-mysteries)
 
 </details>
+
+## 🔘 Why does one of two identical presses disappear?
+
+[![Lab 09: two 19.5 ms presses span 20 and 19 counts of millis(). Only the first lights the LED.](docs/images/debounce.webp)](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook)
+
+1. [Lab 08 · Replay **02 Bounce**](https://dmoliveira.github.io/CircuitBench/?lab=8#notebook). One press and release produce **14 changes** on D8. Select #7 and tap **10 ms** to see the contact bounce.
+2. [Lab 09 · Run the same switch with debounce](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook). D8 changes just **twice**. Select #7 and tap **Logic** to measure the cost.
+3. Try **05 Phase test**. Both presses last 19.5 ms. The Arduino sketch responds to one. Change **Ideal hold** from 20 to 19.5 ms. Can any fixed hold reproduce both decisions?
+
+[Test your own HEX](docs/projects.md#share-a-switch-timing-experiment) · [Instructor practical](docs/teaching.md#switch-timing-practical) · [Compare AVR8js with simavr](evidence/#cycle-23--contact-timing)
 
 ## ⏱️ Can three clockwise clicks look like one backwards?
 

@@ -52,6 +52,7 @@ export function catalogue(html: string) {
       lesson.scope && 'oscilloscope',
       lesson.meter && 'multimeter',
       lesson.interrupts && 'aliasing',
+      lesson.contacts && 'switch bounce debounce debouncing millis polling',
       lesson.adc && 'analogRead',
       lesson.classroom && 'replay',
     ].filter(Boolean)
