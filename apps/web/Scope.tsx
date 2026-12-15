@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { X } from 'lucide-react'
+import { X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import {
   measure,
@@ -7,7 +7,6 @@ import {
   readAt,
   series,
   signal,
-  windowAt,
   type Probe,
   type Window,
 } from '../../packages/instruments'
@@ -60,7 +59,9 @@ type Props = {
   f: Frame
   probes: Probe[]
   window: Window
-  anchored: boolean
+  comparison?: Window
+  zoomed: boolean
+  zoom?: () => void
   supply: number
   saved?: Frame
   initialChannel: number
@@ -72,7 +73,9 @@ export function Scope({
   f,
   probes,
   window: w,
-  anchored,
+  comparison,
+  zoomed,
+  zoom,
   supply,
   saved,
   initialChannel,
@@ -84,7 +87,6 @@ export function Scope({
   const grid = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointer: number; index: number; before: number[] } | undefined>(undefined)
   const digital = !probes[0].reference
-  const comparison = saved && windowAt(saved.cycle, w.span, anchored)
   const lanes = probes.map((probe, i) => {
     const points = series(f.trace, w, probe)
     const previous = saved && comparison && series(saved.trace, comparison, probe)
@@ -276,7 +278,14 @@ export function Scope({
           />
         )}
         {cursors.map((offset, i) => (
-          <span className="cursorTag" key={i} style={{ left: `${x(offset) / 10}%` }}>
+          <span
+            className="cursorTag"
+            key={i}
+            style={{
+              left: `${x(offset) / 10}%`,
+              ...(i && Math.abs(offset - cursors[0]) < w.span * 0.06 ? { top: 'auto', bottom: -3 } : {}),
+            }}
+          >
             {i ? 'B' : 'A'}
           </span>
         ))}
@@ -317,6 +326,15 @@ export function Scope({
               </button>
             )
           })}
+          {zoom && (
+            <button
+              className="cursorZoom"
+              title={zoomed ? 'Restore timebase' : 'Zoom to cursors'}
+              onClick={zoom}
+            >
+              {zoomed ? <ZoomOut /> : <ZoomIn />}
+            </button>
+          )}
           <button title="Clear cursors" onClick={() => mark([])}>
             <X />
           </button>

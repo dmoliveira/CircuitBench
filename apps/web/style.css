@@ -263,6 +263,8 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .measurements strong{font-weight:500;color:#e8eeef}
 .cursor button{margin-left:auto}
 .cursor button.edgeCursor{margin-left:0;color:var(--mint)}
+.cursor button.cursorZoom{margin-left:auto;color:var(--mint)}
+.cursor button.cursorZoom+button{margin-left:0}
 .cursor svg{height:14px;width:14px}
 @container (max-width:480px){
   .measurements,.cursor{font-size:10px;gap:8px;margin-left:-30px}

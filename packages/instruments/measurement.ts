@@ -6,11 +6,29 @@ import type { Sample } from '../runtime'
 export type Probe = { pin: string; reference?: string }
 export type Point = { cycle: number; value: number | 'X' | 'Z'; bit: Level }
 export type Window = { start: number; span: number; end: number }
-export const timeDivisions = [0.001, 0.01, 0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
+export const timeDivisions = [
+  0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000,
+]
 
 export function windowAt(cycle: number, span: number, anchored = false): Window {
   const start = anchored ? 0 : Math.max(0, cycle - span)
   return { start, span, end: Math.min(cycle, start + span) }
+}
+
+// Fit the smallest standard timebase with a little context on each side.
+// All offsets stay in integer CPU ticks even if the midpoint is a half tick.
+export function cursorWindow(base: Window, marks: number[], first: number) {
+  if (marks.length !== 2) return
+  const left = base.start + Math.min(...marks),
+    right = base.start + Math.max(...marks)
+  if (left < Math.max(base.start, first) || right > base.end || right === left) return
+  for (const ms of timeDivisions) {
+    const span = ms * 160000
+    if (span >= base.span) break
+    if (10 * span < 11 * (right - left)) continue
+    const start = Math.max(base.start, Math.min(base.end - span, Math.floor((left + right - span) / 2)))
+    return { start, span, end: Math.min(start + span, base.end) }
+  }
 }
 
 // Keep the current timebase if possible. A wider window may reveal a

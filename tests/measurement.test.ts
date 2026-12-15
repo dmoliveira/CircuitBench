@@ -4,6 +4,7 @@ import { usart0Config } from 'avr8js'
 import { Uno } from '../packages/board-uno'
 import {
   capture,
+  cursorWindow,
   locateEvent,
   measure,
   precedingEdges,
@@ -29,6 +30,15 @@ test('a serial marker respects trace retention, the capture end and both scope o
   expect(locateEvent(trace, 320000, 192003, 0.01)).toEqual({ scale: 1, offset: 32003 })
   expect(locateEvent(trace, 320000, 192003, 0.01, true)).toEqual({ scale: 2, offset: 192003 })
   expect(locateEvent(trace, 320000000, 16000, 1)).toBeUndefined()
+})
+
+test('zoom keeps both ticks visible in a rolling trace and rejects clipped or unrecorded endpoints', () => {
+  const w = windowAt(400000, 320000)
+  expect(cursorWindow(w, [112239, 112095], 80000)).toEqual({ start: 192087, span: 160, end: 192247 })
+  expect(cursorWindow(w, [0, 1], 80001)).toBeUndefined()
+  const rc = windowAt(16000, 80000, true)
+  expect(cursorWindow(rc, [0, 16001], 0)).toBeUndefined()
+  expect(cursorWindow(rc, [0, 16000], 0)).toEqual({ start: 0, span: 32000, end: 16000 })
 })
 
 test('serial notes ignore clipped and unfinished lines and cannot relabel an evicted selection', () => {

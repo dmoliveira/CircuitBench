@@ -23,8 +23,10 @@ import {
   capture,
   windowAt,
   timeDivisions,
+  cursorWindow,
   locateEvent,
   type Probe,
+  type Window,
 } from '../../packages/instruments'
 import { lineNote, serialNote } from '../../packages/instruments/serial'
 import { potential } from '../../packages/electrical'
@@ -89,7 +91,8 @@ export function Instruments({
     [scale, S] = useState(preset?.msPerDiv ?? 100)
   const [monitor, Monitor] = useState(initialMonitor)
   const [edge, Edge] = useState<Trigger['edge']>('rising')
-  const [cursor, U] = useState<number[]>([]),
+  const [marks, setMarks] = useState<number[]>([]),
+    [detail, setDetail] = useState<{ cycle: number; window: Window }>(),
     [saved, V] = useState<Frame>(),
     [refs, Refs] = useState(preset?.probes?.map((p) => p[1]) ?? ['GND', 'GND']),
     [additional, Additional] = useState(() =>
@@ -101,7 +104,26 @@ export function Instruments({
     )
   const pins = channels(t)
   const digital = tab === 2
-  const window = windowAt(f.cycle, scale * 160000, preset?.anchored)
+  const base = windowAt(f.cycle, scale * 160000, preset?.anchored)
+  const zoomed = f.paused && detail?.cycle === f.cycle ? detail.window : undefined
+  const window = zoomed ?? base
+  const shift = window.start - base.start
+  const cursor = marks.map((n) => n - shift)
+  const closer =
+    f.paused && !zoomed && f.trace.length ? cursorWindow(base, marks, f.trace[0].cycle) : undefined
+  const previous = saved && windowAt(saved.cycle, base.span, preset?.anchored)
+  const comparison =
+    previous && previous.start + shift <= previous.end
+      ? {
+          start: previous.start + shift,
+          span: window.span,
+          end: Math.min(previous.end, previous.start + shift + window.span),
+        }
+      : undefined
+  function setCursors(offsets: number[]) {
+    setMarks(offsets.map((n) => n + shift))
+    if (!offsets.length) setDetail(undefined)
+  }
   const traces = [a, b, ...additional]
   const probes: Probe[] = digital
     ? traces.map((pin) => ({ pin }))
@@ -267,10 +289,10 @@ export function Instruments({
                   <Clock3 />
                   <select
                     aria-label="Time per division"
-                    value={scale}
+                    value={window.span / 160000}
                     onChange={(e) => {
                       S(+e.target.value)
-                      U([])
+                      setCursors([])
                     }}
                   >
                     {timeDivisions.map((n) => (
@@ -304,12 +326,18 @@ export function Instruments({
                 )}
               </div>
               <Scope
-                {...{ f, probes, window, saved }}
-                anchored={!!preset?.anchored}
+                {...{ f, probes, window, saved, comparison, setCursors }}
+                zoomed={!!zoomed}
+                zoom={
+                  zoomed
+                    ? () => setDetail(undefined)
+                    : closer
+                      ? () => setDetail({ cycle: f.cycle, window: closer })
+                      : undefined
+                }
                 supply={profile.logic}
                 initialChannel={preset?.channel ?? (analogue ? 0 : 1)}
                 cursors={cursor}
-                setCursors={U}
               />
             </div>
           )}
@@ -325,7 +353,8 @@ export function Instruments({
                 marker
                   ? () => {
                       S(marker.scale)
-                      U([marker.offset])
+                      setDetail(undefined)
+                      setMarks([marker.offset])
                       show(0)
                     }
                   : undefined

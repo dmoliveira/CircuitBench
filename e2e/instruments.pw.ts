@@ -37,6 +37,57 @@ test('a firmware print points to the simultaneous GPIO levels at the exact callb
 
 test.describe('touch serial monitor', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('lab 21 distinguishes startup backlog from a prompt write and zooms the same two ticks', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=21')
+    const step = page.getByTitle('Step 1 ms')
+    const toggle = page.getByRole('switch', { name: 'S1', exact: true })
+    const cursor = page.locator('.cursor')
+    for (const steps of [1, 12]) {
+      if (steps === 12) {
+        await page.getByTitle('Reset and power off').tap()
+        await expect(page.locator('.power')).toHaveText('Power off')
+        await page.getByTitle('Serial monitor').tap()
+      }
+      for (let i = 0; i < steps; i++) await step.tap()
+      await expect(page.locator('.power')).toHaveText('Paused')
+      await toggle.tap()
+      await expect(toggle).toBeChecked()
+      await step.tap()
+      await toggle.tap()
+      await expect(toggle).not.toBeChecked()
+      await page.locator('.run').tap()
+      await expect(page.locator('.terminal pre')).toHaveText('READY UP DOWN UP')
+      await page.locator('.run').tap()
+      await page.locator('.terminal pre').getByRole('button', { name: 'DOWN' }).tap()
+      await expect(
+        page.getByRole('listbox').getByRole('option', { selected: true }),
+      ).toHaveAccessibleName(/Byte 12, .*hex 44,/)
+      await page.getByRole('button', { name: 'Mark selected byte on scope' }).tap()
+      await expect(cursor).toContainText(steps === 1 ? 'D8 0.000 V' : 'D8 4.928 V')
+      await page.getByTitle('Measure from previous rising edge of D8').tap()
+      await expect(cursor).toContainText(steps === 1 ? 'Δt 10.592 ms' : 'Δt 9.00 µs')
+      await page.getByRole('button', { name: 'Log reading' }).tap()
+    }
+    const before = JSON.parse(await download(page, 'Export trace JSON'))
+    await page.getByTitle('Zoom to cursors').tap()
+    const div = page.getByLabel('Time per division')
+    await expect(div).toHaveValue('0.001')
+    await expect(cursor).toContainText('Δt 9.00 µs')
+    const zoom = JSON.parse(await download(page, 'Export trace JSON'))
+    expect(zoom.scope.spanPs).toBe('10000000')
+    expect(zoom.scope.cursorPs).toEqual(before.scope.cursorPs)
+    const [a, b] = zoom.scope.cursorPs.map(Number)
+    expect(b).toBe(zoom.serial[11].cycle * 62500)
+    expect(b - a).toBe(9e6)
+    expect(Number(zoom.scope.startPs)).toBeLessThan(a)
+    expect(Number(zoom.scope.endPs)).toBeGreaterThan(b)
+    await page.getByTitle('Restore timebase').tap()
+    await expect(div).toHaveValue('2')
+    await page.getByTitle('Lab notebook').tap()
+    await expect(page.getByLabel('Lab notes')).toHaveValue(/Δt 10.592 ms[\s\S]*Δt 9.00 µs/)
+  })
   test('Echo queues UTF-8 while paused, separates CR and LF and logs both line and byte time', async ({
     page,
   }) => {
