@@ -136,6 +136,44 @@ The same flash in simavr requested ADC0 at tick 3,278 on all 5,001 static trials
 
 [Two runs](../tools/acquisition.mjs) of the same ReadA0 image with C1 = 1 and 2 µF gave codes **187** and **98**. Scope readings rose 0.356891 V and 0.202440 V in the same 91.9375 µs interval. Both complete lines matched after five 1 ms steps. The [answer key](../docs/teaching.md#adc-practical) uses the recorded scope states at hold and result delivery. `nbformat` validated 69 cells. All 23 Python cells ran with no input files and with each browser export, independently recovering both codes from the integration grid and the hold tick.
 
+**Pages.** [1422bfb](https://github.com/dmoliveira/CircuitBench/actions/runs/49558235913) passed nine public Chromium instrument checks, including both ADC exercises. The published index linked all 22 labs. The hosted workbook matched the tested file, SHA-256 `a36c57ef87864ebf4ac2592b09d9b76ae41013379b70097498eddb57098761ec`.
+
+## Cycle 14 · Timer1 PWM
+
+**F03 · pass for the [Dial sketch](../fixtures/firmware/Dial/Dial.ino) on Uno D9.** Three independent executions of each of nine initial inputs. [Raw observations](pwm.jsonl) · [comparison](../tools/pwm.ts) · [simavr harness](../fixtures/references/pwm.c) · [SimulAVR harness](../fixtures/references/pwm.cpp). All loaded the same 2,358-byte application from ELF or HEX, SHA-256 `8b9b715dd3da40af396f2113b9cb4749fe85fcf9b19e3a9383fc545eb4024e0a`. The loader check includes initialised data. Each process starts at application reset without a bootloader. Time is in **CPU ticks at 16 MHz**, with D9 initially undriven. No prescaler synchronisation or per-edge realignment.
+
+The first column sets A0 in millivolts, AVCC = 5 V. CircuitBench solves the lab 11 potentiometer and LED load, substituting direct wires at the two exact rails. The native engines receive constant voltages and observe the PB1 output stage, without an analogue load. All three run through 400,000 ticks (25 ms), before the second call to `analogWrite`. Each JSON line includes final ADC and timer registers and `[tick, level]` pairs for D9, starting with its first drive. `uart` pairs are `[write tick, byte]` where available.
+
+| A0 (mV) | CircuitBench ADC | `sample / 4` | Expected D9 | High ticks per period |
+| ---: | ---: | ---: | --- | ---: |
+| 0 | 0 | 0 | Low | — |
+| 30 | 6 | 1 | PWM | 128 |
+| 1,262 | 258 | 64 | PWM | 8,192 |
+| 2,500 | 512 | 128 | PWM | 16,384 |
+| 2,513 | 514 | 128 | PWM | 16,384 |
+| 3,764 | 770 | 192 | PWM | 24,576 |
+| 4,970 | 1,017 | 254 | PWM | 32,512 |
+| 4,999 | 1,023 | 255 | Low then high | — |
+| 5,000 | 1,023 | 255 | Low then high | — |
+
+**Timing.** [DS40002061B](https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf) §16.9.4 and Tables 16-3/4 specify non-inverting, phase-correct 8-bit PWM: `TCCR1A = 0x81`, `TCCR1B = 3`. The counter goes up to 255 and down. A period takes `2 × 255 × 64 = 32,640` ticks; high time takes `2 × OCR1A × 64`. The [Arduino core](https://github.com/arduino/ArduinoCore-avr/blob/1.8.7/cores/arduino/wiring_analog.c#L96-L146) instead uses ordinary digital outputs at 0 and 255, leaving the compare unit disconnected.
+
+* **SimulAVR** `32985f745c237bf8dcd2718235d01c8b1fb0491d` uses the ATmega328 model with the same Timer1 mode and pin. Each `Step` clocks the hardware once; the harness avoids rounding 62.5 ns to an integer nanosecond. All 66 periods and 68 high intervals were exact. CircuitBench gave the same ordered levels and counts with interval errors of **−3 to +3 ticks** (limit ±4 ticks for instruction-boundary observation). The LED current was positive exactly when D9 was high.
+* **Phase is different.** At 2,500 mV the first rising edges were at ticks 25,792 and 25,818. Across all 140 PWM edges CircuitBench was 26–29 ticks later. SimulAVR shares a free-running divider, as described in §17.2. AVR8js 0.21.1 starts a new divider at the update callback (`TCCR1B = 3` written at 1,368, applied at 1,370). The difference is less than a prescaler interval. F03 covers period, duty and endpoint levels, not absolute phase, dynamic compare changes or other timer modes.
+* **simavr v1.7** drives both endpoint levels correctly, but has [no Timer1 mode 1 entry](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/cores/sim_megax8.h#L237-L253). It produces no PWM transitions. At 2,513 mV all three agree on ADC 514, compare 128 and both control registers, excluding ADC quantisation as the cause. At 2,500 mV simavr prints 511, consistent with [F04](#cycle-12--uno-adc-transfer-curve).
+* **Exact rail.** At 5,000 mV SimulAVR's `libsim/hwad.cpp` `ConversionUnipolar` returns 1,024 without saturation. Dial therefore requests 256 instead of taking the full-on branch. At 4,999 mV both SimulAVR and CircuitBench read 1,023 and hold D9 high after setup. At 5,000 mV the independent full-on check is simavr, which also reads 1,023. The out-of-range result is retained in the record.
+
+Reproduce with `SIMAVR` as in cycle 1, and a separate full checkout of [SimulAVR](https://git.savannah.nongnu.org/git/simulavr.git) at the revision above in `SIMULAVR`. On Apple Clang 21, rename the plain text file `include/elfio/version` to `version.txt` in that checkout to avoid shadowing the C++ `<version>` header. No changes to emulator logic.
+
+```sh
+mkdir -p build
+cmake -S "$SIMULAVR" -B "$SIMULAVR/build" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
+cmake --build "$SIMULAVR/build" --target sim_static
+c++ -std=c++11 -O2 fixtures/references/pwm.cpp -isystem "$SIMULAVR/include" "$SIMULAVR/build/libsim/libsim_static.a" -o build/pwm-simulavr
+cc -O2 fixtures/references/pwm.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(pkg-config --cflags --libs libelf) -o build/pwm-simavr
+node_modules/.bin/tsx tools/pwm.ts
+```
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

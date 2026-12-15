@@ -68,7 +68,7 @@ Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and p
 
 [![Oscilloscope measuring D9: 490.2 Hz, 50.2% duty, period 2.040 ms and high time 1.024 ms](docs/images/pwm.webp)](https://dmoliveira.github.io/CircuitBench/?lab=11)
 
-Run the [Arduino PWM dimmer](https://dmoliveira.github.io/CircuitBench/?lab=11) at the default 50% dial setting. Pause and tap **High** beneath the trace. Clear the cursors with **×**, then tap **T**. Dividing **1.024 ms** by **2.040 ms** gives **50.2%**. Can you explain the extra 0.2 percentage points?
+Run the [Arduino PWM dimmer](https://dmoliveira.github.io/CircuitBench/?lab=11) at the default 50% dial setting. Pause and tap **High** beneath the trace. Clear the cursors with **×**, then tap **T**. Dividing **1.024 ms** by **2.040 ms** gives **50.2%**. Can you explain the extra 0.2 percentage points? [Compare three emulators on the same sketch](evidence/#cycle-14--timer1-pwm).
 
 Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) to estimate the output resistance from two voltage drops. Export the scope JSON and open it in the [Python notebook](docs/CircuitBench.ipynb) to see how rounding changes the answer. [Teaching notes and answers](docs/teaching.md#oscilloscope-practical).
 

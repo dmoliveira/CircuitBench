@@ -81,6 +81,8 @@ The serial sample uses the unrounded voltage. Halfway thresholds leave a worst-c
 
 **[11 · Why 50.2%?](https://dmoliveira.github.io/CircuitBench/?lab=11)** Start with the white dial pointing straight up. Run and pause. Select **D9** below the plot. Tap **High** or **T** to place cursors at the actual transitions. Clear with × or Escape. At 50% the Uno reads 512, and the [sketch](../fixtures/firmware/Dial/Dial.ino) writes 128. Timer1 counts up to 255 and back, with one timer count every 64 CPU ticks. Predict `T = 2 × 255 × 64 / 16 MHz = 2.040 ms`. Duty is `128 / 255`, just above one half.
 
+At both dial stops, let the sketch take a fresh reading before pausing. The flat trace is intentional: the Arduino core handles 0 and 255 as digital levels. There is no measurable period. For a challenge, use the [three-engine captures](../evidence/#cycle-14--timer1-pwm) at 30 mV and 4,970 mV. Find an 8 µs high pulse in the first and an 8 µs **low** pulse in the second. Why might a display with a 10 µs sampling interval miss either pulse?
+
 | RV1 | ADC | High time | Duty |
 | ---: | ---: | ---: | ---: |
 | 0% | 0 | Steady low | 0% |
