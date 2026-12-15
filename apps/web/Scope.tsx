@@ -80,7 +80,7 @@ export function Scope({
     return { probe, points, previous, zero, gain, bipolar, range }
   })
   const { points, probe } = lanes[active]
-  const { pulse, mean, range, edges } = measure(points, w)
+  const { pulse, mean, range, edges, edgeSpan } = measure(points, w)
   const period = pulse && pulse.next - pulse.rise
   const time = (offset: number) => w.start + offset
   const recorded = w.end - w.start
@@ -245,7 +245,11 @@ export function Scope({
             )}
           </div>
         ))}
-        {!!f.cycle && end < 100 && <div className="uncaptured" style={{ left: `${end}%` }} />}
+        {!!f.cycle && end < 100 && (
+          <div className="uncaptured" style={{ left: `${end}%` }}>
+            {end < 60 && !saved && 'Not recorded'}
+          </div>
+        )}
         {clipped > 0 && (
           <div
             className="uncaptured"
@@ -328,6 +332,19 @@ export function Scope({
                 High <strong>{elapsed(pulse.fall - pulse.rise)}</strong>
               </button>
               {digital && <span>{edges} edges</span>}
+            </>
+          ) : edgeSpan ? (
+            <>
+              <span>
+                <strong>{edges} edges</strong>
+              </span>
+              <button
+                title="Mark first and last edges"
+                disabled={!f.paused}
+                onClick={() => mark(edgeSpan.map((t) => t - w.start))}
+              >
+                First → last <strong>{elapsed(edgeSpan[1] - edgeSpan[0])}</strong>
+              </button>
             </>
           ) : digital ? (
             <>

@@ -66,6 +66,9 @@ export function measure(points: Point[], w: Window) {
     covered = 0,
     edges = 0
   let rise: number | undefined, fall: number | undefined, pulse: Pulse | undefined
+  let firstEdge: number | undefined,
+    lastEdge: number | undefined,
+    irregular = false
   for (let i = 0; i < points.length; i++) {
     const { cycle, value, bit } = points[i]
     const duration = (points[i + 1]?.cycle ?? w.end) - Math.max(w.start, cycle)
@@ -78,19 +81,32 @@ export function measure(points: Point[], w: Window) {
     const was = points[i - 1]?.bit
     if (typeof bit !== 'number') {
       rise = fall = pulse = undefined
+      irregular = false
     } else if (typeof was === 'number' && was !== bit && cycle >= w.start) {
       edges++
+      firstEdge ??= cycle
+      lastEdge = cycle
       if (bit === 1) {
-        if (rise !== undefined && fall !== undefined) pulse = { rise, fall, next: cycle }
+        if (rise !== undefined && fall !== undefined) {
+          // A bouncing contact contains pulses, but is not a clock. Don't
+          // present its last two rising edges as a persistent frequency.
+          const period = cycle - rise
+          if (pulse && Math.abs(period - (pulse.next - pulse.rise)) > Math.max(6, period * 0.01))
+            irregular = true
+          pulse = { rise, fall, next: cycle }
+        }
         rise = cycle
         fall = undefined
       } else if (rise !== undefined) fall = cycle
     }
   }
+  if (pulse && w.end - pulse.next > (pulse.next - pulse.rise) * 1.05) irregular = true
   return {
     range: low <= high ? { low, high } : undefined,
     mean: covered > 0 && covered === w.end - w.start ? area / covered : undefined,
     edges,
-    pulse,
+    edgeSpan:
+      firstEdge !== undefined && lastEdge !== undefined && edges > 1 ? [firstEdge, lastEdge] : undefined,
+    pulse: irregular ? undefined : pulse,
   }
 }

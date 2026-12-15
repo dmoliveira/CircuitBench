@@ -46,6 +46,18 @@ test('a missing prefix, indeterminate bit or zero-width glitch cannot complete a
   expect(signal(data, w, 100, 50)).toContain('H300.000M400.000')
 })
 
+test('one noisy press reports seven edges over 6.36 ms rather than a fictitious clock', () => {
+  const lab = new Lab(example('bounce'), readFileSync('fixtures/firmware/ButtonLamp.hex', 'utf8'))
+  lab.advance(1600000)
+  lab.set('SW1', 1, true)
+  lab.advance(lab.cpu.cycles + 112000)
+  const w = windowAt(lab.cpu.cycles, 160000)
+  const { edges, edgeSpan, pulse } = measure(series(lab.trace, w, { pin: 'D2' }), w)
+  expect(edges).toBe(7)
+  expect((edgeSpan![1] - edgeSpan![0]) / 16000).toBeCloseTo(6.36, 3)
+  expect(pulse).toBeUndefined()
+})
+
 test('one RC step leaves the remaining four milliseconds unrecorded, including in the export', () => {
   const lab = new Lab(example('rc'), readFileSync('fixtures/firmware/ReadA0.hex', 'utf8'))
   lab.advance(16000)
