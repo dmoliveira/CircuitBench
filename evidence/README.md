@@ -107,6 +107,21 @@ This comparison checks data and order. The [simavr baud calculation](https://git
 
 All 66 notebook cells validated with `nbformat`. All 22 Python cells executed with no files, then with the eight-byte [Echo](../fixtures/firmware/Echo/Echo.ino) CSV and each lab 21 JSON export. The raw-event analysis independently recovered 10,591.6875 µs and 9.0000 µs. These are firmware-to-peripheral observations in the browser simulation; see [the teaching notes](../docs/teaching.md#serial-practical).
 
+**Pages.** [7150458](https://github.com/dmoliveira/CircuitBench/actions/runs/49553018748) passed six public Chromium checks: UTF-8 Echo, both latency trials, byte-to-scope correlation, PWM, a 1 ms RC cursor and offline recovery of the RC lesson. All 21 lesson links were present. The published notebook SHA-256 matched the repository (`55ad5d3345756c418c6c2992720c9cd4544543a3256e083c82360973dd6d6d84`).
+
+## Cycle 12 · Uno ADC transfer curve
+
+**F04 · static A0 sweep.** Load the same [ReadA0 sketch](../fixtures/firmware/ReadA0/ReadA0.ino) as ELF and HEX, at 16 MHz, application reset at zero, 5 V AVCC, no bootloader. The loaded 1,890-byte flash SHA-256 is `f8c297976ea47fe8363eb3ebf212a16d22c6096de073fe1c684a4d38fce24e0d`. For every integer millivolt from 0 to 5,000, reset the MCU and observe ADCL and ADCH after the sketch starts printing its first result. [simavr v1.7](../fixtures/references/adc.c) receives millivolts on its ADC0 IRQ. [CircuitBench](../tools/adc.ts) solves an unloaded 5 kΩ divider with one ohm of lower leg per millivolt; the endpoints are direct rail connections. The largest difference from the specified input was 8.882 × 10⁻¹⁶ V.
+
+```sh
+cc -O2 fixtures/references/adc.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(pkg-config --cflags --libs libelf) -o build/adc-ref
+node_modules/.bin/tsx tools/adc.ts
+```
+
+Both engines visited all 1,024 codes monotonically. **2,498 agreed; 2,503 differed by one count.** [First millivolt in each bin](adc-thresholds.csv) encodes both complete step functions; the script also writes all 5,001 rows to `build/adc-ramp.csv`. Code 512 starts at 2,500 mV in CircuitBench and 2,503 mV in simavr; 1023 starts at 4,996 mV and 5,000 mV respectively.
+
+The [simavr source](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_adc.c#L137-L140) multiplies by 1,023 before integer division. CircuitBench uses AVR8js's `floor(1024 × Vin / Vref)` clipped to 0…1023. [DS40002061B](https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf) §24.7 gives the 1,024 scale; §24.6.3 describes ideal transitions at half-LSB offsets. The floor convention is explicit, not a claim of ideal or physical accuracy. F04 covers monotonicity and documented boundaries for this Uno configuration only.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

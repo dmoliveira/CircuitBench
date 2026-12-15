@@ -10,7 +10,10 @@
   "acceptance": {
     "N01":"pass","N02":"pass","D01":"pass","D02":"pass",
     "A01":"pass","A02":"pass","A03":"pass",
-    "F01":"pass","F02":"pass","F03":"inconclusive","F04":"inconclusive",
+    "F01":"pass","F02":"pass","F03":"inconclusive","F04":"pass",
     "E01":"pass","E02":"inconclusive","B01":"unsupported","B02":"unsupported","R01":"pass"
+  },
+  "evidence": {
+    "F04": {"target":"uno-r3.atmega328p","scope":"A0, 5 V AVCC, static integer mV sweep after reset","level":"reference compared","reference":"simavr v1.7","difference":"2503 of 5001 results differ by one code; both monotonic with no missing codes","record":"evidence/adc-thresholds.csv"}
   }
 }
