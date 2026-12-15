@@ -141,6 +141,7 @@ function frameView(c: Circuit, name = 'Top view') {
 const narrow = () => innerWidth < 1000
 function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === key)
+  if (lesson?.contacts && board === 'uno') return 10
   if (lesson?.interrupts && board === 'uno') return 9
   if (lesson?.quadrature) return 8
   if (lesson?.i2c && board === 'uno') return 7
@@ -308,11 +309,12 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const [record, Record] = useState<Recording | undefined>(initial?.recording)
   const [trial, setTrial] = useState<LampTrial>()
   useEffect(() => {
-    if (!trial && !focus) return
+    if (!trial && !focus && tab !== 10) return
     const short = matchMedia('(max-height:600px)')
     const rotate = () => {
-      if (short.matches && (tab === 3 || tab === 4)) Big(true)
+      if (short.matches && (tab === 3 || tab === 4 || tab === 10)) Big(true)
     }
+    if (tab === 10) rotate()
     short.addEventListener('change', rotate)
     return () => short.removeEventListener('change', rotate)
   }, [trial, focus, tab])
@@ -757,6 +759,32 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     SetTimeline(replayStart(timeline, capture.initial))
     playRecording(capture, program.image)
   }
+  const buttons = c.parts.filter((p) => p.kind === 'button')
+  function testContacts(experiment: Experiment) {
+    const button = buttons[0]
+    const { events, end } = experiment.build()
+    // Release the tested switch, keep dial and latch positions, and run
+    // the new input schedule on the current revision without a wiring edit.
+    const current = withSettings(timeline, f.inputs)
+    const initial = button.setting
+      ? {
+          ...current.current,
+          parts: current.current.parts.map((p) => (p === button ? { ...p, setting: 0 } : p)),
+        }
+      : current.current
+    reset()
+    close()
+    mode('select')
+    select('')
+    View('Bench')
+    Tab(10)
+    if (narrow()) {
+      Side(false)
+      Right(false)
+    }
+    SetTimeline(replayStart(current, initial))
+    playRecording({ initial, end, events: events.map((e) => ({ ...e, id: button.id })) }, program.image)
+  }
   function playRecording(recording: Recording, image: string) {
     Record(recording)
     Run(true)
@@ -782,7 +810,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button',
           ))
       )
         return
@@ -1231,6 +1259,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         checkCircuit={checkCircuit}
         replays={() => P('notebook')}
+        contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
         probe={([positive, negative], branch, current = false) => {
           View('Bench')
           mode('select')
@@ -1363,7 +1392,24 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       {popup === 'notebook' && (
         <Modal wide close={close} title="Lab notebook">
-          <Notebook num={num} resume={lesson.key === key ? close : undefined} start={startLesson} />
+          <Notebook
+            num={num}
+            resume={lesson.key === key ? close : undefined}
+            start={startLesson}
+            contactTest={
+              lesson.contacts && c.board === 'uno'
+                ? {
+                    program: program.name,
+                    run: testContacts,
+                    unavailable: stale
+                      ? 'Rebuild or import the edited sketch before testing it.'
+                      : buttons.length !== 1
+                        ? 'Fit exactly one pushbutton to test this bench.'
+                        : undefined,
+                  }
+                : undefined
+            }
+          />
         </Modal>
       )}
       {popup === 'check' && (

@@ -12,12 +12,15 @@ export default function Notebook({
   num,
   resume,
   start,
+  contactTest,
 }: {
   num: number
   resume?: () => void
   start: (i: number, experiment?: Experiment) => void
+  contactTest?: { program: string; unavailable?: string; run: (experiment: Experiment) => void }
 }) {
   const [page, setPage] = useState(num)
+  const [reuse, setReuse] = useState(false)
   const [{ pages, temporary }, setBook] = useState(readNotebook)
   const active = useRef<HTMLButtonElement>(null)
   const lesson = lessons[page]
@@ -26,6 +29,8 @@ export default function Notebook({
   const count = pages.filter((p) => p.reviewed).length
   const hasNotes = pages.some((p) => p.text || p.reviewed)
   const returning = page === num && resume
+  const custom = returning && lesson.contacts && contactTest
+  const apply = custom && reuse && !custom.unavailable ? custom : undefined
 
   useEffect(() => {
     // The parent opens a native dialog after mount. Wait for its first
@@ -94,19 +99,38 @@ export default function Notebook({
           <section className="challenge" aria-label="Replay challenge">
             <h3>Replay challenge</h3>
             <p>{pack.prompt}</p>
+            {custom && (
+              <div className="reuseCircuit">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!apply}
+                    disabled={!!custom.unavailable}
+                    onChange={(e) => setReuse(e.target.checked)}
+                  />
+                  Use my circuit and HEX
+                </label>
+                <p>
+                  {custom.unavailable ??
+                    (apply
+                      ? `Restart ${custom.program} with this pattern. Replaces the recording and keeps your wiring and undo history.`
+                      : 'Select to test your own wiring or a different sketch.')}
+                </p>
+              </div>
+            )}
             <div className="cases">
               {pack.experiments.map((experiment) => (
                 <button
                   key={experiment.name}
                   aria-label={`Replay ${experiment.name}`}
-                  onClick={() => start(page, experiment)}
+                  onClick={() => (apply ? apply.run(experiment) : start(page, experiment))}
                 >
                   <Play aria-hidden="true" />
                   {experiment.name}
                 </button>
               ))}
             </div>
-            <p>Each replay opens a fresh circuit. Your notes stay on this page.</p>
+            <p>{!apply && 'Each replay opens a fresh circuit. '}Your notes stay on this page.</p>
             {pack.zip && pack.pdf && (
               <div className="noteFiles">
                 <a href={pack.zip}>Classroom pack (ZIP) ↓</a>

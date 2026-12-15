@@ -25,6 +25,8 @@ test.describe('lesson discovery', () => {
     await page.getByLabel('With replays').check()
     await expect(cards.getByRole('heading')).toHaveText([
       'Find the fault',
+      'Contact bounce',
+      'Debounced button',
       'Seven-segment display',
       'Polling vs interrupts',
     ])

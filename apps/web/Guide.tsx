@@ -214,6 +214,14 @@ export function Guide(props: Props) {
               <ChevronRight />
             </button>
           )}
+          {l.contacts && (
+            <button className="kv" onClick={open} title="Open contact replay challenge">
+              D2 → D8
+              <strong>
+                Try 5 replays <ChevronRight />
+              </strong>
+            </button>
+          )}
           {l.interrupts && (
             <button className="kv" onClick={open} title="Open interrupt replay challenge">
               {f.cycle ? 'D4/D5' : 'DS1 preset'} · {delay === undefined ? '—' : `${delay} ms`}

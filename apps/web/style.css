@@ -498,6 +498,33 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .irqRow{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px;font-size:12px}
 .irqRow span+span{text-align:right;color:#e5e9e4}
 .irqRow button{background:#263e3b;color:var(--mint)}
+.contactInstrument .spiWires{grid-template-rows:repeat(3,1fr);min-width:60px}
+.contactInstrument .spiWires span{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.contactInstrument .spiWires b{font-weight:500}
+.contactInstrument .spiBar label{display:flex;align-items:center;gap:6px;color:var(--mint)}
+.contactInstrument .spiBar select{font-family:var(--mono)}
+.contactInstrument .spiStamp{flex-wrap:nowrap;gap:4px}
+.contactInstrument .spiData{gap:6px}
+.contactInstrument .spiStatus{font:500 12px/1.4 'Inter Variable',sans-serif;flex-wrap:nowrap}
+.contactInstrument .spiStatus .fault{background:none;margin:0;padding:0}
+.contactInstrument .spiStatus time{color:#d9e1dc}
+.contactRow{display:grid;align-items:center;grid-template-columns:1fr 1.4fr 1fr;gap:4px;font-size:12px}
+.contactRow span:last-child,.contactRow button{justify-self:end}
+.contactRow span:first-of-type{text-align:center;color:#eff1e9}
+.contactRow span:last-child{font-size:11px}
+.contactRow button,.contactInstrument .spiStatus button{background:#263e3b;color:var(--mint);padding:4px 8px}
+@container spi (max-width:658px){
+  .contactInstrument .spiData{gap:4px}
+  .contactInstrument .spiPanels{min-height:210px}
+  .contactInstrument .spiBar strong{display:none}
+  .contactInstrument .spiBar button{flex:none}
+  .contactInstrument .spiStatus{font-size:11px}
+  .contactRow{font-size:11px}
+  .contactInstrument .spiBar label{gap:3px}
+}
+@media(pointer:coarse) and (min-height:601px){
+  .contactInstrument button,.contactInstrument select{min-height:32px}
+}
 .i2cReply{color:var(--mint);font-size:12px;padding:0 3px;white-space:nowrap}
 .i2cInstrument .spiStatus .fault{margin:0;padding:0;background:none}
 .i2cInstrument .spiBits{grid-template-columns:repeat(8,1fr) 1.35fr}
@@ -560,6 +587,7 @@ main.expanded .spiData{gap:9px}
 }
 @media(min-height:601px){
   main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(253px,30vh,335px)}
+  main:not(.expanded):not(.collapsed):has(.contactInstrument){--b:clamp(270px,30vh,335px)}
   main.expanded:has(.spiInstrument){--b:max(320px,47vh)}
   @media(max-width:690px){
     main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(365px,46vh,420px)}
@@ -830,6 +858,10 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .challenge{margin-top:17px;padding:15px 17px 8px;background:#e0eadf;border:1px solid #afc7bb;border-radius:10px}
 .notebook .challenge h3{margin:0 0 5px;color:#105a54}
 .notebook .challenge p{font-size:13px}
+.reuseCircuit{margin-top:10px;border-top:1px solid #afc7bb;padding-top:7px;overflow-wrap:anywhere}
+.reuseCircuit label{display:flex;align-items:center;gap:6px;min-height:32px;font-weight:640;color:#14544f;cursor:pointer}
+.reuseCircuit input{margin:0;width:16px;height:16px;accent-color:#17695f}
+.notebook .reuseCircuit p{font-size:12px}
 .challenge .cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px;margin:11px 0}
 .notebook .cases button:not(.run){background:#fffdf5;color:#14544f;justify-content:flex-start;min-height:42px;white-space:normal;text-align:left;border:1px solid #aec6bc}
 .notebook .cases button:hover:not(:disabled){background:#c7e6d5;color:#0b423b}
@@ -925,6 +957,10 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
   .spiInstrument{padding:3px 6px;gap:3px}
   @container spi (min-width:520px){
     .spiPanels,.i2cInstrument .spiPanels{grid-template-columns:minmax(0,1fr) minmax(273px,1fr);grid-template-rows:auto;min-height:115px}
+    .contactInstrument .spiPanels{min-height:103px;flex-basis:103px}
+    .contactInstrument .spiStatus{font-size:10.5px}
+    .contactRow span:last-child{font-size:10px}
+    .contactRow{grid-template-columns:1fr 1.25fr 1.1fr}
     .spiData,.spiCapture{padding:3px 5px;gap:2px}
     .spiWires label{font-size:10px;gap:2px}
     .spiWires select{width:48px;height:22px}
@@ -968,7 +1004,7 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   .notebook figcaption a{display:none}
-  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.challenge .cases{display:none!important}
+  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.challenge .cases,.reuseCircuit{display:none!important}
   .printNotes{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px}
   main,dialog[open],dialog[open] .notebook,dialog[open] article{display:block;position:static;width:100%;height:auto;max-height:none;overflow:visible;color:#222;background:white;box-shadow:none;border:none}
   dialog::backdrop{background:white}

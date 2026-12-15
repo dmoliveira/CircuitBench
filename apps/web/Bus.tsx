@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FileDown } from 'lucide-react'
-import type { Frame } from '../../packages/runtime'
+import type { Frame, Sample } from '../../packages/runtime'
 import { series, signal, type Window } from '../../packages/instruments'
 import { download } from './firmware'
 import { tones } from './Scope'
@@ -103,6 +103,7 @@ export function BusWave({
 
 export function TraceWave<T extends { cycle: number }>({
   f,
+  traces,
   w,
   pins,
   points,
@@ -112,6 +113,7 @@ export function TraceWave<T extends { cycle: number }>({
   conditions,
 }: {
   f: Frame
+  traces?: Record<string, Sample[]>
   w: Window
   pins: string[]
   points: T[]
@@ -164,7 +166,7 @@ export function TraceWave<T extends { cycle: number }>({
         {pins.map((pin, i) => (
           <path
             key={i}
-            d={signal(series(f.trace, w, { pin }), w, (i + 0.8) * lane, 0.6 * lane)}
+            d={signal(series(traces?.[pin] ?? f.trace, w, { pin }), w, (i + 0.8) * lane, 0.6 * lane)}
             stroke={tones[i]}
             vectorEffect="non-scaling-stroke"
             strokeWidth="1.6"

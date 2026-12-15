@@ -18,6 +18,7 @@ import {
   Timer,
   TriangleAlert,
   Clock3,
+  Waves,
 } from 'lucide-react'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import type { Frame, Trigger } from '../../packages/runtime'
@@ -50,6 +51,7 @@ import { Spi, useSpi } from './Spi'
 import { I2c, useI2c } from './I2c'
 import { Quadrature, useQuadrature } from './Quadrature'
 import { Interrupts, useInterrupts } from './Interrupts'
+import { Debounce, useDebounce } from './Debounce'
 import { markers, type Method } from '../../packages/instruments/interrupts'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
@@ -66,6 +68,7 @@ const tabs = [
   ['I²C decoder', Cable],
   ['Encoder decoder', RotateCw],
   ['Interrupts', Timer],
+  ['Debounce', Waves],
 ] as const
 type Props = {
   f: Frame
@@ -78,6 +81,7 @@ type Props = {
   issue: string
   trial?: LampTrial
   checkCircuit?: () => void
+  contacts?: boolean
   setTrial: (trial: LampTrial) => void
   replays: () => void
   chooseIssue: (id: string) => void
@@ -105,6 +109,7 @@ export function Instruments({
   issue,
   trial,
   checkCircuit,
+  contacts,
   setTrial,
   replays,
   chooseIssue,
@@ -201,6 +206,11 @@ export function Instruments({
   const i2cTab = tab === 7
   const encoderTab = tab === 8
   const interruptTab = tab === 9
+  const contactTab = tab === 10
+  const contact = useDebounce(f, contactTab)
+  const event = contact.edge
+  const contactCursor =
+    contactTab && f.paused && event?.response != null && locateEvent(f.trace, f.cycle, event.cycle, 0.01)
   const irq = useInterrupts(f, interruptTab)
   const inputCursor = f.paused && irq.edge ? locateEvent(f.trace, f.cycle, irq.edge.cycle, 2) : undefined
   const encoder = useQuadrature(f, encoderTab, c.board === 'uno')
@@ -301,6 +311,7 @@ export function Instruments({
   const sample = adcTab ? conversion(f, adcIndex) : undefined
   const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
   const loggable =
+    contactTab ||
     interruptTab ||
     adcTab ||
     spiTab ||
@@ -322,6 +333,9 @@ export function Instruments({
   function log() {
     if (diagnosis?.note) {
       logReading(diagnosis.note)
+    } else if (contactTab) {
+      if (!contact.note) return
+      logReading(contact.note)
     } else if (interruptTab) {
       if (!irq.note) return
       logReading(irq.note)
@@ -365,7 +379,9 @@ export function Instruments({
       <div className="trayNav">
         <div className="trayTabs" ref={tabStrip}>
           {tabs.map(([name, Icon], i) =>
-            (i >= 5 && i <= 7 && c.board !== 'uno') || (i === 9 && !interruptReplays) ? null : (
+            (i >= 5 && i <= 7 && c.board !== 'uno') ||
+            (i === 9 && !interruptReplays) ||
+            (i === 10 && !contacts) ? null : (
               <button
                 key={name}
                 title={name}
@@ -400,6 +416,7 @@ export function Instruments({
                 (adcTab && !sample) ||
                 (encoderTab && !encoder.note) ||
                 (interruptTab && !irq.note) ||
+                (contactTab && !contact.note) ||
                 ((spiTab || i2cTab) && !bus.note)
               }
             >
@@ -587,7 +604,18 @@ export function Instruments({
               }
             />
           )}
-          {interruptTab && interruptReplays ? (
+          {contactTab ? (
+            <Debounce
+              f={f}
+              state={contact}
+              replays={replays}
+              mark={
+                contactCursor
+                  ? () => markEdges(['D2', 'D8'], [event.cycle, event.response!], contactCursor.scale)
+                  : undefined
+              }
+            />
+          ) : interruptTab && interruptReplays ? (
             <Interrupts
               f={f}
               state={irq}

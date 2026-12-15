@@ -1,5 +1,5 @@
 import { type Example } from '../topology/examples'
-import { type Classroom, busyClass, displayClass, lampClass } from './classroom'
+import { type Classroom, busyClass, contactClass, displayClass, lampClass } from './classroom'
 export type Lesson = {
   key: Example
   name: string
@@ -17,6 +17,7 @@ export type Lesson = {
   i2c?: boolean
   quadrature?: boolean
   interrupts?: boolean
+  contacts?: boolean
   classroom?: Classroom
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
@@ -110,22 +111,29 @@ export const lessons: Lesson[] = [
   {
     key: 'bounce',
     name: 'Contact bounce',
+    contacts: true,
+    classroom: contactClass,
     level: 'Intermediate',
     question: 'Can one press become many?',
-    test: 'Expand the scope and arm ↑ D8. Run and hold Space. When the trigger stops the CPU, keep holding Space and step 1 ms seven times. Compare the D2 edges with the serial lines.',
-    why: 'The contact alternates six times over 6.36 ms. The sketch polls without debouncing. The UART can lag the actual signal.',
-    change: 'Load Debounced button and repeat with the same motion. Try a short pulse.',
+    predict: 'Count the changes you expect from pressing and releasing a mechanical pushbutton once.',
+    test: 'Compare 01 Clean and 02 Bounce in Debounce. Count the D2 and D8 changes. Select edge #7 and zoom to 10 ms. How many times did D2 fall during one press?',
+    why: 'The contact reverses six times in 6.36 ms. This sketch polls D2 and drives D8 without debouncing. The Ideal lane predicts what a stability filter would do to the measured input.',
+    change:
+      'Change Ideal hold from 0 to 0.5, 1 and 2 ms. Does D8 change? Run 02 in lab 09 to test a different sketch on the same contacts.',
     scope: { msPerDiv: 1, channel: 0 },
   },
   {
     key: 'debounce',
     name: 'Debounced button',
+    contacts: true,
+    classroom: contactClass,
     level: 'Intermediate',
     question: 'What does clean switching cost?',
-    test: 'Expand the scope and arm ↑ D8. Run and hold the button until the trigger stops the CPU. Measure the delay between the last D2 fall and the D8 rise.',
-    why: 'The program waits for a stable level for 20 ms. A pulse shorter than that may disappear completely.',
+    predict: 'Should a program that waits for 20 counts of millis() always reject a 19.5 ms press?',
+    test: 'Run 02 Bounce. Select #7, then Logic to measure the last D2 fall to D8 rise. Return to Debounce. Try 03 Short tap, 04 Double and 05 Phase test.',
+    why: 'The sketch compares integer millis() readings. The ideal filter measures continuous time in CPU ticks. Two equal pulses can cross different numbers of clock updates.',
     change:
-      'Compare event counts for the clean and noisy contact. Change the debounce interval locally and rebuild.',
+      'In 05, compare #1 and #3. Change Ideal hold to 19.5 ms and back to 20 ms. Is there any one fixed hold time that reproduces both decisions?',
     scope: { msPerDiv: 5 },
   },
   {
