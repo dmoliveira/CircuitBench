@@ -57,6 +57,7 @@ type Props = {
   mark: (id: string) => void
   moving: string
   selected: string
+  probes?: string[]
   pending: string
   kind?: Kind
   angle: number
@@ -748,6 +749,63 @@ export default function Bench(props: Props) {
               pointerEvents="none"
             />
           ))}
+        {!drag &&
+          props.probes?.map((id, i) => {
+            const pin = pose.holes[id]
+            if (!pin) return null
+            const { x, y } = xy(position(pin))
+            const colour = i ? '#242d33' : '#c53c32'
+            const other = pose.holes[props.probes![1 - i]]
+            const peer = other && xy(position(other))
+            const dx = peer && Math.abs(peer.x - x) > 1 ? Math.sign(x - peer.x) : i ? 1 : -1
+            const dy = peer && Math.abs(peer.y - y) > 1 ? Math.sign(y - peer.y) : i ? 1 : -1
+            const direction = x + dx * 65 > w || x + dx * 65 < 0 ? -dx : dx
+            const vertical = y + dy * 55 > h || y + dy * 55 < 0 ? -dy : dy
+            return (
+              <g
+                key={i}
+                className="probeTip"
+                pointerEvents="none"
+                data-probe={id}
+                transform={`translate(${x} ${y})`}
+              >
+                <circle r={Math.max(3.5, scale * 0.95)} fill="none" stroke="#fff8df" strokeWidth="3" />
+                <circle r={Math.max(3.5, scale * 0.95)} fill="none" stroke={colour} strokeWidth="1.75" />
+                <g transform={`rotate(${(Math.atan2(vertical, direction) * 180) / Math.PI})`}>
+                  <path d="M0 0L7-1.8H19V1.8H7Z" stroke="#343233" fill="#e5e5da" strokeWidth=".7" />
+                  <path d="M0 0L7-.8H11V.8H7Z" fill="#ebbb54" />
+                  <rect
+                    x="16"
+                    y="-4"
+                    width="37"
+                    height="8"
+                    rx="3.5"
+                    fill={colour}
+                    stroke="#ffffff85"
+                    strokeWidth=".8"
+                  />
+                  <path d="M20 -2H49" stroke="#ffffff6b" strokeWidth="1.1" />
+                  <path d="M22 -6V6" stroke={colour} strokeLinecap="round" strokeWidth="3.5" />
+                  <path d="M26 -3V3M30 -3V3M34 -3V3" stroke="#0004" strokeWidth="1.6" />
+                </g>
+                <g transform={`translate(${direction * 37} ${vertical * 41})`}>
+                  <rect
+                    x="-24"
+                    y="-10"
+                    width="48"
+                    height="20"
+                    rx="6"
+                    fill={colour}
+                    stroke="#fff8e6"
+                    strokeWidth="1.25"
+                  />
+                  <text y="4" textAnchor="middle" fill="white">
+                    {i ? '−' : '+'} {id}
+                  </text>
+                </g>
+              </g>
+            )
+          })}
         {drag && (
           <g pointerEvents="none">
             {pickup && fallback && (

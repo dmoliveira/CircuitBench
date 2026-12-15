@@ -282,13 +282,43 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .terminalTop{font-size:11px;color:var(--muted)}
 .terminalTop button{padding:1px 4px;font-size:11px}
 .terminal pre{margin:0;color:var(--mint);white-space:pre-wrap;flex:1;overflow:auto}
-.terminal form,.meter{display:flex;gap:10px}
+.terminal form{display:flex;gap:10px}
 .terminal input{flex:1}
 .terminal form input,.terminal form select{font-size:12px;padding:5px}
-.meter{align-items:center;justify-content:center;flex-wrap:wrap}
-.meter label{font-family:var(--mono)}
-.meter select{margin-left:8px}
-.lcd{font:500 26px var(--mono);color:var(--mint);padding:12px 17px;border:1px solid var(--line);background:#11191b;border-radius:6px}
+.probeTip{filter:drop-shadow(1px 2px 1.5px #0006);font:500 11px var(--mono)}
+.meter{container:meter/inline-size;display:grid;align-items:safe center;justify-items:center;padding:6px 12px}
+.meterFace{display:grid;grid-template-columns:minmax(210px,1fr) minmax(256px,1.1fr);align-items:center;gap:18px;width:min(100%,615px);padding:12px 17px 13px;border-radius:12px;background:linear-gradient(172deg,#eeeadd,#d5d1c5);box-shadow:inset 0 2px #fff9,inset 0 -3px #847f73,0 5px 10px #0004;color:#252e2d}
+.meterDisplay{border:4px solid #414b48;border-radius:9px;padding:9px 12px 10px;background:linear-gradient(170deg,#b4c8a9,#d1dec1);box-shadow:inset 0 2px 4px #0004,0 1px #fff;color:#192e27;font:500 11px var(--mono)}
+.meterMode{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.meterMode b{text-transform:uppercase;letter-spacing:.7px;font:700 10px 'Inter Variable',sans-serif}
+.lcd{display:block;text-align:right;font:500 clamp(24px,5.6cqw,34px)/1.25 var(--mono);letter-spacing:-.04em;margin-top:5px;white-space:nowrap}
+.meterControls{display:grid;gap:7px;min-width:0}
+.meterControls small{font-size:11px;font-weight:525;color:#505955;text-align:center}
+.meterModes,.meterInputs,.meterLead{display:flex;gap:5px;align-items:stretch}
+.meterModes button,.meterInputs button,.meterInputs select{color:#36413f;box-shadow:inset 0 1px 0 #fff,0 1px 1px #6563544d;border:1px solid #b7b6ac;border-radius:6px;font-size:12px;font-weight:650;background:#f7f4eb;padding:5px 9px}
+.meterModes button{flex:1;transition:none}
+.meterModes button:hover:not(:disabled),.meterInputs button:hover:not(:disabled),.meterInputs select:hover{color:#162b26;background:#fff}
+.meterModes button[aria-pressed=true],.meterModes button[aria-pressed=true]:hover:not(:disabled){background:#205e56;border-color:#205e56;color:#fff;box-shadow:inset 0 1px 4px #0004}
+.meterInputs button{padding:4px 7px;gap:3px}
+.meterInputs select{flex:1;font:500 13px var(--mono);min-width:0;color-scheme:light;padding:4px}
+.meterInputs option{background:white;color:#1f2b2b}
+.meterInputs svg{width:15px}
+.meterInputs .meterLead{flex:1;min-width:0;gap:0}
+.meterLead b{background:#202a30;border-radius:50%;font:600 14px/18px var(--mono);width:18px;color:white;box-shadow:inset 0 2px 4px #0006}
+.meterLead.positive b{background:#cf3d31}
+.meterLead button{border-radius:6px 0 0 6px;border-right:none;padding:5px}
+.meterLead button[aria-pressed=true]{background:#ffd483;box-shadow:inset 0 0 0 1.5px #996419}
+.meterLead select{border-radius:0 6px 6px 0}
+.meterControls :focus-visible{outline-color:#18685c;outline-offset:1px}
+@container meter (max-width:535px){
+  .meterFace{max-width:362px;grid-template-columns:100%;gap:6px;padding:7px 10px 10px}
+  .meterDisplay{display:flex;align-items:center;justify-content:space-between;padding:3px 9px;border-width:3px}
+  .lcd{font-size:24px;margin:0}.meterMode{flex-direction:column;align-items:flex-start;gap:1px}
+  .meterControls{gap:5px}.meterModes button{padding:5px}
+}
+@container meter (max-width:312px){
+  .meterLead button svg{display:none}.meterLead button{padding:5px 7px}.lcd{font-size:21px}
+}
 footer{grid-area:status;background:#171c1f;border-top:1px solid var(--line);color:#99a7ac;padding:0 18px;gap:20px;white-space:nowrap;font:500 11px var(--mono)}
 footer button{font:500 11px var(--mono);padding:3px 0}
 footer button svg{width:14px;height:14px}

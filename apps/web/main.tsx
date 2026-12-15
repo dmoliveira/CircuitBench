@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  ArrowLeftRight,
   BookOpen,
   Box,
   Cable,
@@ -69,6 +70,7 @@ import { Parts, type Choice } from './Parts'
 import { Guide, Palette, type Sweep } from './Guide'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
+import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import Schematic from './Schematic'
 import Notebook from './Notebook'
 import { firmware, sha } from './firmware'
@@ -132,7 +134,8 @@ function frameView(c: Circuit, name = 'Top view') {
   return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
-const lessonTab = (key: Example) => (key === 'serial' ? 1 : key === 'empty' ? 3 : 0)
+const lessonTab = (key: Example) =>
+  key === 'serial' ? 1 : lessons.find((l) => l.key === key)?.meter ? 3 : 0
 const initialUrl = new URL(location.href)
 const firstLab = Math.max(
   0,
@@ -220,7 +223,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const [hover, Hover] = useState(''),
     [tab, Tab] = useState(lessonTab(key)),
     [big, Big] = useState(false),
-    [probe, Probe] = useState(t.used.has('A0') ? 'A0' : profiles[c.board].input)
+    [meter, setMeter] = useState(() =>
+      initialMeter(c, lessons[num].key === key ? lessons[num].meter : undefined),
+    ),
+    [tip, setTip] = useState<Tip>('positive')
+  const paths = useMemo(() => meterPaths(c, t), [c, t])
   const [progress, Progress] = useState(0),
     [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
@@ -378,6 +385,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Angle(0)
     Moving('')
     Bends([])
+    if (v === 'probe') {
+      Tab(3)
+      setMeter({ ...meter, current: false })
+      setTip('positive')
+    }
   }
   function edit(next: Circuit) {
     if (next === c || JSON.stringify(next) === JSON.stringify(c)) return true
@@ -485,7 +497,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       return seat(p, target.pins)
     }
     if (tool === 'probe') {
-      Probe(s)
+      setMeter({ ...meter, current: false, [tip]: s })
+      setTip(tip === 'positive' ? 'negative' : 'positive')
       Tab(3)
       return true
     }
@@ -520,7 +533,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     const prog = opened?.program ?? firmware(k, next.board)
     Program(prog)
     Draft(opened?.project.source ?? prog.source)
-    Probe(next.wires.some((w) => w.pins.includes('A0')) ? 'A0' : profiles[next.board].input)
+    setMeter(initialMeter(next, lessons[i]?.key === k ? lessons[i].meter : undefined))
     move(frameView(next))
     View('Bench')
     Tab(lessonTab(k))
@@ -878,6 +891,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           <>
             <Bench
               ref={bench}
+              probes={tab === 3 && !kind && tool !== 'wire' ? meterTerminals(meter, paths) : undefined}
               {...{
                 c,
                 t,
@@ -913,7 +927,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                   {kind
                     ? `${moving ? 'Move ' + moving : 'Place ' + catalogue[kind][0]} · first lead`
                     : tool === 'probe'
-                      ? 'Select a probe point'
+                      ? `Place ${tip === 'positive' ? '+' : '−'} probe`
                       : pending
                         ? `${pending} → choose end`
                         : 'Select first socket'}
@@ -922,6 +936,13 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                   <button onClick={() => Angle((x) => (x + 1) % 4)}>Rotate {angle * 90}°</button>
                 ) : tool === 'wire' ? (
                   <Palette value={colour} pick={Colour} />
+                ) : tool === 'probe' ? (
+                  <button
+                    title="Change active probe"
+                    onClick={() => setTip(tip === 'positive' ? 'negative' : 'positive')}
+                  >
+                    <ArrowLeftRight />
+                  </button>
                 ) : null}
                 <button onClick={con}>By name</button>
                 <button title="Cancel" onClick={() => mode('select')}>
@@ -1066,13 +1087,32 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        {...{ c, f, t, tab, probe, advanced, big, select, armed }}
+        {...{ c, f, t, tab, advanced, big, select, armed }}
         hash={program.hash}
         show={(n) => {
           Tab(n)
+          if (n !== 3 && tool === 'probe') mode('select')
           if (n < 0) Big(false)
         }}
-        setProbe={Probe}
+        multimeter={{
+          meter,
+          paths,
+          select,
+          tip: tool === 'probe' ? tip : undefined,
+          change(next) {
+            if (next.current && tool === 'probe') mode('select')
+            setMeter(next)
+          },
+          place(which) {
+            View('Bench')
+            mode('probe')
+            setTip(which)
+            if (narrow()) {
+              Side(false)
+              Right(false)
+            }
+          },
+        }}
         send={(text) => post({ type: 'send', text })}
         trigger={(request) => {
           Arm(request)

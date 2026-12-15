@@ -19,7 +19,8 @@ import type { Lesson } from '../../packages/lessons'
 import { channels, vcd, capture, windowAt, type Probe } from '../../packages/instruments'
 import { potential } from '../../packages/electrical'
 import { download } from './firmware'
-import { voltage, current } from './Guide'
+import { current } from './Guide'
+import { Meter, type MeterProps } from './Meter'
 import { mix } from './branches'
 import { Scope, tones, probeName } from './Scope'
 
@@ -37,8 +38,7 @@ type Props = {
   tab: number
   show: (i: number) => void
   hash: string
-  probe: string
-  setProbe: (p: string) => void
+  multimeter: MeterProps
   send: (s: string) => void
   trigger: (request?: Trigger) => void
   armed?: Trigger
@@ -56,8 +56,7 @@ export function Instruments({
   tab,
   show,
   hash,
-  probe,
-  setProbe,
+  multimeter,
   send,
   trigger,
   armed,
@@ -73,7 +72,6 @@ export function Instruments({
     output = preset?.probes?.[1][0] ?? (analogue ? '5V' : profile.output)
   const [a, A] = useState(input),
     [b, B] = useState(output),
-    [ref, R] = useState('GND'),
     [scale, S] = useState(preset?.msPerDiv ?? 100)
   const [hex, H] = useState(false),
     [line, L] = useState(''),
@@ -100,8 +98,6 @@ export function Instruments({
   const withRefs = !digital && (big || refs.some((pin) => pin !== 'GND'))
   const opts = [...new Set([...pins, ...traces, ...refs])].map((k) => <option key={k}>{k}</option>)
   const volts = (id: string) => potential(f.reading, t, id)
-  const plus = volts(probe),
-    minus = volts(ref)
   const value = ({ pin, reference }: Probe) => {
     if (!f.cycle) return '—'
     const v = volts(pin),
@@ -301,42 +297,7 @@ export function Instruments({
               )}
             </div>
           )}
-          {tab === 3 && (
-            <div className="meter">
-              <div className="lcd">
-                {f.cycle
-                  ? plus == null || minus == null
-                    ? 'Floating'
-                    : voltage(plus - minus)
-                  : t.net(probe) === t.net(ref)
-                    ? 'Connected'
-                    : 'Open'}
-              </div>
-              <label>
-                +
-                <select
-                  value={probe}
-                  aria-label="Positive probe"
-                  onChange={(e) => setProbe(e.target.value)}
-                >
-                  {Object.keys(t.holes).map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                −
-                <select value={ref} aria-label="Negative probe" onChange={(e) => R(e.target.value)}>
-                  {Object.keys(t.holes).map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <small>
-                {f.cycle ? 'Ideal differential voltage' : 'Continuity · metal strips and jumpers'}
-              </small>
-            </div>
-          )}
+          {tab === 3 && <Meter {...multimeter} {...{ f, c, t }} />}
           {tab === 4 && (
             <div className="diagnostics">
               {f.reading.faults.map((s) => (

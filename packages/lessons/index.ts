@@ -8,6 +8,7 @@ export type Lesson = {
   test: string
   why: string
   change: string
+  meter?: { pins: [string, string]; branch?: string }
   scope?: {
     probes?: [[string, string], [string, string]]
     msPerDiv?: number
@@ -28,6 +29,7 @@ export const lessons: Lesson[] = [
   {
     key: 'empty',
     name: 'Hidden metal',
+    meter: { pins: ['a10', 'e10'] },
     level: 'Beginner',
     question: 'Which holes share a conductor?',
     test: 'With power off, use the multimeter to compare a10 with e10, then f10. Compare T+2 with T+22.',
@@ -37,6 +39,7 @@ export const lessons: Lesson[] = [
   {
     key: 'first',
     name: 'First light',
+    meter: { pins: ['d12', 'd14'], branch: 'LED1' },
     level: 'Beginner',
     question: 'Which way does current flow?',
     test: 'Run and select LED1. Record the anode and cathode voltages and current. Check R1 carries the same current.',
@@ -47,6 +50,7 @@ export const lessons: Lesson[] = [
   {
     key: 'open',
     name: 'Find the fault',
+    meter: { pins: ['a14', 'GND'], branch: 'LED1' },
     level: 'Beginner',
     question: 'Why is the LED dark when D8 is high?',
     test: 'Run and hold the switch. Use the probe on a14 and compare it with ground. Check Diagnostics.',
@@ -57,6 +61,7 @@ export const lessons: Lesson[] = [
   {
     key: 'divider',
     name: 'Voltage divider',
+    meter: { pins: ['A0', 'GND'] },
     level: 'Intermediate',
     question: 'What happens at the midpoint?',
     test: 'Read A0 with the multimeter. Compare the result with 5 × R2 / (R1 + R2). Check the ADC reading in Serial.',
@@ -67,6 +72,7 @@ export const lessons: Lesson[] = [
   {
     key: 'loaded',
     name: 'Load the divider',
+    meter: { pins: ['A0', 'GND'] },
     level: 'Intermediate',
     question: 'Will a load change the reading?',
     test: 'Measure A0. Inspect R1, R2 and R3 and sum the two branch currents.',
