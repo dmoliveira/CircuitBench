@@ -2,6 +2,8 @@ import { test, expect } from 'vitest'
 import { readFileSync as read } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Lab } from '../packages/runtime'
+import { Uno } from '../packages/board-uno'
+import { usart0Config } from 'avr8js'
 import { parseHex } from '../packages/board-uno/hex'
 import { lessonSource } from '../packages/board-c3'
 import { example } from '../packages/topology/examples'
@@ -49,6 +51,34 @@ test('serial ring eviction does not mark a complete electrical trace as truncate
   expect(frame.trace[0].cycle).toBe(0)
   expect(frame.serialPort).toBeUndefined()
   expect(lab.send('test')).toContain('output only')
+})
+
+test('overlapping Uno RX and TX interrupts preserve every byte across a sustained Echo burst', () => {
+  const lab = new Lab(example('serial'), image('Echo'))
+  lab.advance(16000)
+  const packet = 'abcdefghijklmnopqrstuvwxyz'.repeat(20)
+  expect(lab.send(packet)).toBeUndefined()
+  lab.advance(9e6)
+  expect(text(lab)).toBe(packet)
+})
+
+test('masking RX interrupts keeps unread data, disabling the receiver flushes it', () => {
+  const { cpu, uart } = new Uno(image('Echo'), () => {})
+  const { UCSRA, UCSRB, UDR, rxCompleteInterrupt } = usart0Config
+  cpu.writeData(UCSRB, 0x98)
+  uart.writeByte(65, true)
+  cpu.writeData(UCSRA, 0x40)
+  cpu.writeData(UCSRB, 0x18)
+  expect(cpu.readData(UCSRA) & 0x80).toBe(0x80)
+  expect(cpu.nextInterrupt).toBe(-1)
+  cpu.writeData(UCSRB, 0x98)
+  expect(cpu.nextInterrupt).toBe(rxCompleteInterrupt)
+  expect(cpu.readData(UDR)).toBe(65)
+  uart.writeByte(66, true)
+  cpu.writeData(UCSRB, 0x08)
+  cpu.writeData(UCSRB, 0x98)
+  expect(cpu.readData(UCSRA) & 0x80).toBe(0)
+  expect(cpu.nextInterrupt).toBe(-1)
 })
 
 test('the running ReadA0 image preserves the fixed RC sample grid and the first time constant', () => {

@@ -45,8 +45,10 @@ export class Uno {
     }
     this.adc = new AVRADC(cpu, adcConfig)
     this.uart = new AVRUSART(cpu, usart0Config, 16000000)
+    preserveUsartFlags(cpu)
     this.uart.onByteTransmit = (b) => serial(cpu.cycles, b)
     this.uart.onRxComplete = () => this.feed()
+    this.uart.onConfigurationChange = () => this.feed()
   }
   get cycles() {
     return this.cpu.cycles
@@ -106,5 +108,41 @@ export class Uno {
       avrInstruction(cpu)
       cpu.tick()
     }
+  }
+}
+
+// AVR8js 0.21.1 drops read-only flags on UCSR0A writes and clears RXC on
+// UCSR0B writes that *keep* RX enabled. HardwareSerial does both inside
+// its TX interrupt, sometimes while an RX interrupt is waiting. Preserve
+// the peripheral's other hooks and timing. DS40002061B §§20.7.6, 20.11.2–3.
+function preserveUsartFlags(cpu: CPU) {
+  const { UCSRA, UCSRB, UDR, rxCompleteInterrupt } = usart0Config
+  const RXC = 0x80,
+    TXC = 0x40,
+    RXEN = 0x10
+  const receive = {
+    address: rxCompleteInterrupt,
+    flagRegister: UCSRA,
+    flagMask: RXC,
+    enableRegister: UCSRB,
+    enableMask: 0x80,
+    constant: true,
+  }
+  const writeA = cpu.writeHooks[UCSRA]
+  cpu.writeHooks[UCSRA] = (value, old, addr, mask) => {
+    const handled = writeA(value, old, addr, mask)
+    // Bits 1:0 are writable. Of the status flags only TXC is write-one-to-clear.
+    cpu.data[UCSRA] |= old & 0xfc & ~(value & TXC)
+    return handled
+  }
+  const writeB = cpu.writeHooks[UCSRB]
+  cpu.writeHooks[UCSRB] = (value, old, addr, mask) => {
+    const unread = cpu.data[UCSRA] & RXC
+    const handled = writeB(value, old, addr, mask)
+    if (unread) {
+      if (value & RXEN) cpu.setInterruptFlag(receive)
+      else cpu.readData(UDR) // Disabling the receiver flushes its buffer.
+    }
+    return handled
   }
 }
