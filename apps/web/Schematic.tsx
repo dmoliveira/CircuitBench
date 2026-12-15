@@ -7,6 +7,7 @@ import {branches as paths} from './branches'
 import { setting } from './LiveControl'
 import { leadNames } from '../../packages/topology/placement'
 import { isDigit } from '../../packages/topology/digit'
+import { contacts } from '../../packages/topology/encoder'
 
 // Each row terminates in net labels rather than ambiguous crossing lines.
 export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pick:(id:string)=>void}){
@@ -41,8 +42,9 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
         })}
       </g>)}
       {branches.map(({p,from,to,i,id,label:channel,value},j)=>{
-        const closed=setting(p,f)&(1<<i)
-        const symbol=p.kind==='button'||p.kind==='toggle'||p.kind==='dip'?`M270 0h12m0 0 53 ${closed?0:-20}M335 0h15`:
+        const valueNow=setting(p,f)
+        const closed=(p.kind==='encoder'?contacts(valueNow):valueNow)&(1<<i)
+        const symbol=['button','toggle','dip','encoder'].includes(p.kind)?`M270 0h12m0 0 53 ${closed?0:-20}M335 0h15`:
           p.kind==='capacitor'?'M270 0h34m0-18v36m12-36v36m0-18h34':
           (isDigit(p.kind)||['led','diode','rgb'].includes(p.kind))?'M270 0h26v-15l28 15-28 15V0m28-15v30m0-15h26':
           'M270 0h9l5-10 10 20 10-20 10 20 10-20 10 20 6-10h10'

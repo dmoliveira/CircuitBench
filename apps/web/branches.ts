@@ -23,6 +23,8 @@ export function branches(p: Part, input = p.setting) {
       return [path(p.pins[5], p.id, '', 'SDA sink')]
     case 'dip':
       return [path(a, b, '', 'Switch 1'), path(c, d, 'B', 'Switch 2')]
+    case 'encoder':
+      return [path(a, b, '', 'A → COM'), path(c, b, 'B', 'B → COM')]
     case 'rgb': {
       const [red, green, blue] = rgbKnees(p.value)
       return [path(a, b, '', 'Red', red), path(c, b, 'G', 'Green', green), path(d, b, 'B', 'Blue', blue)]

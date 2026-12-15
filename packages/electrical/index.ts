@@ -1,5 +1,6 @@
 import { type Board, type Circuit, type Part, type Topology, profiles } from '../topology'
 import { displayPaths, isDigit, displayLegs } from '../topology/digit'
+import { contacts } from '../topology/encoder'
 
 export type Level = 0 | 1 | 'X' | 'Z'
 export type Driver = 0 | 1 | 'pull' | 'Z' | 'open'
@@ -48,6 +49,12 @@ function resistivePaths(
       if ((x ?? 0) & 1) branch(id, a, b, value)
       if ((x ?? 0) & 2) branch(id + 'B', d, e, value)
       break
+    case 'encoder': {
+      const mask = contacts(x)
+      if (mask & 1) branch(id, a, b, value)
+      if (mask & 2) branch(id + 'B', d, b, value)
+      break
+    }
     case 'pot': {
       const [first, second] = segments(value, x)
       branch(id, a, b, first)
@@ -208,7 +215,21 @@ export function solve(
       } else output(part.pins[5], outputs?.[id] ?? 'Z', id)
       continue
     }
-    if (kind === 'dip') {
+    if (kind === 'encoder') {
+      if (net(a) === net(d)) faults.push(`${id} · A and B share a net. Direction is ambiguous.`)
+      if (net(a) === net(b) || net(d) === net(b))
+        faults.push(`${id} · A contact is bypassed. Use separate strips for A, COM and B.`)
+      // A floating common can appear high through either closed contact.
+      // Diagnose isolated leads from connectivity, independently of phase.
+      for (const [i, pin] of part.pins.entries()) {
+        const n = net(pin)
+        if (
+          !t.groups[n].some((k) => t.holes[k].header) &&
+          !c.parts.some((other) => other !== part && other.pins.some((k) => net(k) === n))
+        )
+          faults.push(`${id} · Open ${['A', 'COM', 'B'][i]} at ${pin}. Check the jumper.`)
+      }
+    } else if (kind === 'dip') {
       if (net(a) === net(b)) faults.push(`${id}.1 · Same strip. Switch 1 is bypassed.`)
       if (net(d) === net(e)) faults.push(`${id}.2 · Same strip. Switch 2 is bypassed.`)
     } else if (net(a) === net(kind === 'button' ? d : b))
@@ -270,7 +291,7 @@ export function solve(
         continue
       }
       amps[p.id] = 0
-      if (p.kind === 'dip' || p.kind === 'rgb') amps[p.id + 'B'] = 0
+      if (p.kind === 'dip' || p.kind === 'rgb' || p.kind === 'encoder') amps[p.id + 'B'] = 0
       if (p.kind === 'rgb') amps[p.id + 'G'] = 0
     }
     for (const { id, a, b, g, offset } of all) {

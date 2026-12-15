@@ -390,6 +390,34 @@ for a,b in zip(cases[::2], cases[1::2]):
         print("Matching electrical timestamps:", times(left) == times(right))
     elif not path.exists():
         print("Optional: compare", a, "with", b, "or export lab 26 as circuitbench.json.")`,
+  `# Lab 27 · infer direction from measured A/B levels. Four net steps per click.
+import csv, pathlib
+ring = ["11", "01", "00", "10"]
+def increment(before, after):
+    distance = (ring.index(after) - ring.index(before)) % 4
+    return [0, 1, None, -1][distance]
+
+for levels in (ring + ["11"], ["11"] + ring[::-1], ["11", "00"]):
+    print(" → ".join(levels), [increment(a,b) for a,b in zip(levels, levels[1:])])
+
+path = pathlib.Path("encoder.csv")
+if path.exists():
+    with path.open(newline="") as file:
+        edges = list(csv.DictReader(file))
+    net = ambiguous = falls = 0
+    for edge in edges:
+        change = increment(edge["from_a"]+edge["from_b"], edge["to_a"]+edge["to_b"])
+        falls += edge["from_a"] == "1" and edge["to_a"] == "0"
+        ambiguous += change is None
+        net += change or 0
+        if str(change if change is not None else "SKIP") != edge["delta"] or net != int(edge["net_quarters"]):
+            print("Check tick", edge["tick"])
+    print(len(edges), "retained transitions;", falls, "A falls;", ambiguous, "ambiguous")
+    print("Net observed steps:", net, "equivalent to", net/4, "clicks")
+    if ambiguous or any(e["clipped"] == "1" for e in edges):
+        print("Incomplete motion: compare only observed steps, not absolute position.")
+else:
+    print("Save encoder.csv here. With bounce on, compare Raw and 1 ms stable exports.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

@@ -6,6 +6,7 @@ export type Command =
   | { type: 'edit'; c: Circuit }
   | { type: 'set'; id: string; value: number; bounce?: boolean }
   | { type: 'contact'; id: string; bit: number; closed?: boolean }
+  | { type: 'turn'; id: string; quarters: number; bounce: boolean }
   | { type: 'send'; text: string }
   | { type: 'speed'; speed: number }
   | { type: 'trigger'; request?: Trigger }
@@ -109,6 +110,14 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         run = false
         if (lab.advance(lab.cpu.cycles + cmd.cycles, trigger)) return stopOnEdge()
         break
+      case 'turn': {
+        const end = lab.turn(cmd.id, cmd.quarters, cmd.bounce)
+        if (!end) return publish({ notice: 'Turn queue full. Let the encoder finish this revolution.' })
+        // A paused turn is a bounded step, leaving 4 ms for the last
+        // contact to settle and the sketch to respond. Triggers still win.
+        if (!run && lab.advance(end, trigger)) return stopOnEdge()
+        break
+      }
       case 'set':
       case 'contact': {
         // A user can drive an input edge between CPU time slices.

@@ -1,5 +1,6 @@
 import fixture from '../../fixtures/circuits/button.json'
 import { isDigit } from './digit'
+import { positions } from './encoder'
 
 export type Board = 'uno' | 'c3'
 export const catalogue = {
@@ -8,6 +9,7 @@ export const catalogue = {
   button: ['Pushbutton', 'SW', 0.1, 'Ω', 4],
   capacitor: ['Capacitor', 'C', 1, 'µF', 2],
   pot: ['Potentiometer', 'RV', 10000, 'Ω', 3],
+  encoder: ['Rotary encoder', 'ENC', 0.1, 'Ω', 3],
   toggle: ['Toggle switch', 'S', 0.1, 'Ω', 2],
   ldr: ['Photoresistor', 'LDR', 10000, 'Ω', 2],
   ntc: ['Thermistor', 'NTC', 10000, 'Ω', 2],
@@ -179,6 +181,9 @@ export function compile(c: Circuit) {
       p.pins.some((id) => holes[id].header) ||
       !Number.isFinite(p.value) ||
       !validValue(p.kind, p.value) ||
+      (p.kind === 'encoder' &&
+        p.setting !== undefined &&
+        (!Number.isInteger(p.setting) || p.setting < 0 || p.setting >= positions)) ||
       (p.setting !== undefined && (!Number.isFinite(p.setting) || Math.abs(p.setting) > 1e5))
     )
       throw Error(`Invalid ${p.id} footprint or value`)
@@ -216,7 +221,7 @@ export function component(c: Circuit, kind: Kind): Part {
       ? ['f11', 'f12', 'f13', 'f14', 'e14', 'e13', 'e12', 'e11']
       : kind === 'button' || kind === 'dip'
         ? ['e11', 'f11', 'e14', 'f14']
-        : kind === 'pot'
+        : kind === 'pot' || kind === 'encoder'
           ? ['e11', 'e13', 'e15']
           : kind === 'rgb'
             ? ['e11', 'e12', 'e13', 'e14']

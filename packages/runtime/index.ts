@@ -4,6 +4,7 @@ import { TeachingC3 } from '../board-c3'
 import { CB8, type ShiftStatus } from '../electrical/cb8'
 import { CBT, type ThermometerStatus } from '../electrical/cbt'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
+import { brush, chatterUs, phaseTicks, positions } from '../topology/encoder'
 import {
   blank,
   solve,
@@ -94,6 +95,7 @@ export class Lab {
   serialDropped = 0
   serialFormats: SerialFormat[] = []
   events: Stimulus[] = []
+  private turns = new Map<string, Stimulus>()
   log: Stimulus[] = []
   replayable = true
   gap = false
@@ -161,6 +163,7 @@ export class Lab {
     }
     this.inputs = inputs
     this.events = []
+    this.turns.clear()
     this.energy = {}
     this.lastFrame = this.time = this.chargeAt = this.cpu.cycles
     // Record a boundary even when the only change is a removed branch.
@@ -248,6 +251,7 @@ export class Lab {
   }
   set(id: string, value: number, bounce = false) {
     this.events = this.events.filter((e) => e.id !== id)
+    this.turns.delete(id)
     if (this.cap && this.cpu.cycles > this.chargeAt) this.resolve()
     this.apply(id, value)
     if (bounce)
@@ -255,6 +259,38 @@ export class Lab {
         this.events.push({ id, value: i % 2 ? value : 1 - value, cycle: this.cpu.cycles + us * 16 })
     this.events.sort((a, b) => a.cycle - b.cycle)
     this.resolve()
+  }
+  // Queue relative motion against the last requested brush step. Pointer
+  // updates can be much faster than a frame, particularly in slow motion.
+  // Log only the transitions actually reached, including contact chatter.
+  turn(id: string, quarters: number, bounce = false) {
+    if (
+      !Number.isInteger(quarters) ||
+      !quarters ||
+      Math.abs(quarters) > positions ||
+      !this.c.parts.some((p) => p.id === id && p.kind === 'encoder')
+    )
+      return
+    const now = this.cpu.cycles
+    const tail = this.turns.get(id)
+    let cycle = Math.max(now, tail?.cycle ?? 0)
+    let value = tail?.value ?? this.inputs[id] ?? 0
+    if (cycle + Math.abs(quarters) * phaseTicks > now + positions * phaseTicks) return
+    // Taking over a recording supersedes that device's future replay events.
+    if (!tail) this.events = this.events.filter((e) => e.id !== id)
+    for (let n = 0; n < Math.abs(quarters); n++) {
+      const before = value
+      value = brush(before + Math.sign(quarters))
+      cycle += phaseTicks
+      this.events.push({ id, cycle, value })
+      if (bounce)
+        chatterUs.forEach((us, i) => {
+          this.events.push({ id, cycle: cycle + us * 16, value: i % 2 ? value : before })
+        })
+    }
+    this.turns.set(id, { id, cycle, value })
+    this.events.sort((a, b) => a.cycle - b.cycle)
+    return cycle + phaseTicks
   }
   // Different DIP sliders can arrive before the next display frame. Apply
   // each operation against the worker's actual bits, then log the full mask.

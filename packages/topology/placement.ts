@@ -98,6 +98,8 @@ export function leadNames(kind: Part['kind']) {
       return ['R +', 'K −', 'G +', 'B +']
     case 'pot':
       return ['1', 'W', '3']
+    case 'encoder':
+      return ['A', 'COM', 'B']
     case 'button':
       return ['A1', 'A2', 'B1', 'B2']
     case 'dip':

@@ -96,6 +96,7 @@ export function centre(p: Part, holes: Record<string, Socket>): Point {
     diode: 8,
     button: 11,
     pot: 12,
+    encoder: 17,
     ldr: 8,
     ntc: 11,
     capacitor: 12,

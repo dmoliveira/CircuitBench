@@ -14,6 +14,7 @@ export type Lesson = {
   adc?: boolean
   spi?: boolean
   i2c?: boolean
+  quadrature?: boolean
   classroom?: Classroom
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
@@ -364,6 +365,29 @@ export const lessons: Lesson[] = [
       ],
       logic: ['A2', 'A1', 'A0', 'D4', 'D5', 'A3'],
       msPerDiv: 5,
+    },
+  },
+  {
+    key: 'turns',
+    name: 'Rotary encoder',
+    level: 'Explore',
+    quadrature: true,
+    question: 'How can two switches tell which way you turned?',
+    predict:
+      'Both pins start high. If A falls before B on a clockwise turn, what will fall first on the way back?',
+    test: 'Step 1 ms, then choose CW in the guide. Read A and B from left to right in Encoder. Check Serial for CW 1. Try CCW: does the LED return to its starting state?',
+    why: 'A click passes through four pairs of levels. Clockwise gives 11 → 01 → 00 → 10 → 11. Counterclockwise visits them in reverse. The sketch waits for 1 ms of stability and counts four net steps. The LED lights on odd counts.',
+    change:
+      'Enable Bounce and turn once. Compare Raw with 1 ms stable. Inspect ENC1, swap D2 and D3, then turn the same way. Which changed: the contacts, the code or the order at the pins?',
+    meter: { pins: ['e8', 'e10'], branch: 'ENC1' },
+    scope: {
+      probes: [
+        ['D2', 'GND'],
+        ['D3', 'GND'],
+      ],
+      logic: ['D8', 'e8', 'e10', 'e12', 'e24', 'e26'],
+      msPerDiv: 5,
+      channel: 0,
     },
   },
 ]

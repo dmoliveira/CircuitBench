@@ -26,6 +26,7 @@ export const examples = {
   shift: 'SPI shift register',
   thermometer: 'I²C thermometer',
   hexDial: 'Hex display',
+  turns: 'Rotary encoder',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -57,6 +58,40 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
+  if (key === 'turns') {
+    c.parts = [
+      part('ENC1', 'encoder', 0.1, 'e8', 'e10', 'e12'),
+      part('R1', 'resistor', 1000, 'c18', 'c24'),
+      part('LED1', 'led', 2, 'e24', 'e26'),
+    ]
+    c.wires = []
+    w('D2', 'a8', '#ffae39', [
+      [-10, -25],
+      [11, -25],
+      [22, -21],
+    ])
+    w('D3', 'a12', '#53bffa', [
+      [-14, -30],
+      [19, -30],
+      [34, -23],
+    ])
+    w('GND', 'a10', '#394452', [
+      [-39, -35],
+      [11, -35],
+      [27, -26],
+    ])
+    w('D8', 'a18', '#ed5343', [
+      [-28, -39],
+      [29, -39],
+      [50, -27],
+    ])
+    w('d26', 'f26', '#394452')
+    w('GND2', 'j26', '#394452', [
+      [-23, 37],
+      [51, 37],
+      [70, 26],
+    ])
+  }
   if (key === 'hexDial') {
     // Pin order is e d COM c dp / b a COM f g. Both banks of four
     // resistors sit outside the lens, one current limiter per die.

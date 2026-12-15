@@ -5,6 +5,7 @@ import type { Stimulus } from '../runtime'
 import { parseHex } from '../board-uno/hex'
 import { TeachingC3 } from '../board-c3'
 import { lessons } from '../lessons'
+import { positions } from '../topology/encoder'
 
 export type Project = {
   schema: 1 | 2
@@ -33,6 +34,7 @@ const controls: Partial<Record<Kind, [number, number]>> = {
   button: [0, 1],
   toggle: [0, 1],
   dip: [0, 3],
+  encoder: [0, positions - 1],
   pot: [0, 100],
   ntc: [-30, 110],
   cbt: [-30, 110],
