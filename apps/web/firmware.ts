@@ -29,6 +29,7 @@ const programs: Partial<Record<Example, keyof typeof manifest>> = {
   thermometer: 'ThermoBus',
   hexDial: 'HexDial',
   turns: 'CountTurns',
+  busy: 'BusyTurns',
   serial: 'Echo',
   mixer: 'ColourMixer',
   driver: 'ColourMixer',

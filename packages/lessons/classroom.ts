@@ -1,5 +1,6 @@
 import type { Project } from '../schema/project'
 import { displayCommon, example } from '../topology/examples'
+import { chatterUs, phaseTicks } from '../topology/encoder'
 
 export type Experiment = {
   name: string
@@ -8,8 +9,8 @@ export type Experiment = {
 export type Classroom = {
   prompt: string
   experiments: Experiment[]
-  zip: string
-  pdf: string
+  zip?: string
+  pdf?: string
 }
 
 // Recorded control changes, in Uno ticks. Never substitute the expected
@@ -51,4 +52,41 @@ export const displayClass: Classroom = {
   ],
   zip: `${release}-Classroom.zip`,
   pdf: `${release}.pdf`,
+}
+
+// Same brush deadlines across runs, even when the DIP setting changes the
+// executing instructions. The longer 12 ms experiment starts its first edge
+// at 4 ms so that the foreground reads every third phase for three clicks.
+function busy(name: string, mask: number, bounce = false, open = false): Experiment {
+  return {
+    name,
+    build() {
+      const circuit = example('busy')
+      circuit.parts.find((p) => p.id === 'DS1')!.setting = mask
+      if (open) circuit.wires = circuit.wires.filter((w) => w.id !== 'W8')
+      const long = mask === 3
+      const events = Array.from({ length: long ? 12 : 4 }, (_, i) => {
+        const cycle = (long ? 0 : 16000) + (i + 1) * phaseTicks
+        return (bounce ? [0, ...chatterUs] : [0]).map((us, j) => ({
+          id: 'ENC1',
+          cycle: cycle + us * 16,
+          value: i + 1 - (j % 2),
+        }))
+      }).flat()
+      return { circuit, events, end: (long ? 60 : 32) * 16000 }
+    },
+  }
+}
+
+export const busyClass: Classroom = {
+  prompt:
+    'Compare 01 and 02. Only the loop delay changes. Which input changes get a marker on D10 and D11? Try 03 and 04 to catch a skipped state and a reversal. In 05 look for bounce. In 06 both counts agree, so why is the green LED dark?',
+  experiments: [
+    busy('01 Busy · 18 ms', 0),
+    busy('02 Quick · 1 ms', 1),
+    busy('03 Skip · 8 ms', 2),
+    busy('04 Alias · 12 ms', 3),
+    busy('05 Bounce · 1 ms', 1, true),
+    busy('06 Dark LED · 1 ms', 1, false, true),
+  ],
 }

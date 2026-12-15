@@ -9,7 +9,7 @@ const entries = lessons
   .map(
     (l, i) => `<article><small>LAB ${index(i)} · ${l.level}</small>
 <h2>${l.name}</h2><strong>${l.question}</strong>${l.predict ? `<p>${l.predict}</p>` : ''}<p>${l.test}</p>
-${l.classroom ? `<p><a href="../?lab=${i + 1}#notebook">Try the replay challenge</a><br><a href="${l.classroom.zip}">Classroom ZIP</a> · <a href="${l.classroom.pdf}">Worksheet &amp; key (PDF)</a></p>` : ''}
+${l.classroom ? `<p><a href="../?lab=${i + 1}#notebook">Try the replay challenge</a>${l.classroom.zip && l.classroom.pdf ? `<br><a href="${l.classroom.zip}">Classroom ZIP</a> · <a href="${l.classroom.pdf}">Worksheet &amp; key (PDF)</a>` : ''}</p>` : ''}
 <details><summary>Explain the reading</summary><p>${l.why}</p><p>${l.change}</p></details>
 <a href="../?lab=${i + 1}">Open simulation →</a></article>`,
   )
@@ -418,6 +418,38 @@ if path.exists():
         print("Incomplete motion: compare only observed steps, not absolute position.")
 else:
     print("Save encoder.csv here. With bounce on, compare Raw and 1 ms stable exports.")`,
+  `# Lab 28 · test for aliasing and measure edge-to-marker delay.
+import csv, pathlib, statistics
+ring = ["11", "01", "00", "10"]
+for stride in (1, 2, 3, 4):
+    print("Sample every", stride, "changes:", " → ".join(ring[i*stride%4] for i in range(5)))
+
+def compare_markers(rows):
+    # One interval per input change. The last ends at the capture boundary.
+    for method in ("poll", "isr"):
+        delays = []
+        for row in rows:
+            if row[method+"_status"] != "observed":
+                continue
+            start, stop = int(row["edge_tick"]), int(row["until_tick"])
+            marker = int(row[method+"_tick"])
+            assert start < marker <= stop and (marker < stop or row["boundary"] == "end")
+            assert marker-start == int(row[method+"_delay_ticks"])
+            delays.append((marker-start)/16)
+        print(method.upper(), len(delays), "of", len(rows), "intervals with one clear marker")
+        if delays:
+            print("  min, median, max (µs):", min(delays), statistics.median(delays), max(delays))
+    if any(r["clipped"]=="1" or int(r["gaps_before"]) or r["boundary"]=="gap" for r in rows):
+        print("Incomplete trace: use only the retained intervals.")
+    print("No marker by the end of a recording does not rule out a later response.")
+
+path = pathlib.Path("interrupts.csv")
+if path.exists():
+    with path.open(newline="") as file:
+        intervals = list(csv.DictReader(file))
+    compare_markers(intervals)
+else:
+    print("Export interrupts.csv from lab 28. Try 01 Busy and 02 Quick before 04 Alias.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -430,7 +462,10 @@ lessons.forEach((l, i) =>
     md(
       `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}` +
         (l.classroom
-          ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook) · [Classroom ZIP](${l.classroom.zip}) · [Worksheet and key (PDF)](${l.classroom.pdf})\n\n${l.classroom.prompt} Put the extracted \`traces\` folder next to this notebook to compare each pair below.`
+          ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook)` +
+            (l.classroom.zip && l.classroom.pdf
+              ? ` · [Classroom ZIP](${l.classroom.zip}) · [Worksheet and key (PDF)](${l.classroom.pdf})\n\n${l.classroom.prompt} Put the extracted \`traces\` folder next to this notebook to compare each pair below.`
+              : `\n\n${l.classroom.prompt}`)
           : ''),
     ),
     code(computations[i]),

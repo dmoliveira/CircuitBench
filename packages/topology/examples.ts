@@ -27,6 +27,7 @@ export const examples = {
   thermometer: 'I²C thermometer',
   hexDial: 'Hex display',
   turns: 'Rotary encoder',
+  busy: 'Polling vs interrupts',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -58,7 +59,7 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
-  if (key === 'turns') {
+  if (key === 'turns' || key === 'busy') {
     c.parts = [
       part('ENC1', 'encoder', 0.1, 'e8', 'e10', 'e12'),
       part('R1', 'resistor', 1000, 'c18', 'c24'),
@@ -85,12 +86,44 @@ export function example(key: Example): Circuit {
       [29, -39],
       [50, -27],
     ])
-    w('d26', 'f26', '#394452')
+    if (key === 'busy')
+      w('c26', 'h26', '#394452', [
+        [81, -10],
+        [81, 10],
+      ])
+    else w('d26', 'f26', '#394452')
     w('GND2', 'j26', '#394452', [
       [-23, 37],
       [51, 37],
       [70, 26],
     ])
+    if (key === 'busy') {
+      // Two independent LED paths, one on each side of the centre gap.
+      c.parts.push(
+        part('R2', 'resistor', 1000, 'i16', 'i24'),
+        { ...part('LED2', 'led', 2.9, 'f24', 'f26'), colour: '#17c98a' },
+        part('DS1', 'dip', 0.1, 'e3', 'f3', 'e6', 'f6'),
+      )
+      w('D9', 'a16', '#2bba89', [
+        [-33, -43],
+        [32, -43],
+        [44, -29],
+      ])
+      w('e16', 'f16', '#2bba89')
+      w('D4', 'a3', '#b994ed', [
+        [-17, -19],
+        [6, -19],
+      ])
+      w('D5', 'a6', '#eb88bf', [
+        [-21, -22],
+        [10, -22],
+      ])
+      w('j3', 'j6', '#394452')
+      w('GND3', 'i3', '#394452', [
+        [-13, 30],
+        [8, 25],
+      ])
+    }
   }
   if (key === 'hexDial') {
     // Pin order is e d COM c dp / b a COM f g. Both banks of four

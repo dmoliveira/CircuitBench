@@ -106,10 +106,12 @@ export default function Notebook({
               ))}
             </div>
             <p>Each replay opens a fresh circuit. Your notes stay on this page.</p>
-            <div className="noteFiles">
-              <a href={pack.zip}>Classroom pack (ZIP) ↓</a>
-              <a href={pack.pdf}>Worksheet &amp; key (PDF) ↓</a>
-            </div>
+            {pack.zip && pack.pdf && (
+              <div className="noteFiles">
+                <a href={pack.zip}>Classroom pack (ZIP) ↓</a>
+                <a href={pack.pdf}>Worksheet &amp; key (PDF) ↓</a>
+              </div>
+            )}
           </section>
         )}
         <details>

@@ -1,5 +1,5 @@
 import { type Example } from '../topology/examples'
-import { type Classroom, displayClass } from './classroom'
+import { type Classroom, busyClass, displayClass } from './classroom'
 export type Lesson = {
   key: Example
   name: string
@@ -15,6 +15,7 @@ export type Lesson = {
   spi?: boolean
   i2c?: boolean
   quadrature?: boolean
+  interrupts?: boolean
   classroom?: Classroom
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
@@ -386,6 +387,30 @@ export const lessons: Lesson[] = [
         ['D3', 'GND'],
       ],
       logic: ['D8', 'e8', 'e10', 'e12', 'e24', 'e26'],
+      msPerDiv: 5,
+      channel: 0,
+    },
+  },
+  {
+    key: 'busy',
+    name: 'Polling vs interrupts',
+    level: 'Advanced',
+    interrupts: true,
+    classroom: busyClass,
+    question: 'Can the Uno miss a whole click?',
+    predict:
+      'The encoder changes every 4 ms. The main loop waits 18 ms between reads. Which will notice a click: the loop or the interrupt handler?',
+    test: 'Step 1 ms, then tap CW once. Compare Poll and ISR in Interrupts. Pick an edge and open its ISR delay in Logic. Check Serial for P (polled) and I (interrupt) quarter-steps.',
+    why: 'A whole click fits between two reads of the same level. D12 toggles at every poll. When the pair changes, the loop toggles D10 and the interrupt service routine (ISR) toggles D11. Only the ISR can run during delay(). Red and green show odd whole clicks counted by each method.',
+    change:
+      'Reset, close only DS1.1 to request 1 ms and repeat. Try the 12 ms replay. How can sampling a clockwise turn make it look as if the knob went backwards?',
+    meter: { pins: ['f24', 'f26'], branch: 'LED2' },
+    scope: {
+      probes: [
+        ['D2', 'GND'],
+        ['D3', 'GND'],
+      ],
+      logic: ['D10', 'D11', 'D12', 'D8', 'D9', 'D4'],
       msPerDiv: 5,
       channel: 0,
     },
