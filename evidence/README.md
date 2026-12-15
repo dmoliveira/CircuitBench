@@ -367,6 +367,23 @@ node_modules/.bin/tsx tools/lamp.ts
 node tools/lamp-chart.mjs
 ```
 
+## Cycle 23 · Contact timing
+
+[Ten cold boots](contacts.json) compare the same [five switch schedules](../packages/lessons/classroom.ts) under `ButtonLamp` and `Debounce`. The [comparison](../tools/contacts.ts) verifies the HEX and ELF hashes, compares the loaded flash byte for byte, and gives [simavr v1.7](../fixtures/references/uno.c) only the end tick and each requested D2 level and tick. Both engines independently apply the deadlines. Signal lists include initial levels; change counts exclude them.
+
+* The 124 D2 changes were applied 0–4 ticks after their deadlines. **All 72 D8 changes** agreed in direction and preceding D2 edge number. The 450 UART bytes agreed in order. Timestamps are retained separately. The largest delay difference was **130 ticks (8.125 µs)**: edge 4 of raw 03 and 04 took 78 ticks in AVR8js and 208 in simavr. For `Debounce` the largest difference was 69 ticks.
+* **05 Phase test:** both 19.5 ms requests last exactly 312,000 ticks in AVR8js. They last 312,001 and 311,999 ticks in simavr. Both engines accept only the first. Its D8 rise is at 771,792 vs 771,744. Neither engine establishes physical switch timing.
+* **Where the counts come from.** An additional AVR8js run locates `loop::changed`, `loop::stable` and `timer0_millis` from the matching ELF and reads SRAM at instruction boundaries. The saved clock values are **28 → 48** and **89 → 108**. The first `stable` change occurs at tick 771,751, 41 ticks before D8 rises. This stepped observation reproduces the original electrical, input and UART logs exactly. The browser instrument does not read SRAM.
+* **Browser.** [Interaction checks](../e2e/debounce.pw.ts) cover Logic cursors, hold sweeps, offline touch controls, notes, an imported application, an open return and Undo. In a 390 px offline browser, exporting, importing and replaying all ten `.cbench` projects reproduced **302,506 bytes** of trace JSON and interval CSV without a difference.
+
+```sh
+# Use the pinned SIMAVR checkout from cycle 1, with avr-nm on PATH
+# or AVR_BIN set to its containing directory. Run from the repository root.
+mkdir -p build
+cc -O2 fixtures/references/uno.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(pkg-config --cflags --libs libelf) -o build/contact-ref
+node_modules/.bin/tsx tools/contacts.ts
+```
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
