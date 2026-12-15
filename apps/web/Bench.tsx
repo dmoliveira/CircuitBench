@@ -876,8 +876,14 @@ export default function Bench(props: Props) {
             const peer = other && xy(position(other))
             const dx = peer && Math.abs(peer.x - x) > 1 ? Math.sign(x - peer.x) : i ? 1 : -1
             const dy = peer && Math.abs(peer.y - y) > 1 ? Math.sign(y - peer.y) : i ? 1 : -1
-            const direction = x + dx * 65 > w || x + dx * 65 < 0 ? -dx : dx
+            const short = h < 290
+            const reach = short ? 84 : 65
+            const direction = x + dx * reach > w || x + dx * reach < 0 ? -dx : dx
             const vertical = y + dy * 55 > h || y + dy * 55 < 0 ? -dy : dy
+            // On short landscape screens keep both labels in the clear
+            // band between the camera and wiring toolbars.
+            const labelX = direction * (short ? 58 : 37)
+            const labelY = short ? Math.max(-15, Math.min(15, h / 2 - y)) : vertical * 41
             return (
               <g
                 key={i}
@@ -888,7 +894,7 @@ export default function Bench(props: Props) {
               >
                 <circle r={Math.max(3.5, scale * 0.95)} fill="none" stroke="#fff8df" strokeWidth="3" />
                 <circle r={Math.max(3.5, scale * 0.95)} fill="none" stroke={colour} strokeWidth="1.75" />
-                <g transform={`rotate(${(Math.atan2(vertical, direction) * 180) / Math.PI})`}>
+                <g transform={`rotate(${(Math.atan2(labelY, labelX) * 180) / Math.PI})`}>
                   <path d="M0 0L7-1.8H19V1.8H7Z" stroke="#343233" fill="#e5e5da" strokeWidth=".7" />
                   <path d="M0 0L7-.8H11V.8H7Z" fill="#ebbb54" />
                   <rect
@@ -905,7 +911,7 @@ export default function Bench(props: Props) {
                   <path d="M22 -6V6" stroke={colour} strokeLinecap="round" strokeWidth="3.5" />
                   <path d="M26 -3V3M30 -3V3M34 -3V3" stroke="#0004" strokeWidth="1.6" />
                 </g>
-                <g transform={`translate(${direction * 37} ${vertical * 41})`}>
+                <g transform={`translate(${labelX} ${labelY})`}>
                   <rect
                     x="-24"
                     y="-10"

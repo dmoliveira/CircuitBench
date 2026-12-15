@@ -363,6 +363,13 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .finding,.observation{min-width:0;align-self:start}
 .diagMeta,.diagFacts,.diagActions{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
 .diagMeta{color:var(--muted);font-size:11px;justify-content:space-between}
+.diagMeta b{color:var(--gold);font-size:12px}
+.diagMeta button{color:var(--mint);padding:4px 7px;background:#263e3b;gap:5px;font-size:12px}
+.diagMeta button svg{width:15px;height:15px}
+.diagnoseLamp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 6px;max-width:420px}
+.diagnoseLamp button{color:#f7d59c;background:#393126;border:1px solid #765830;min-width:0;min-height:39px;white-space:normal;font-size:12px}
+.diagnoseLamp button:hover{background:#554429}
+.finding .diagnosisResult{margin:10px 0 5px;color:var(--mint);font-weight:550}
 .diagMeta select{max-width:100%;flex:1 1 180px;font-size:12px;padding:4px}
 .finding p{font-size:12px;line-height:1.4}
 .finding .fault,.diagClear{font-size:13px;margin:4px 0;font-weight:570}
@@ -395,7 +402,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 }
 @container evidence (max-width:420px){
   .diagFacts button{padding:7px 0}
-  .diagActions button,.observation button{min-height:38px}
+  .diagActions button,.diagMeta button{min-height:38px}
   .observation table{font-size:10.5px}
   .observation th,.observation td{padding:3px 2px}
 }
@@ -859,9 +866,23 @@ dialog.wide{width:min(875px,96vw)}
 }
 @media(max-height:600px){main{--b:41px}.viewportBase{flex-direction:row}.zoom{position:static}.panelTabs{height:42px}.viewRow{top:6px}.viewportBase{bottom:6px}main.expanded{--b:48vh}}
 @media(max-height:600px){
-  main.expanded:has(.spiInstrument){--b:41px}
-  main.expanded:has(.spiInstrument) .workspace{visibility:hidden}
-  main.expanded .tray:has(.spiInstrument){grid-row:2 / 4}
+  main.expanded:has(.spiInstrument,.diagnostics){--b:41px}
+  main.expanded:has(.spiInstrument,.diagnostics) .workspace{visibility:hidden}
+  main.expanded .tray:has(.spiInstrument,.diagnostics){grid-row:2 / 4}
+  main.expanded:has(.meter){--b:min(181px,43dvh)}
+  @media(min-width:560px) and (max-height:430px){
+    main.expanded:has(.meter){--b:min(147px,39dvh)}
+    main.expanded:has(.meter) .viewportBase{justify-content:space-between}
+    main.expanded:has(.meter) .dock{padding:2px}
+    main.expanded:has(.meter) .dock button{width:29px;height:30px}
+    main.expanded:has(.meter) .viewRow button{padding:6px 8px;height:26px}
+    .meter~.readouts,.meterControls small{display:none}
+    .meter{padding:3px 6px}
+    .meterFace{padding:6px 10px 8px}
+    .meterDisplay{padding:3px 9px}
+    .lcd{font-size:25px;margin:0}
+    .meterControls{gap:4px}
+  }
   .spiInstrument{padding:3px 6px;gap:3px}
   @container spi (min-width:520px){
     .spiPanels,.i2cInstrument .spiPanels{grid-template-columns:minmax(0,1fr) minmax(273px,1fr);grid-template-rows:auto;min-height:115px}

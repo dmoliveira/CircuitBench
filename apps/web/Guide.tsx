@@ -25,6 +25,7 @@ import type { Timeline } from '../../packages/topology/history'
 import { potential } from '../../packages/electrical'
 import type { Frame } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
+import type { LampTrial } from '../../packages/lessons/lamp'
 import PartArt from './PartArt'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
@@ -85,6 +86,7 @@ type Props = {
   step: (id: string) => void
   rotate: (p: Part) => void
   changeLab: () => void
+  trial?: LampTrial
   investigate: (key: string) => void
 }
 function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) {
@@ -110,18 +112,29 @@ export function Guide(props: Props) {
   const dip = l.interrupts && c.parts.find((p) => p.id === 'DS1' && p.kind === 'dip')
   const delay = f.cycle ? workSetting(f.reading.logic) : dip ? workMs[dip.setting ?? 0] : undefined
   const first = button && num === 0
-  const steps = first
+  const trial = props.trial
+  const mystery = trial && !trial.choice
+  const steps = trial
     ? [
-        ['Run the simulation', 'Power up the board with Run.'],
-        ['Press the button', `Hold ${button.id} or the space bar.`],
-        ['Watch the LED', `Check ${profile.output} and the LED current.`],
+        ['Compare', 'D8 goes high in all four cases. Which readings tell them apart?'],
+        [
+          'Measure',
+          'Leave the replay paused. Probe anode minus cathode. Compare the LED and R1 currents.',
+        ],
+        ['Diagnose', 'Return to Diagnostics to choose a path. Log your result before making a repair.'],
       ]
-    : [
-        ['Predict', l.predict ?? 'What will the instrument show?'],
-        ['Measure', l.test],
-        ['Modify', l.change],
-      ]
-  const fault = f.reading.diagnostics[0]
+    : first
+      ? [
+          ['Run the simulation', 'Power up the board with Run.'],
+          ['Press the button', `Hold ${button.id} or the space bar.`],
+          ['Watch the LED', `Check ${profile.output} and the LED current.`],
+        ]
+      : [
+          ['Predict', l.predict ?? 'What will the instrument show?'],
+          ['Measure', l.test],
+          ['Modify', l.change],
+        ]
+  const fault = !mystery && f.reading.diagnostics[0]
   return (
     <aside className="guide pane">
       <div className="panelTabs">
@@ -185,6 +198,14 @@ export function Guide(props: Props) {
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {l.key === 'open' && c.board === 'uno' && (
+            <button className="kv" onClick={open} title="Open fault replay challenge">
+              {trial?.name ?? 'LED mysteries'}
+              <strong>
+                Try 4 replays <ChevronRight />
+              </strong>
+            </button>
+          )}
           {l.interrupts && (
             <button className="kv" onClick={open} title="Open interrupt replay challenge">
               {f.cycle ? 'D4/D5' : 'DS1 preset'} · {delay === undefined ? '—' : `${delay} ms`}
@@ -255,7 +276,7 @@ export function Guide(props: Props) {
               </div>
             </div>
           ))}
-          {button && (
+          {button && !trial && (
             <button
               className={'hold ' + (f.inputs[button.id] ? 'down' : '')}
               disabled={!running}
@@ -276,10 +297,17 @@ export function Guide(props: Props) {
             </button>
           )}
           {fault && <Warning item={fault} open={props.investigate} />}
-          {((first && progress > 1) || advanced || (!first && hint)) && <p className="why">{l.why}</p>}
+          {mystery && (
+            <button className="action" onClick={() => props.investigate('')}>
+              <Lightbulb /> Diagnose LED1
+            </button>
+          )}
+          {((first && progress > 1) || (advanced && !mystery) || (!first && hint)) && (
+            <p className="why">{l.why}</p>
+          )}
           {first && hint && <p className="why">{l.change}</p>}
           <div className="hintLinks">
-            {(first || !advanced) && (
+            {(first || !advanced || mystery) && (
               <button onClick={() => H(!hint)} aria-expanded={hint}>
                 <Lightbulb />
                 {first
@@ -316,6 +344,7 @@ function Inspector({
   step,
   rotate,
   lesson,
+  trial,
   investigate,
 }: Props) {
   const p = c.parts.find((p) => p.id === id),
@@ -653,9 +682,10 @@ function Inspector({
           {wire ? 'Disconnect wire' : 'Remove part'}
         </button>
       )}
-      {groupFindings(t, r.diagnostics).map(({ main }) => (
-        <Warning key={findingKey(main)} item={main} open={investigate} />
-      ))}
+      {(!trial || trial.choice) &&
+        groupFindings(t, r.diagnostics).map(({ main }) => (
+          <Warning key={findingKey(main)} item={main} open={investigate} />
+        ))}
       {advanced && (
         <div className="data">
           <p>

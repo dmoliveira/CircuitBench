@@ -13,6 +13,33 @@ export type Classroom = {
   pdf?: string
 }
 
+// The same compiled ButtonLamp sketch sees the same press in every case.
+// Stop with the button held so the learner can measure both LED terminals.
+function lamp(name: string, wiring: 'button' | 'open' | 'reverse' | 'strip'): Experiment {
+  return {
+    name,
+    build() {
+      const circuit = example(wiring === 'strip' ? 'button' : wiring)
+      if (wiring === 'strip') {
+        circuit.parts.find((p) => p.id === 'LED1')!.pins = ['c12', 'e12']
+        circuit.wires.find((w) => w.id === 'W2')!.pins = ['GND', 'a12']
+      }
+      return { circuit, events: [{ id: 'SW1', cycle: 1600000, value: 1 }], end: 1920001 }
+    },
+  }
+}
+
+export const lampClass: Classroom = {
+  prompt:
+    'Try the reference, then three mysteries. The same button closes at 100 ms. Each run pauses with D8 high. Probe the LED, return to Diagnostics and choose a diagnosis to reveal the evidence. Log each result before starting the next case.',
+  experiments: [
+    lamp('01 Reference', 'button'),
+    lamp('02 Mystery A', 'reverse'),
+    lamp('03 Mystery B', 'open'),
+    lamp('04 Mystery C', 'strip'),
+  ],
+}
+
 // Recorded control changes, in Uno ticks. Never substitute the expected
 // readings: the worker reruns the same HEX on each circuit from power-on.
 function display(name: string, anode: boolean, fault: boolean): Experiment {

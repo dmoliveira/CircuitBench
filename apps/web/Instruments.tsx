@@ -22,6 +22,7 @@ import {
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import type { Frame, Trigger } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
+import type { LampTrial } from '../../packages/lessons/lamp'
 import {
   channels,
   vcd,
@@ -75,6 +76,9 @@ type Props = {
   hash: string
   multimeter: MeterProps
   issue: string
+  trial?: LampTrial
+  setTrial: (trial: LampTrial) => void
+  replays: () => void
   chooseIssue: (id: string) => void
   probe: ProbeAction
   logReading: (text: string) => void
@@ -98,6 +102,9 @@ export function Instruments({
   hash,
   multimeter,
   issue,
+  trial,
+  setTrial,
+  replays,
   chooseIssue,
   probe,
   logReading,
@@ -204,9 +211,9 @@ export function Instruments({
   const monitorI2c = c.board === 'uno' && (hasCBT || (t.used.has('SDA') && t.used.has('SCL')))
   const i2c = useI2c(f, i2cTab || monitorI2c, hasCBT)
   const nack = monitorI2c ? missingAck(f.trace, i2c.config, i2c.capture.transfers.at(-1)) : undefined
-  const findings = f.reading.diagnostics
+  const findings = trial && !trial.choice ? [] : f.reading.diagnostics
   const groups = groupFindings(t, nack ? [...findings, nack] : findings)
-  const diagnosis = tab === 4 ? investigation(c, t, f, groups, issue) : undefined
+  const diagnosis = tab === 4 ? investigation(c, t, f, groups, issue, trial) : undefined
   const fault = diagnosis?.d
   const held =
     fault?.code === 'ADC_FLOATING'
@@ -551,6 +558,8 @@ export function Instruments({
             <Diagnostics
               {...{ c, f, probe }}
               view={diagnosis}
+              setTrial={setTrial}
+              replays={replays}
               choose={chooseIssue}
               mark={
                 pair && pairCursor

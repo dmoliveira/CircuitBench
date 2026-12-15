@@ -1,5 +1,5 @@
 import { type Example } from '../topology/examples'
-import { type Classroom, busyClass, displayClass } from './classroom'
+import { type Classroom, busyClass, displayClass, lampClass } from './classroom'
 export type Lesson = {
   key: Example
   name: string
@@ -61,13 +61,14 @@ export const lessons: Lesson[] = [
   {
     key: 'open',
     name: 'Find the fault',
+    classroom: lampClass,
     meter: { pins: ['a14', 'GND'], branch: 'LED1' },
     level: 'Beginner',
     question: 'Why is the LED dark when D8 is high?',
-    test: 'Run and hold the switch. Use the probe on a14 and compare it with ground. Check Diagnostics.',
-    why: 'A high voltage can exist without a closed path. The unreferenced cathode floats and current is zero.',
-    change:
-      'Connect GND to a14. Check that the LED now responds. Compare with the reversed LED example.',
+    predict: 'Would zero current prove a wire is missing? What else could leave the LED dark?',
+    test: 'Run the starter and hold the switch. Compare a14 with ground. In Diagnostics, tap either lead to measure it, or probe across the LED.',
+    why: 'A floating cathode has no defined voltage. A reversed LED has a negative anode-to-cathode voltage. Bypassing the LED on a single strip gives 0 V even though the resistor still carries current.',
+    change: 'Repair the starter with a jumper from GND to a14. Compare with the four notebook replays.',
   },
   {
     key: 'divider',

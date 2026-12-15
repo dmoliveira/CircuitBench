@@ -1,4 +1,4 @@
-import { Binary, Cable, Cpu, Gauge, Pipette } from 'lucide-react'
+import { Binary, BookOpen, Cable, Cpu, Gauge, Pipette } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import {
@@ -8,6 +8,7 @@ import {
   type groupFindings,
 } from '../../packages/instruments/diagnostics'
 import { potential } from '../../packages/electrical'
+import { lampResult, paths, type LampTrial } from '../../packages/lessons/lamp'
 import { format } from './multimeter'
 
 type Groups = ReturnType<typeof groupFindings>
@@ -57,22 +58,45 @@ function question(d: Finding) {
 
 // Both the panel and notebook describe the same displayed frame. Historical
 // samples keep their own timestamps even if a repair has changed the live pin.
-export function investigation(c: Circuit, t: Topology, f: Frame, groups: Groups, wanted: string) {
+export function investigation(
+  c: Circuit,
+  t: Topology,
+  f: Frame,
+  groups: Groups,
+  wanted: string,
+  trial?: LampTrial,
+) {
   const group =
     groups.find((g) => [g.main, ...g.related].some((d) => findingKey(d) === wanted)) ?? groups[0]
   const d = group?.main
   const hint = d && question(d)
   const sequence = buttonSequence(c, f)
+  const answer = trial && lampResult(c, t, f, trial)
+  const result =
+    trial?.choice &&
+    answer &&
+    `${trial.choice === answer.path ? 'Correct.' : `You chose ${paths[trial.choice]}. The readings show: ${paths[answer.path]}.`} ${answer.reason}`
+  const prompt =
+    trial && !trial.choice
+      ? answer
+        ? 'Which path matches the readings?'
+        : 'Waiting for the 100 ms press. Let the replay finish.'
+      : undefined
   const pins: [string, string] | undefined =
     d?.pins ?? (sequence ? [sequence.lamp.pins[0], sequence.lamp.pins[1]] : undefined)
   const branch = d ? d.branch : sequence?.lamp.id
   const amperes = branch && f.reading.amps[branch]
   const facts =
-    pins?.map((pin) => {
+    pins?.map((pin, i) => {
       const value = potential(f.reading, t, pin)
-      return { pin, text: `${pin} ${value == null ? 'floating' : format(value, 'V')}` }
+      const lead =
+        sequence?.lamp.id === branch && sequence?.lamp.pins[i] === pin ? (i ? 'Cathode ' : 'Anode ') : ''
+      return { pin, text: `${lead}${pin} ${value == null ? 'floating' : format(value, 'V')}` }
     }) ?? []
   const current = typeof amperes === 'number' ? `${branch} ${format(amperes, 'A')}` : undefined
+  const load = trial && c.parts.find((p) => p.kind === 'resistor')
+  const loadReading =
+    load && f.reading.amps[load.id] != null && `${load.id} ${format(f.reading.amps[load.id], 'A')}`
   const rows = sequence?.rows.map((r) => [
     String(r.tick),
     format(r.contact, 'A'),
@@ -91,6 +115,7 @@ export function investigation(c: Circuit, t: Topology, f: Frame, groups: Groups,
   const delay = pair && `${sequence.input} ↓ to ${sequence.output} ↑ · ${pair[1] - pair[0]} ticks`
   const status =
     f.error ||
+    prompt ||
     (!f.cycle
       ? 'Power off. Run to check driven nets.'
       : (d?.message ?? 'No active electrical warnings.'))
@@ -98,9 +123,13 @@ export function investigation(c: Circuit, t: Topology, f: Frame, groups: Groups,
     pins &&
     [
       `[Tick ${f.cycle}] ${profiles[c.board].engine} · ${d ? `${d.code} · ${source(d)}` : 'Diagnostics'}`,
+      trial?.name,
+      trial?.choice && `My diagnosis: ${paths[trial.choice]}`,
+      result,
       status,
       ...(group?.related.map((other) => other.message) ?? []),
-      `Snapshot vs GND: ${[...facts.map((p) => p.text), current].filter(Boolean).join(' · ')}`,
+      `Voltages vs GND: ${facts.map((p) => p.text).join(' · ')}`,
+      [current, loadReading].filter(Boolean).join(' · '),
       ...(headings && rows
         ? [
             'Observed order · firmware causation not established',
@@ -116,6 +145,9 @@ export function investigation(c: Circuit, t: Topology, f: Frame, groups: Groups,
     d,
     group,
     hint,
+    trial,
+    ready: !!answer,
+    result,
     groups,
     status,
     rows,
@@ -126,6 +158,8 @@ export function investigation(c: Circuit, t: Topology, f: Frame, groups: Groups,
     branch,
     current,
     facts,
+    load,
+    loadReading,
     note,
   }
 }
@@ -135,6 +169,8 @@ export function Diagnostics({
   f,
   view,
   choose,
+  setTrial,
+  replays,
   probe,
   mark,
   clock,
@@ -144,17 +180,28 @@ export function Diagnostics({
   f: Frame
   view: ReturnType<typeof investigation>
   choose: (key: string) => void
+  setTrial: (trial: LampTrial) => void
+  replays: () => void
   probe: ProbeAction
   mark?: () => void
   clock?: () => void
   hold?: () => void
 }) {
-  const { d, group, groups, hint, status, rows, headings, delay, pins, branch, current, facts } = view
+  const { d, group, groups, hint, status, rows, headings, delay, pins, branch, current, facts, trial } =
+    view
+  const { load, loadReading } = view
   return (
     <div className="diagnostics">
       <div className="diagnosisGrid">
         <div className="finding" data-code={d?.code}>
           <div className="diagMeta">
+            {trial && <b>{trial.name}</b>}
+            {trial && (
+              <button title="Open the four notebook replays" onClick={replays}>
+                <BookOpen />
+                Replays
+              </button>
+            )}
             {groups.length > 1 && (
               <select
                 value={findingKey(d)}
@@ -187,6 +234,7 @@ export function Diagnostics({
                   ),
                 )}
                 {current && <strong>{current}</strong>}
+                {loadReading && <strong>{loadReading}</strong>}
               </div>
               <div className="diagActions">
                 {clock && (
@@ -211,7 +259,27 @@ export function Diagnostics({
                     {branch} current
                   </button>
                 )}
+                {load && (
+                  <button onClick={() => probe([load.pins[0], load.pins[1]], load.id, true)}>
+                    <Gauge />
+                    {load.id} current
+                  </button>
+                )}
               </div>
+              {trial && !trial.choice && view.ready && (
+                <div className="diagnoseLamp" role="group" aria-label="Choose a diagnosis">
+                  {(Object.keys(paths) as (keyof typeof paths)[]).map((choice) => (
+                    <button key={choice} onClick={() => setTrial({ ...trial, choice })}>
+                      {paths[choice]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {view.result && (
+                <p className="diagnosisResult" role="status">
+                  {view.result}
+                </p>
+              )}
               {hint && <p>{hint}</p>}
               {group?.related.length > 0 && (
                 <details>

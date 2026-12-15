@@ -70,6 +70,7 @@ import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
 import type { Experiment } from '../../packages/lessons/classroom'
+import type { LampTrial } from '../../packages/lessons/lamp'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime'
 import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
@@ -219,7 +220,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [running, Run] = useState(false),
     [armed, Arm] = useState<Trigger>(),
     [speed, Speed] = useState(1)
-  const [camera, move] = useState(home),
+  const [camera, setCamera] = useState(home),
+    [focus, focusMeter] = useState<string[]>(),
     [view, View] = useState('Bench'),
     [tool, Tool] = useState<Tool>('select')
   const [side, Side] = useState(!narrow()),
@@ -244,31 +246,37 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     ),
     [tip, setTip] = useState<Tip>('positive')
   const paths = useMemo(() => meterPaths(c, t), [c, t])
-  const focusMeter = useRef(false)
-  // Wait for the bench and instrument tray to lay out. Fit the actual
-  // contacts even after a board move, orbit or change from Schematic.
+  function move(next: typeof home) {
+    focusMeter(undefined)
+    setCamera(next)
+  }
+  // Keep a diagnostic close-up centred when the phone rotates or the
+  // instrument tray changes height. A manual camera move takes over.
   useLayoutEffect(() => {
-    if (!focusMeter.current) return
-    focusMeter.current = false
-    const sockets = meterTerminals(meter, paths)
-      .map((id) => t.holes[id])
-      .filter(Boolean)
+    if (!focus) return
+    const sockets = focus.map((id) => t.holes[id]).filter(Boolean)
     if (!sockets.length) return
-    const { clientWidth: w, clientHeight: h } = document.querySelector('.workspace')!
+    const workspace = document.querySelector('.workspace')!
     const [a, b = a] = sockets
-    const scale = project(w, h, home).scale
-    const zoom = Math.max(
-      0.25,
-      Math.min(
-        2.65,
-        (w - 136) / ((Math.abs(a.x - b.x) + 1) * scale),
-        Math.max(35, h - 230) / ((Math.abs(a.y - b.y) + 1) * scale),
-      ),
-    )
-    const next = { ...cameras.Precision, zoom }
-    const centre = project(w, h, next).xy([(a.x + b.x) / 2, (a.y + b.y) / 2, 0])
-    move({ ...next, dx: w / 2 - centre.x, dy: h / 2 - centre.y - (w < 560 ? 20 : 0) })
-  }, [meter, paths, t])
+    const resize = new ResizeObserver(() => {
+      const { clientWidth: w, clientHeight: h } = workspace
+      if (!w || !h) return
+      const scale = project(w, h, home).scale
+      const zoom = Math.max(
+        0.25,
+        Math.min(
+          2.65,
+          (w - (h < 290 ? 176 : 136)) / ((Math.abs(a.x - b.x) + 1) * scale),
+          Math.max(25, h - 230) / ((Math.abs(a.y - b.y) + 1) * scale),
+        ),
+      )
+      const next = { ...cameras.Precision, zoom }
+      const centre = project(w, h, next).xy([(a.x + b.x) / 2, (a.y + b.y) / 2, 0])
+      setCamera({ ...next, dx: w / 2 - centre.x, dy: h / 2 - centre.y - (w < 560 && h > 230 ? 20 : 0) })
+    })
+    resize.observe(workspace)
+    return () => resize.disconnect()
+  }, [focus, t])
   const [progress, Progress] = useState(0),
     [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
@@ -295,6 +303,16 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   }, [])
   const projectFile = useRef<HTMLInputElement>(null)
   const [record, Record] = useState<Recording | undefined>(initial?.recording)
+  const [trial, setTrial] = useState<LampTrial>()
+  useEffect(() => {
+    if (!trial && !focus) return
+    const short = matchMedia('(max-height:600px)')
+    const rotate = () => {
+      if (short.matches && (tab === 3 || tab === 4)) Big(true)
+    }
+    short.addEventListener('change', rotate)
+    return () => short.removeEventListener('change', rotate)
+  }, [trial, focus, tab])
   const origin = useRef<Circuit | undefined>(undefined)
   useLayoutEffect(() => {
     if (initial?.timeline.current.layout) move(frameView(initial.timeline.current))
@@ -364,6 +382,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Run(false)
     F(emptyFrame)
     chooseIssue('')
+    setTrial(undefined)
     Progress(0)
     Epoch((x) => x + 1)
   }
@@ -379,6 +398,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       View('Code')
       return
     }
+    if (trial && (step || f.cycle >= trial.end)) setTrial(undefined)
     if (!started.current) {
       origin.current = c
       Record(undefined)
@@ -406,6 +426,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       } else if (value) Message('Press Run to power the board first.')
       return
     }
+    if (trial) setTrial(undefined)
     post({
       type: 'set',
       id,
@@ -447,6 +468,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Moving('')
     Bends([])
     if (v === 'probe') {
+      focusMeter(undefined)
       Tab(3)
       setMeter({ ...meter, current: false })
       setTip('positive')
@@ -467,6 +489,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     // A board translation is purely mechanical. Do not reset a running
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
+      setTrial(undefined)
       origin.current = undefined
       if (started.current) {
         post({ type: 'edit', c: next })
@@ -615,6 +638,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     const prog = load(lesson.key, i, run?.circuit)
     if (run && experiment) {
       Name(experiment.name)
+      if (lesson.key === 'open') {
+        setTrial({ name: experiment.name, end: run.end })
+        Tab(4)
+        Big(true)
+      }
       playRecording({ initial: run.circuit, events: run.events, end: run.end }, prog.image)
     }
   }
@@ -750,7 +778,9 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           'input,textarea,select,[contenteditable=true],.terminal pre,.byteList,.uartBits',
         ) ||
         (e.code === 'Space' &&
-          (e.target as Element)?.closest('[role=switch],.rotor,.encoderPad,.turnPad'))
+          (e.target as Element)?.closest(
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault',
+          ))
       )
         return
       if (e.code === 'Space' && button) {
@@ -1161,6 +1191,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             remove,
           }}
           tab={Inspect}
+          trial={trial}
           investigate={(id) => {
             chooseIssue(id)
             Tab(4)
@@ -1184,7 +1215,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue }}
+        {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
+        replays={() => P('notebook')}
         probe={([positive, negative], branch, current = false) => {
           View('Bench')
           mode('select')
@@ -1195,8 +1227,9 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           }
           Big(innerHeight <= 600)
           Tab(3)
-          focusMeter.current = true
-          setMeter({ positive, negative, branch: branch ?? meter.branch, current, flipped: false })
+          const next = { positive, negative, branch: branch ?? meter.branch, current, flipped: false }
+          focusMeter(meterTerminals(next, paths))
+          setMeter(next)
         }}
         hash={program.hash}
         logReading={(text) => {
@@ -1207,6 +1240,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           Tab(n)
           if (n !== 3 && tool === 'probe') mode('select')
           if (n < 0) Big(false)
+          else if (innerHeight <= 600 && (n === 3 || n === 4)) Big(true)
         }}
         multimeter={{
           meter,
@@ -1215,10 +1249,12 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           tip: tool === 'probe' ? tip : undefined,
           change(next) {
             if (next.current && tool === 'probe') mode('select')
+            if (focus) focusMeter(meterTerminals(next, paths))
             setMeter(next)
           },
           place(which) {
             View('Bench')
+            focusMeter(undefined)
             mode('probe')
             setTip(which)
             if (narrow()) {
