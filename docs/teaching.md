@@ -40,6 +40,26 @@ Run lab 07. Drag the centre of RV1 up or right. Have students compare the live v
 
 Repeat with the two sensor dividers. Lab 14 uses a logarithmic finger sweep to give more control at low light; the inspector presets are in lux. Compare 1, 10 and 100 lx (0.832, 2.500 and 4.168 V). For lab 15, compare 0, 25 and 50 °C (1.146, 2.500 and 3.680 V). Why does the same temperature increment give a different voltage increment? Ask for a prediction before switching on the next preset.
 
+## ADC practical
+
+**[22 · ADC sample and hold](https://dmoliveira.github.io/CircuitBench/?lab=22).** Ask students to choose which instant determines `analogRead(A0)`: request, hold, result ready or serial write. In Guided mode, step 1 ms. **Log reading** saves the selected conversion. Tap **Mark hold** and compare the cursor with the live A0 reading. Return to **ADC**, choose **Hold → ready** and zoom to the cursors. Step another four milliseconds to see the first complete line in Serial.
+
+![Two measured capacitor voltages and their ADC words](images/acquisition.webp)
+
+| C1 | Held at 203.75 µs | At result ready | Increase | At 1 ms | First line |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 µF | 0.917587 V | 1.274478 V | 0.356891 V | 3.151444 V | 187 |
+| 2 µF | 0.483155 V | 0.685595 V | 0.202440 V | 1.963566 V | 98 |
+
+For the second run, open **Schematic**, select **C1** and enter `2` in Capacitance. Press Enter, then **Reset and power off** and reopen **ADC**. A circuit edit discharges the capacitor but does not restart the sketch. The reset is important.
+
+* **Timing.** At 16 MHz with a divider of 128, one ADC clock takes 8 µs. The request at tick 1,486 waits for the next ADC clock edge at 1,531. The first hold is due after 13.5 clocks, at 3,259; the next CPU boundary is 3,260. The result is ready at 4,731, after 25 ADC clocks. The measured hold-to-ready delay is 1,471 ticks or 91.9375 µs. Later conversions need 1.5 clocks to hold and 13 to finish.
+* **Quantisation.** One step at 5 V is 4.8828125 mV. Tap the lit bits: `128 + 32 + 16 + 8 + 2 + 1 = 187`. Expand the instrument. The dot marks the unrounded input in the highlighted bin. The smallest simulated voltage that gives 188 is 0.91796875 V. Rounding the held voltage to the scope’s 0.918 V **before** converting it can give the wrong code.
+* **Independent calculation.** Put a fresh `circuitbench.json` export next to the [notebook](CircuitBench.ipynb). Lab 22 compares the exponential with twenty 10 µs backward-Euler steps and a partial step to the observed tick. The analytic 1 µF voltage gives a different code. Quantisation, integration and instruction timing are three distinct sources of error.
+* **Fault exercise.** In [lab 7](https://dmoliveira.github.io/CircuitBench/?lab=7), step once at 50%. In Schematic disconnect W3, then run. A0 floats even though the sketch still prints `512`. Use **ADC** to inspect consecutive conversions. The fallback holds the last valid code on this pin (initially zero). **Undo** the disconnection and run until a valid sample clears the warning. A physical floating input has no guaranteed code.
+
+[Recreate the figure](../tools/acquisition.mjs) · [Clock and input model](models.md#uno-adc) · [Static comparison with simavr](../evidence/#cycle-12--uno-adc-transfer-curve)
+
 ## Two switch experiments
 
 **[17 · RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17).** Have a partner call out a combination without looking at the LED. Can you identify it from the serial bits alone? DS1.1, DS1.2 and S1 pull D2, D3 and D4 low. The [sketch](../fixtures/firmware/ColourMixer/ColourMixer.ino) drives D8, D9 and D10 respectively. In the guide the switch state describes the physical contact; the colour names describe which dies carry current. A closed switch alone does not prove that the lamp is lit.

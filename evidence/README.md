@@ -130,6 +130,12 @@ The same flash in simavr requested ADC0 at tick 3,278 on all 5,001 static trials
 
 [Regressions](../tests/runtime.test.ts) move the dial between request and hold, change it again at the paused hold boundary, replay those inputs, disable a pending conversion, exercise the internal reference and check floating inputs before and after a known sample. The static sweep retained the same thresholds. All six [bridge cases](../tools/bridge.ts) still agreed with ngspice to 1.581 × 10⁻¹² V and gave the expected UART codes.
 
+## Cycle 13 · ADC instrument and lab 22
+
+**Production build, 14ab8a8.** 39 unit tests, 36 browser checks and the separate compiler/QEMU companion check passed. [Browser tests](../e2e/instruments.pw.ts) cover a floating pin after unplugging W3, the fallback code in Serial, CSV and JSON, reconnecting via Schematic Undo, touch selection of a bit, worksheet logging and both exact cursor ticks. In a separate 513-conversion test, 128 conversions expired without clipping the electrical trace. Checked compact and expanded layouts at widths 320–1440 px and expanded landscape at 568 × 320.
+
+[Two runs](../tools/acquisition.mjs) of the same ReadA0 image with C1 = 1 and 2 µF gave codes **187** and **98**. Scope readings rose 0.356891 V and 0.202440 V in the same 91.9375 µs interval. Both complete lines matched after five 1 ms steps. The [answer key](../docs/teaching.md#adc-practical) uses the recorded scope states at hold and result delivery. `nbformat` validated 69 cells. All 23 Python cells ran with no input files and with each browser export, independently recovering both codes from the integration grid and the hold tick.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

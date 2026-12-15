@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_21_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_22_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -36,7 +36,7 @@
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a meter reading, serial line, byte or cursor measurement to the worksheet. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
 
@@ -72,6 +72,14 @@ Run the [Arduino PWM dimmer](https://dmoliveira.github.io/CircuitBench/?lab=11) 
 
 Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) to estimate the output resistance from two voltage drops. Export the scope JSON and open it in the [Python notebook](docs/CircuitBench.ipynb) to see how rounding changes the answer. [Teaching notes and answers](docs/teaching.md#oscilloscope-practical).
 
+## 🎛️ Which voltage did `analogRead()` capture?
+
+[![Lab 22: two capacitor charge curves and the actual ten-bit ADC results, 187 and 98, held at 203.75 µs](docs/images/acquisition.webp)](https://dmoliveira.github.io/CircuitBench/?lab=22)
+
+1. Open [ADC sample and hold](https://dmoliveira.github.io/CircuitBench/?lab=22) in **Guided** mode and step **1 ms**. Tap a bit to see its weight. Expand the instrument to see the input on the ADC staircase.
+2. Tap **Mark hold**. The capacitor was at **0.918 V** when the Uno sampled it. Return to **ADC** and tap **Hold → ready**. A0 rose another **0.357 V** before the code was ready. Which voltage explains the first serial line?
+3. Double C1, reset and repeat. Compare your results with the [teacher’s guide](docs/teaching.md#adc-practical), [Python analysis](docs/CircuitBench.ipynb) and [5,001-input comparison](evidence/#cycle-12--uno-adc-transfer-curve).
+
 ## ⏱️ Can a serial message arrive late?
 
 [![Lab 21: the same 1 ms switch closure produces a 10.592 ms or 9 µs delay between D8 rising and the first D of DOWN. The UART diagram reconstructs the byte 0x44.](docs/images/latency.webp)](https://dmoliveira.github.io/CircuitBench/?lab=21)
@@ -92,6 +100,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 - **Probe:** select **+** or **−** on the multimeter, then tap a socket or use **By name**. The tips alternate. With power off, test resistance and continuity. Run or pause to measure voltage, or choose a component or GPIO driver under **Branch current**. Reset retains latched switches and dial positions.
 - **Measure:** expand the oscilloscope to set both probe pairs. Click or drag cursors, or focus the grid and use `Home`, `End`, `←`, `→` and `Enter`. With the logic analyser expanded, choose eight signals, trigger on a rising or falling edge and export VCD.
 - **Inspect a byte:** pause and tap a recent line in **Serial monitor**. Use `↑` and `↓` in **Timing** to select a byte. Expand the tray to explore its reconstructed UART frame with `←` and `→`. Export the byte times as CSV.
+- **Inspect a sample:** open **ADC** on a Uno sketch using `analogRead()`. Use the slider to revisit earlier conversions and **Latest** to follow new ones. Export `adc.csv` for the samples or trace JSON to include the surrounding signals.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
 
