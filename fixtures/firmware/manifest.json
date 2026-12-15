@@ -9,6 +9,11 @@
     "hex": "ec59d9aa63d98d2fe9ef6174a6f266273dfa13d0652e3e8a6a4edd826027570d",
     "elf": "e5ea465c07b30e16b6e3b88d7d7867c5297e871f8e7bbdd97a34d74955ee4b17"
   },
+  "ColourMixer": {
+    "source": "547e02f803614f04002031d0cbc2280740c138fc9be7fdb920b5e16200fe68cd",
+    "hex": "6ca0af35d8e5820e40bbaa5d55553a5bf5569cb411d1baf0bdf20454aabcc68a",
+    "elf": "71f3f07d3a589be1a879eaec6571fd3f258c80463ed485e63c0f5036eff6c8fa"
+  },
   "Debounce": {
     "source": "69d8bc14d856452c08e91afced5d8b08940d414ad37be6f7498925c6e0c5b654",
     "hex": "db66f04ba1ef81f66ccd314bdfe4e89a4a5442114db447c8f97b30e00939aa5d",

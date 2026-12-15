@@ -12,24 +12,27 @@ export type Program = { name: string; source: string; image: string; hash: strin
 export function firmware(key: Example, board: Board): Program {
   if (board === 'c3')
     return { name: 'Teaching model', source: lessonSource, image: lessonSource, hash: 'interpreted' }
-  const name =
-    key === 'blink'
-      ? 'Blink'
-      : key === 'debounce'
-        ? 'Debounce'
-        : key === 'pwm'
-          ? 'Dial'
-          : key === 'serial'
-            ? 'Echo'
-            : ['pot', 'divider', 'loaded', 'heat', 'light', 'rc'].includes(key)
-              ? 'ReadA0'
-              : 'ButtonLamp'
+  const name = programs[key] ?? 'ButtonLamp'
   return {
     name,
     source: files[`../../fixtures/firmware/${name}/${name}.ino`],
     image: files[`../../fixtures/firmware/${name}.hex`],
     hash: manifest[name].hex,
   }
+}
+const programs: Partial<Record<Example, keyof typeof manifest>> = {
+  blink: 'Blink',
+  debounce: 'Debounce',
+  pwm: 'Dial',
+  serial: 'Echo',
+  mixer: 'ColourMixer',
+  pot: 'ReadA0',
+  divider: 'ReadA0',
+  loaded: 'ReadA0',
+  heat: 'ReadA0',
+  light: 'ReadA0',
+  rc: 'ReadA0',
+  switches: 'ReadA0',
 }
 export function download(name: string, content: string | Uint8Array, mime = 'text/plain') {
   const url = URL.createObjectURL(
@@ -41,4 +44,4 @@ export function download(name: string, content: string | Uint8Array, mime = 'tex
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
-export {sha} from '../../packages/schema/project'
+export { sha } from '../../packages/schema/project'

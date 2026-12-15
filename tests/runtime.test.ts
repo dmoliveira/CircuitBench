@@ -95,3 +95,47 @@ test('reseating a live potentiometer on equivalent clips preserves its wiper vol
   lab.edit(c)
   expect(lab.reading.volts.A0).toBeCloseTo(2.5, 4)
 })
+
+test('ColourMixer reads all eight active-low patterns and drives three real resistor paths', () => {
+  const c = example('mixer')
+  const lab = new Lab(c, image('ColourMixer'))
+  lab.advance(400000)
+  // One physical slider at a time, including a return to all contacts open.
+  for (const n of [0, 1, 3, 2, 6, 7, 5, 4, 0]) {
+    lab.set('DS1', n & 3)
+    lab.set('S1', n >> 2)
+    lab.advance(lab.cpu.cycles + 300000)
+    const on = [n & 1, (n >> 1) & 1, n >> 2]
+    const { logic, amps, residual } = lab.reading
+    expect([logic.D2, logic.D3, logic.D4]).toEqual(on.map((x) => 1 - x))
+    expect([logic.D8, logic.D9, logic.D10]).toEqual(on)
+    expect(text(lab).trim().split('\r\n').at(-1)).toBe(`R=${on[0]} G=${on[1]} B=${on[2]}`)
+    for (const [i, id] of ['RGB1', 'RGB1G', 'RGB1B'].entries()) {
+      const expected = (on[i] * (5 - [2, 2.9, 3.1][i])) / (25 + 1000 + 10)
+      expect(amps[id]).toBeCloseTo(expected, 10)
+      expect(amps['R' + (i + 1)]).toBeCloseTo(expected, 10)
+    }
+    expect(residual).toBeLessThan(1e-12)
+  }
+  // Losing only the common cathode breaks all three paths.
+  lab.edit({ ...c, wires: c.wires.filter((w) => !w.pins.includes('a22')) })
+  lab.set('DS1', 3)
+  lab.set('S1', 1)
+  lab.advance(lab.cpu.cycles + 120000)
+  expect(lab.reading.amps).toMatchObject({ RGB1: 0, RGB1G: 0, RGB1B: 0 })
+  expect(lab.reading.faults.join()).toMatch(/Open return/)
+})
+
+test('two DIP contacts give four distinct ADC readings with 0.1 Ω contact resistance', () => {
+  const lab = new Lab(example('switches'), image('ReadA0'))
+  for (const n of [0, 1, 3, 2]) {
+    lab.set('DS1', n)
+    lab.advance(lab.cpu.cycles + 960000)
+    const g = (n & 1 ? 1 / 20000.1 : 0) + (n & 2 ? 1 / 10000.1 : 0)
+    const volts = (5 * g) / (g + 1 / 10000)
+    expect(lab.reading.volts.A0).toBeCloseTo(volts, 8)
+    const { DS1, DS1B, R3 } = lab.reading.amps
+    expect(DS1 + DS1B).toBeCloseTo(R3, 10)
+    expect(Number(text(lab).trim().split(/\s+/).at(-1))).toBe(Math.floor((1024 * volts) / 5))
+  }
+})

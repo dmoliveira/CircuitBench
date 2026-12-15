@@ -123,7 +123,10 @@ export function solve(
     setting,
   } of c.parts) {
     const x = input[id] ?? setting
-    if (net(a) === net(kind === 'button' ? d : b))
+    if (kind === 'dip') {
+      if (net(a) === net(b)) faults.push(`${id}.1 · Same strip. Switch 1 is bypassed.`)
+      if (net(d) === net(e)) faults.push(`${id}.2 · Same strip. Switch 2 is bypassed.`)
+    } else if (net(a) === net(kind === 'button' ? d : b))
       faults.push(`${id} · Same strip. Separate the two contacts.`)
     switch (kind) {
       case 'resistor':
@@ -177,7 +180,13 @@ export function solve(
       amps: Inputs = {},
       volts: Reading['volts'] = {},
       logic: Reading['logic'] = {}
-    for (const p of c.parts) amps[p.id] = 0
+    // Keep every physical branch in traces when a contact opens or a die
+    // stops conducting, including the secondary channels of a package.
+    for (const p of c.parts) {
+      amps[p.id] = 0
+      if (p.kind === 'dip' || p.kind === 'rgb') amps[p.id + 'B'] = 0
+      if (p.kind === 'rgb') amps[p.id + 'G'] = 0
+    }
     for (const { id, a, b, g, offset } of all) {
       const i = v[a] === undefined ? 0 : g * (v[a] - v[b] - offset)
       amps[id] = i

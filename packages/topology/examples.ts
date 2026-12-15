@@ -16,6 +16,8 @@ export const examples = {
   debounce: 'Debounced button',
   blink: 'Blink',
   serial: 'Serial echo',
+  mixer: 'RGB colour mixer',
+  switches: 'Switch divider',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -24,6 +26,42 @@ function part(id: string, kind: Kind, value: number, ...pins: string[]): Part {
 }
 export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
+  const w = (a: string, b: string, colour: string) =>
+    c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour })
+  if (key === 'mixer') {
+    c.parts = [
+      part('DS1', 'dip', 0.1, 'e4', 'f4', 'e7', 'f7'),
+      part('S1', 'toggle', 0.1, 'e12', 'f12'),
+      part('RGB1', 'rgb', 2, 'e21', 'e22', 'e23', 'e24'),
+      part('R1', 'resistor', 1000, 'b15', 'b21'),
+      part('R2', 'resistor', 1000, 'c17', 'c23'),
+      part('R3', 'resistor', 1000, 'b30', 'b24'),
+    ]
+    c.wires = []
+    w('D2', 'a4', '#ee9366')
+    w('D3', 'a7', '#52dcb4')
+    w('D4', 'a12', '#7ac9ff')
+    w('GND2', 'j4', '#394452')
+    w('i4', 'i7', '#394452')
+    w('j7', 'j12', '#394452')
+    w('D8', 'a15', '#f3503a')
+    w('D9', 'a17', '#10b36f')
+    w('D10', 'a30', '#2283ef')
+    w('GND', 'a22', '#394452')
+  }
+  if (key === 'switches') {
+    c.parts = [
+      part('DS1', 'dip', 0.1, 'e9', 'f9', 'e12', 'f12'),
+      part('R1', 'resistor', 20000, 'h9', 'h17'),
+      part('R2', 'resistor', 10000, 'j12', 'j17'),
+      part('R3', 'resistor', 10000, 'i17', 'i23'),
+    ]
+    c.wires = []
+    w('5V', 'a9', '#f3503a')
+    w('b9', 'b12', '#f3503a')
+    w('GND2', 'j23', '#394452')
+    w('A0', 'g17', '#42c7fd')
+  }
   if (key === 'open') c.wires.splice(1, 1)
   if (key === 'reverse') c.parts[1].pins.reverse()
   if (['first', 'blink', 'pwm'].includes(key)) {
@@ -37,8 +75,6 @@ export function example(key: Example): Circuit {
       c.wires = []
       c.parts = []
     }
-    const w = (a: string, b: string, colour: string) =>
-      c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour })
     w('5V', 'j8', '#f3503a')
     w(pwm ? 'GND2' : 'GND', 'j20', '#394452')
     w('A0', 'j14', '#42c7fd')
