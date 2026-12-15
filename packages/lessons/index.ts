@@ -161,7 +161,7 @@ export const lessons: Lesson[] = [
     test: 'Run, choose CRLF and send héllo. Pause and log the line. Check Hex, then open Timing and expand the instruments. Select CR and tap the raised data bits.',
     why: 'UTF-8 uses c3 a9 for é. CR and LF add 0d 0a, so eight bytes return. The 8N1 model shows a start bit, eight data bits (least significant first), no parity and one stop bit.',
     change:
-      'Send hello with LF. Compare the 1040 µs frame with the time between writes in Timing. Export the CSV and try the Python notebook.',
+      'Send hello with LF and resume. Compare the 1040 µs frame with the time between writes in Timing. Export the CSV and try the Python notebook.',
   },
   {
     key: 'light',
@@ -254,13 +254,12 @@ export const lessons: Lesson[] = [
     name: 'Serial latency',
     serial: true,
     level: 'Advanced',
-    question: 'Is the LED still on when DOWN appears?',
-    predict:
-      'The sketch prints READY and UP before it sees the switch close. Estimate how long those two lines take at 9600 baud, including both CRLF pairs.',
-    test: 'In Guided mode, step 1 ms. Close S1, step 1 ms again, then reopen S1. Run until DOWN and UP appear. Pause, tap DOWN, then Show on scope. Tap ↑ D8 to measure the delay.',
+    question: 'Is the LED still on when the Uno writes the D in DOWN?',
+    predict: 'How long do READY and UP take at 9600 baud, including both CRLF pairs?',
+    test: 'In Guided mode, step 1 ms. Close S1, step 1 ms again, then reopen S1. Run until DOWN and UP appear. Pause, tap DOWN, then Show on scope. Read D8. Tap ↑ D8 to measure the delay.',
     why: 'The sketch drives D8 before it prints. Eleven bytes are already in flight or waiting. The 1 ms flash ends before the first D of DOWN reaches the transmit register. Its timestamp describes the write, not the switch.',
     change:
-      'Log the interval. Reset with S1 open. This time step 12 times before the 1 ms closure so the first UP finishes. Which delay changed?',
+      'Log the interval. Reset with S1 open. Open Serial and step 12 times before the 1 ms closure so UP finishes. Repeat the measurement and zoom to the cursors. What changed?',
     scope: { msPerDiv: 2, anchored: true, channel: 1 },
   },
 ]

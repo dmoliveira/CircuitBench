@@ -86,7 +86,7 @@ export function Guide(props: Props) {
         ['Watch the LED', `Check ${profile.output} and the LED current.`],
       ]
     : [
-        ['Predict', 'What will the instrument show?'],
+        ['Predict', l.predict ?? 'What will the instrument show?'],
         ['Measure', l.test],
         ['Modify', l.change],
       ]
@@ -118,11 +118,13 @@ export function Guide(props: Props) {
             <div className="doodle">
               <PartArt
                 kind={
-                  button
-                    ? 'button'
-                    : l.key === 'rc'
-                      ? 'capacitor'
-                      : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
+                  l.key === 'serial'
+                    ? 'terminal'
+                    : button
+                      ? 'button'
+                      : l.key === 'rc'
+                        ? 'capacitor'
+                        : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
                 }
               />
               <svg viewBox="0 0 88 30">

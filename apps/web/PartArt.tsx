@@ -2,7 +2,7 @@ import type { Kind } from '../../packages/topology'
 import { useId } from 'react'
 
 // Original cutaway catalogue illustrations. Namespaced gradients also work in exported worksheets.
-export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' }) {
+export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' | 'terminal' }) {
   const id = useId().replaceAll(':', '')
   const fill = (key: string) => `url(#${id}${key})`
   const metal = fill('metal')
@@ -30,7 +30,24 @@ export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' }
           </linearGradient>
         ))}
       </defs>
-      {kind === 'wire' ? (
+      {kind === 'terminal' ? (
+        <g transform="rotate(-7 44 30)">
+          <rect x="6" y="7" width="76" height="48" rx="5" fill="#263336" />
+          <path d="M11 7h66q5 0 5 5v6H6v-6q0-5 5-5Z" fill="#536061" />
+          <circle cx="13" cy="12.5" r="2" fill="#ffbd61" />
+          <circle cx="20" cy="12.5" r="2" fill="#7ae5c1" />
+          <text x="12" y="34" fontFamily="var(--mono)" fontSize="13" fill="#7ae5c1">
+            &gt; héllo
+          </text>
+          {/* First h in 8N1: start, 00010110 (LSB first), stop. */}
+          <path
+            d="M12 39h3v6h24v-6h6v6h6v-6h12v6h6v-6h6"
+            stroke="#ffbd61"
+            strokeWidth="1.8"
+            fill="none"
+          />
+        </g>
+      ) : kind === 'wire' ? (
         <g fill="none" strokeLinecap="round">
           <path stroke="#a2b3b9" strokeWidth="2" d="M17 43l-6 9m58-20 7 7" />
           <path stroke="#de8520" strokeWidth="4.5" d="M20 39C31 10 59 4 68 30" />
