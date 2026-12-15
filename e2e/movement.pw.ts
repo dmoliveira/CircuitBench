@@ -107,6 +107,35 @@ test('drawer drop uses body centre, arrow precision and the original lead order'
   await expect(p.locator('.inspector')).toContainText('K − · d16')
 })
 
+test('Shift brings both switch jumpers and the entire move undoes as one edit', async ({ page: p }) => {
+  await p.goto('./')
+  const sw = 'circle[data-id="SW1"]'
+  const blue = 'circle[data-id="W3"][data-end="1"]'
+  const ground = 'circle[data-id="W4"][data-end="1"]'
+  const oldBlue = await centre(p, blue),
+    oldGround = await centre(p, ground)
+  const dx = (oldGround.x - oldBlue.x) * -2
+  const start = await grab(p, sw)
+  await p.mouse.move(start.x + dx, start.y, { steps: 5 })
+  expect(await centre(p, blue)).toEqual(oldBlue)
+  await p.keyboard.down('Shift')
+  await expect(p.locator('.carried')).toContainText('Moving W3, W4')
+  expect((await centre(p, blue)).x - oldBlue.x).toBeCloseTo(dx, 0)
+  await p.mouse.up()
+  await p.keyboard.up('Shift')
+  expect((await centre(p, ground)).x - oldGround.x).toBeCloseTo(dx, 0)
+  await p.locator('.run').click()
+  await p.locator(sw).hover()
+  await p.mouse.down()
+  await expect(p.locator('.readouts')).toContainText('2.899 mA')
+  await p.mouse.up()
+  await p.getByTitle('Undo').click()
+  await expect(p.getByTitle('Undo')).toBeDisabled()
+  expect(await centre(p, sw)).toEqual(start)
+  expect(await centre(p, blue)).toEqual(oldBlue)
+  expect(await centre(p, ground)).toEqual(oldGround)
+})
+
 test.describe('touch precision', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('pinch over a part changes the camera only; one finger shows both leads and seats the part', async ({

@@ -43,6 +43,7 @@ The notebook includes predictions, explanations, modifications, printable worksh
 ## 🛠️ Build your own
 
 - **Place:** drag from the drawer or lift an existing part. Check the lead labels, then release. `R` rotates, the arrow keys nudge a selection and `Esc` puts a lifted part back. On touchscreens, a magnified guide shows the holes under your finger.
+- **Move with wires:** hold `Shift` while moving the pushbutton in lab 01. Both jumper ends follow the switch onto free holes on the new strips. Release `Shift` to leave them behind. One Undo restores the whole move. On touchscreens, enable **Bring jumper ends** in Lab settings.
 - **Connect:** press `W`, choose two sockets and click empty space for optional bends. Pull either plug to move a connection. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
 - **Measure:** select a pin, probe two points, set the scope timebase, click two cursors or export a logic trace as VCD. Open **Advanced** for rising-edge capture and model details.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.

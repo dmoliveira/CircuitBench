@@ -40,6 +40,7 @@ type Props = {
   c: Circuit
   t: Topology
   frame: Frame
+  running: boolean
   camera: Camera
   move: (v: Camera) => void
   tool: Tool
@@ -47,7 +48,8 @@ type Props = {
   press: (id: string, on: boolean) => void
   socket: (s: string) => void
   edit: (c: Circuit) => boolean
-  seat: (p: Part, pins: string[]) => void
+  seat: (p: Part, pins: string[], replug?: Map<string, string>) => void
+  follow: boolean
   mark: (id: string) => void
   moving: string
   selected: string
@@ -72,6 +74,7 @@ type Gesture = {
   socket?: string
   held?: string
   touch?: boolean
+  shift?: boolean
 }
 type Pinch = { fingers: Map<number, Point2>; anchor: number[]; distance: number; cam: Camera }
 const middle = (a: Point2, b: Point2) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
@@ -117,8 +120,8 @@ export default function Bench(props: Props) {
     [kind, t, c, props.moving, angle],
   )
   const hoverPreview = useMemo(
-    () => (candidate && mouse ? preview(candidate, mouse, c, t, projection) : undefined),
-    [candidate, mouse, c, t, projection],
+    () => (candidate && mouse ? preview(candidate, mouse, c, t, projection, props.follow) : undefined),
+    [candidate, mouse, c, t, projection, props.follow],
   )
   const drag = motion ?? hoverPreview
   const selectMode = tool === 'select' && !kind
@@ -142,7 +145,7 @@ export default function Bench(props: Props) {
         const ends = terminals(wire, pose).map((s) => xy([s.x, s.y, s.z + 1.4]))
         return { wire, points, ends }
       }),
-    [c, projection, pose.holes, plug],
+    [c, projection, pose.holes, plug, pose.replug],
   )
   const parts = useMemo(
     () =>
@@ -244,7 +247,7 @@ export default function Bench(props: Props) {
       press(d.held, false)
       d.held = undefined
     }
-    const next = preview(d.action, d.last, c, t, projection)
+    const next = preview(d.action, d.last, c, t, projection, props.follow || d.shift, d.touch)
     Motion(next)
     M(d.last)
     Hint('')
@@ -266,6 +269,12 @@ export default function Bench(props: Props) {
     function key(e: KeyboardEvent) {
       const d = gesture.current
       if (!d) return
+      if (e.key === 'Shift') {
+        d.shift = e.shiftKey
+        if (d.active && d.action?.type === 'lift') show(d)
+        return
+      }
+      if (e.type === 'keyup') return
       if (e.key === 'Escape') {
         cancel()
       } else if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && d.action?.type === 'lift') {
@@ -273,14 +282,29 @@ export default function Bench(props: Props) {
         d.action = lift(t, a.part, (a.turns + 1) % 4, a.first, a.from)
         d.active = true
         show(d)
-      } else return
+      } else if (
+        ![
+          'Home',
+          'Delete',
+          'Backspace',
+          'KeyW',
+          'KeyZ',
+          'ArrowLeft',
+          'ArrowRight',
+          'ArrowUp',
+          'ArrowDown',
+        ].includes(e.code)
+      )
+        return
       e.preventDefault()
       e.stopPropagation()
     }
     window.addEventListener('keydown', key, true)
+    window.addEventListener('keyup', key, true)
     window.addEventListener('blur', cancel)
     return () => {
       window.removeEventListener('keydown', key, true)
+      window.removeEventListener('keyup', key, true)
       window.removeEventListener('blur', cancel)
     }
   })
@@ -323,6 +347,7 @@ export default function Bench(props: Props) {
       last: start,
       active: false,
       touch: e.pointerType === 'touch',
+      shift: e.shiftKey,
     }
     Touch(!!d.touch)
     gesture.current = d
@@ -340,7 +365,7 @@ export default function Bench(props: Props) {
         wire = c.wires.find((w) => w.id === target)
       if (part) {
         d.action = lift(t, part, 0, false, start)
-        if (part.kind === 'button' && frame.cycle) {
+        if (part.kind === 'button' && props.running) {
           const top = xy(centre(part, t.holes))
           if (Math.hypot(top.x - start.x, top.y - start.y) <= Math.max(6, scale * 3.1)) {
             press(part.id, true)
@@ -377,7 +402,7 @@ export default function Bench(props: Props) {
       const text = target
         ? end !== undefined
           ? `${target} · Drag plug to reconnect`
-          : button && frame.cycle
+          : button && props.running
             ? 'Hold to press · Drag rim to move'
             : c.wires.some((w) => w.id === target)
               ? `${target} · Drag either end`
@@ -394,6 +419,7 @@ export default function Bench(props: Props) {
     if (!d.active && Math.hypot(x, y) < (d.held ? Math.max(9, scale * 3) : d.touch ? 5 : 3)) return
     d.active = true
     d.last = p
+    d.shift = e.shiftKey
     if (d.cam) {
       clear()
       move(
@@ -419,9 +445,9 @@ export default function Bench(props: Props) {
     cancel()
     if (d.active && action) {
       if (at.x < 0 || at.x > w || at.y < 0 || at.y > h) return
-      const result = preview(action, at, c, t, projection)
+      const result = preview(action, at, c, t, projection, props.follow || e.shiftKey, d.touch)
       if (result.error) return
-      if (action.type === 'lift') props.seat(action.part, result.pins)
+      if (action.type === 'lift') props.seat(action.part, result.pins, result.pose.replug)
       if (action.type === 'plug') {
         const { wire, end } = action
         const pins = wire.pins.slice()
@@ -718,11 +744,7 @@ export default function Bench(props: Props) {
         >
           {lens && <PlacementLens drag={drag} t={t} colour={colourMark} />}
           <b style={{ color: colourMark }}>{drag.title}</b>
-          {(drag.note || drag.error) && (
-            <span>
-              {drag.error ?? (touch && drag.note === 'R · rotate' ? 'Release to seat' : drag.note)}
-            </span>
-          )}
+          {(drag.note || drag.error) && <span>{drag.error ?? drag.note}</span>}
         </div>
       ) : (
         mouse &&

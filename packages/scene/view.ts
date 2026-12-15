@@ -64,6 +64,7 @@ export class BenchRenderer {
   fixed: ReturnType<typeof hardware>
   parts: ReturnType<typeof assembly>
   private ghost?: { part: Part; mesh: T.Group }
+  private landing?: number
   board: Circuit['board']
   camera?: T.Camera
   private key = ''
@@ -123,6 +124,7 @@ export class BenchRenderer {
     this.key = ''
   }
   pose(pose: Pose, f: Frame) {
+    if (this.landing !== undefined) cancelAnimationFrame(this.landing)
     for (const key of ['controller', 'breadboard'] as const) {
       const [x, y] = pose.layout?.[key] ?? [0, 0]
       this.fixed[key].position.set(x, -y, 0)
@@ -130,6 +132,24 @@ export class BenchRenderer {
     this.parts.pose(pose)
     const p = pose.pickup
     if (this.ghost && this.ghost.part !== p?.part) {
+      const seated = this.parts.meshFor(this.ghost.part.id)
+      if (!p && seated && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = this.ghost.mesh.position.clone()
+        const to = seated.position.clone()
+        // Ease only the last few millimetres into a socket. Dragging itself
+        // has no animation backlog, and cancelled moves restore immediately.
+        if (Math.hypot(from.x - to.x, from.y - to.y) < 3.1 && from.z < 5) {
+          const start = performance.now()
+          const land = (at: number) => {
+            const t = Math.min(1, Math.max(0, (at - start) / 115))
+            seated.position.lerpVectors(from, to, 1 - (1 - t) ** 2)
+            this.render()
+            this.landing = t < 1 ? requestAnimationFrame(land) : undefined
+          }
+          seated.position.copy(from)
+          this.landing = requestAnimationFrame(land)
+        }
+      }
       dispose(this.ghost.mesh)
       this.ghost = undefined
     }
@@ -167,6 +187,7 @@ export class BenchRenderer {
     if (this.camera) this.renderer.render(this.scene, this.camera)
   }
   destroy() {
+    if (this.landing !== undefined) cancelAnimationFrame(this.landing)
     dispose(this.scene)
     this.renderer.dispose()
   }

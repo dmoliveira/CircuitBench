@@ -8,7 +8,7 @@ import {
   type Topology,
   type Wire,
 } from '../../packages/topology'
-import { footprint, leadNames } from '../../packages/topology/placement'
+import { footprint, leadNames, followPlugs } from '../../packages/topology/placement'
 import { centre, type Pose } from '../../packages/scene/models'
 import type { Projection } from '../../packages/scene/view'
 
@@ -59,6 +59,8 @@ export function preview(
   c: Circuit,
   t: Topology,
   projection: Projection,
+  follow = false,
+  touch = false,
 ): Preview {
   const pose: Pose = { layout: c.layout, holes: t.holes }
   const { ground, xy } = projection
@@ -123,26 +125,19 @@ export function preview(
   const seat = shape.nearest(x, y, first)
   const pins = seat?.pins ?? []
   const labels = leadNames(part.kind)
-  const error = !seat
+  let error = !seat
     ? 'Align all leads with holes'
     : seat.blocked
       ? `${seat.blocked} holds ${t.used.get(seat.blocked)}`
       : undefined
   const same = pins.length > 1 && t.net(pins[0]) === t.net(pins[part.kind === 'button' ? 2 : 1])
-  const affected =
-    seat && t.used.get(part.pins[0]) === part.id
-      ? c.wires
-          .filter((w) =>
-            w.pins.some((id) =>
-              part.pins.some(
-                (old, i) =>
-                  t.holes[old].strip === t.holes[id].strip &&
-                  t.holes[pins[i]].strip !== t.holes[old].strip,
-              ),
-            ),
-          )
-          .map((w) => w.id)
-      : []
+  const change =
+    !error && t.used.get(part.pins[0]) === part.id ? followPlugs(t, c.wires, part, pins) : undefined
+  const affected = change?.affected ?? []
+  if (follow && change) {
+    pose.replug = change.next
+    error = change.error
+  }
   // Let the lifted body follow the hand between detents. The target rings
   // stay on the exact sockets that will be committed.
   const px = x + (first ? shape.cx : 0),
@@ -167,7 +162,11 @@ export function preview(
     note: same
       ? 'Same conductor · contacts bypassed'
       : affected.length
-        ? `${affected.join(', ')} stays in place`
-        : 'R · rotate',
+        ? pose.replug
+          ? `Moving ${affected.join(', ')} with ${part.id}`
+          : `${affected.join(', ')} ${affected.length === 1 ? 'stays' : 'stay'} put${touch ? '' : ' · Shift to bring ' + (affected.length === 1 ? 'it' : 'them')}`
+        : touch
+          ? 'Release to seat'
+          : 'R · rotate',
   }
 }

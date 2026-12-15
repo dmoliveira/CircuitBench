@@ -1,101 +1,375 @@
-import {useState} from 'react'
-import {BookOpen,Check,ChevronRight,Lightbulb,ListChecks,MousePointerClick,PanelRightClose,RotateCw,SlidersHorizontal,Trash2,Unplug} from 'lucide-react'
-import {catalogue,profiles,type Circuit,type Part,type Topology} from '../../packages/topology'
-import {leadNames} from '../../packages/topology/placement'
-import {potential} from '../../packages/electrical'
-import type {Frame} from '../../packages/runtime'
-import type {Lesson} from '../../packages/lessons'
+import { useState } from 'react'
+import {
+  BookOpen,
+  Check,
+  ChevronRight,
+  Lightbulb,
+  ListChecks,
+  MousePointerClick,
+  PanelRightClose,
+  RotateCw,
+  SlidersHorizontal,
+  Trash2,
+  Unplug,
+} from 'lucide-react'
+import { catalogue, profiles, type Circuit, type Part, type Topology } from '../../packages/topology'
+import { leadNames } from '../../packages/topology/placement'
+import { potential } from '../../packages/electrical'
+import type { Frame } from '../../packages/runtime'
+import type { Lesson } from '../../packages/lessons'
 import PartArt from './PartArt'
 
-export const voltage=(u:number|null|undefined)=>u==null?'—':`${u.toFixed(3)} V`
-export const current=(i:number|undefined)=>i==null?'—':`${(i*1000).toFixed(3)} mA`
-export const colours=['#ffac24','#ec4b3b','#54bdec','#4dd99c','#965ed9','#37404b','#f3f1dd']
-export function Palette({value,pick}:{value:string;pick:(v:string)=>void}){
-  return <div className="palette">{colours.map(c=><button aria-label={`Use ${c}`} key={c} className={value===c?'chosen':''} onClick={()=>pick(c)} style={{background:c}}/>)}<input aria-label="Custom colour" type="color" value={value} onChange={e=>pick(e.target.value)}/></div>
-}
-type Props={c:Circuit;t:Topology;f:Frame;selected:string;select:(s:string)=>void;edit:(c:Circuit)=>void
-  lesson:Lesson;num:number;inspect:boolean;tab:(v:boolean)=>void;open:()=>void;close:()=>void;press:(id:string,on:boolean)=>void;
-  progress:number;running:boolean;set:(id:string,v:number)=>void;advanced:boolean;remove:()=>void;step:(id:string)=>void;rotate:(p:Part)=>void;changeLab:()=>void}
-export function Guide(props:Props){
-  const {lesson:l,num,inspect,tab,open,close,press,f,progress,running,c,advanced}=props
-  const [hint,H]=useState(false)
-  const button=c.parts.find(p=>p.kind==='button')
-  const profile=profiles[c.board]
-  const lamp=c.parts.find(p=>p.kind==='led')
-  const steps=button?[
-    ['Run the simulation','Power up the board with Run.'],
-    ['Press the button',`Hold ${button.id} or the space bar.`],
-    ['Watch the LED',`Check ${profile.output} and the LED current.`],
-  ]:[['Predict','What will the instrument show?'],['Measure',l.test],['Modify',l.change]]
-  const fault=f.reading.faults[0]
-  return <aside className="guide pane">
-    <div className="panelTabs">
-      <button className={!inspect?'active':''} onClick={()=>tab(false)}><ListChecks/>Lab guide</button>
-      <button className={inspect?'active':''} onClick={()=>tab(true)}><SlidersHorizontal/>Inspector</button>
-      <button className="collapse" title="Hide inspector" onClick={close}><PanelRightClose/></button>
+export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
+export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
+export const colours = ['#ffac24', '#ec4b3b', '#54bdec', '#4dd99c', '#965ed9', '#37404b', '#f3f1dd']
+export function Palette({ value, pick }: { value: string; pick: (v: string) => void }) {
+  return (
+    <div className="palette">
+      {colours.map((c) => (
+        <button
+          aria-label={`Use ${c}`}
+          key={c}
+          className={value === c ? 'chosen' : ''}
+          onClick={() => pick(c)}
+          style={{ background: c }}
+        />
+      ))}
+      <input
+        aria-label="Custom colour"
+        type="color"
+        value={value}
+        onChange={(e) => pick(e.target.value)}
+      />
     </div>
-    {inspect?<Inspector {...props}/>:<div className="guideBody">
-      <button className="paper" onClick={open} title="Open lesson in notebook">
-        <div className="paperMeta">LAB {String(num+1).padStart(2,'0')} <i/> {l.level}</div>
-        <h2>{l.question}</h2>
-        <div className="doodle"><PartArt kind={button?'button':l.key==='rc'?'capacitor':'resistor'}/>
-          <svg viewBox="0 0 88 30"><path d="M4 20Q28 3 54 13Q65 18 57 21C44 24 47 3 78 13M72 6l8 7-10 3" stroke="#56574b" strokeWidth="1.9" fill="none" strokeLinecap="round"/></svg>
-          <PartArt kind={lamp?'led':'uno'}/>
-        </div>
-      </button>
-      <div className="stepsLabel">Lab steps {button&&<span>{progress} / 3</span>}</div>
-      {steps.map(([title,sub],i)=><div key={title} className={`step ${i<progress?'done':i===progress?'next':''}`}>
-        <span>{i<progress?<Check/>:i+1}</span><div><b>{title}</b><p>{sub}</p></div>
-      </div>)}
-      {button&&<button className={'hold '+(f.inputs[button.id]?'down':'')} disabled={!running} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press(button.id,true)}} onLostPointerCapture={()=>press(button.id,false)}
-        onKeyDown={e=>{if(e.key==='Enter'&&!e.repeat)press(button.id,true)}} onKeyUp={e=>{if(e.key==='Enter')press(button.id,false)}}>
-        <MousePointerClick/>Hold button<kbd>Space</kbd></button>}
-      {fault&&<div className="fault">{fault}</div>}
-      {(progress>1||advanced)&&<p className="why">{l.why}</p>}
-      {hint&&<p className="why">{l.change}</p>}
-      <div className="hintLinks"><button onClick={()=>H(!hint)}><Lightbulb/>{hint?'Hide challenge':'Try a challenge'}</button>
-        <button title="Next lesson" onClick={props.changeLab}>Next<ChevronRight/></button></div>
-    </div>}
-  </aside>
+  )
 }
-function Inspector({c,t,f,selected:id,select,edit,remove,set,advanced,step,rotate}:Props){
-  const p=c.parts.find(p=>p.id===id), wire=c.wires.find(w=>w.id===id)
-  const socket=t.holes[id]
-  const r=f.reading
-  const pin=socket?id:(p??wire)?.pins[0]
-  const u=(name:string)=>potential(r,t,name)
-  const update=(changes:Partial<Part>)=>edit({...c,parts:c.parts.map(x=>x.id===id?{...x,...changes}:x)})
-  const inputs={pot:['Wiper',0,100,50,'%'],ntc:['Ambient',-30,110,25,'°C'],ldr:['Illuminance',1,1200,10,'lx']} as const
-  const range=p&&inputs[p.kind as keyof typeof inputs]
-  const value=f.inputs[id]??p?.setting??range?.[3]??0
-  return <div className="guideBody inspector">
-    <div className="eyebrow">{p?'Component':wire?'Jumper':socket?'Terminal':'Board profile'}</div>
-    <h2>{p?`${id} · ${catalogue[p.kind][0]}`:wire?`${id} · Jumper wire`:socket?id:profiles[c.board].name}</h2>
-    {!pin&&<><p>Choose a component, wire or socket on the bench. Select a terminal below to see its net.</p>
-      <div className="tagList">{t.headers.map(s=><button key={s.id} onClick={()=>select(s.id)}>{s.id}</button>)}</div></>}
-    {p&&<div className="insArt"><PartArt kind={p.kind}/></div>}
-    {range&&<label>{range[0]} · {value} {range[4]}<input aria-label={range[0]} type="range" min={range[1]} max={range[2]} value={value} onChange={e=>set(id,+e.target.value)}/></label>}
-    {p&&p.kind==='dip'&&[1,2].map(bit=><button className="action" key={bit} onClick={()=>set(id,value^bit)}>Switch {bit} · {value&bit?'closed':'open'}</button>)}
-    {p&&['toggle','button'].includes(p.kind)&&<button className="action" onClick={()=>set(id,value?0:1)}>{value?'Open contact':'Close contact'}</button>}
-    {p&&<label>{p.kind==='capacitor'?'Capacitance':p.kind==='led'||p.kind==='diode'||p.kind==='rgb'?'Forward knee':'Resistance'} · {catalogue[p.kind][3]}
-      <input key={id+p.value} type="number" min=".001" max="100000000" step="any" defaultValue={p.value} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}} onBlur={e=>{const v=Number(e.target.value); if(v!==p.value&&v>=.001&&v<=1e8)update({value:v});else e.target.value=String(p.value)}}/></label>}
-    {wire&&<Palette value={wire.colour} pick={colour=>edit({...c,wires:c.wires.map(w=>w.id===id?{...w,colour}:w)})}/>}
-    {p?.kind==='led'&&<Palette value={p.colour??'#ff2419'} pick={colour=>update({colour})}/>}
-    {(p??wire)?.pins.map((k,i)=><button className="kv" key={k} onClick={()=>select(k)}><span>{p?leadNames(p.kind)[i]:i+1} · {k}</span><strong>{f.cycle?u(k)==null?'Floating':voltage(u(k)):'Off'}</strong></button>)}
-    {p&&<div className="kv">Branch current<strong>{current(r.amps[id])}</strong></div>}
-    {p&&<button className="action" onClick={()=>rotate(p)}><RotateCw/>Rotate 90° <kbd>R</kbd></button>}
-    {p&&p.pins.length===2&&<button className="action" onClick={()=>update({pins:[...p.pins].reverse()})}><RotateCw/>Reverse leads</button>}
-    {socket&&<>
-      <div className="kv">Voltage<strong>{!f.cycle?'Off':u(id)==null?'Floating':voltage(u(id))}</strong></div>
-      <div className="kv">Logic<strong>{r.logic[id]??'—'}</strong></div>
-      {f.drive[id]!=null&&<><div className="kv">Driver<strong>{f.drive[id]}</strong></div><div className="kv">Sample policy bit<strong>{f.samples[id]??0}</strong></div></>}
-      <p>Connected sockets</p><div className="tagList">{t.groups[t.net(id)].map(k=><button key={k} onClick={()=>select(k)}>{k}</button>)}</div>
-      {t.used.has(id)&&<button className="action" onClick={()=>select(t.used.get(id)!)}>Inspect {t.used.get(id)}</button>}
-    </>}
-    {p&&<><p>Drag on the bench or use the arrow keys to nudge.</p><button className="action" onClick={()=>step(id)}>Move to another strip</button></>}
-    {wire&&<p>Drag either plug to reconnect this wire.</p>}
-    {(wire||p)&&<button className="action danger" onClick={remove}>{wire?<Unplug/>:<Trash2/>}{wire?'Disconnect wire':'Remove part'}</button>}
-    {r.faults.map(s=><p className="fault" key={s}>{s}</p>)}
-    {advanced&&<div className="data"><p>Cycles · {f.cycle}<br/>Program counter · {f.pc}<br/>KCL residual · {r.residual.toExponential(2)} A<br/>{f.trace.length} observations</p>25 Ω drive · 30 kΩ pull-up · 10 Ω LED slope. Nominal model.</div>}
-  </div>
+type Props = {
+  c: Circuit
+  t: Topology
+  f: Frame
+  selected: string
+  select: (s: string) => void
+  edit: (c: Circuit) => void
+  lesson: Lesson
+  num: number
+  inspect: boolean
+  tab: (v: boolean) => void
+  open: () => void
+  close: () => void
+  press: (id: string, on: boolean) => void
+  progress: number
+  running: boolean
+  set: (id: string, v: number) => void
+  advanced: boolean
+  remove: () => void
+  step: (id: string) => void
+  rotate: (p: Part) => void
+  changeLab: () => void
+}
+export function Guide(props: Props) {
+  const { lesson: l, num, inspect, tab, open, close, press, f, progress, running, c, advanced } = props
+  const [hint, H] = useState(false)
+  const button = c.parts.find((p) => p.kind === 'button')
+  const profile = profiles[c.board]
+  const lamp = c.parts.find((p) => p.kind === 'led')
+  const steps = button
+    ? [
+        ['Run the simulation', 'Power up the board with Run.'],
+        ['Press the button', `Hold ${button.id} or the space bar.`],
+        ['Watch the LED', `Check ${profile.output} and the LED current.`],
+      ]
+    : [
+        ['Predict', 'What will the instrument show?'],
+        ['Measure', l.test],
+        ['Modify', l.change],
+      ]
+  const fault = f.reading.faults[0]
+  return (
+    <aside className="guide pane">
+      <div className="panelTabs">
+        <button className={!inspect ? 'active' : ''} onClick={() => tab(false)}>
+          <ListChecks />
+          Lab guide
+        </button>
+        <button className={inspect ? 'active' : ''} onClick={() => tab(true)}>
+          <SlidersHorizontal />
+          Inspector
+        </button>
+        <button className="collapse" title="Hide inspector" onClick={close}>
+          <PanelRightClose />
+        </button>
+      </div>
+      {inspect ? (
+        <Inspector {...props} />
+      ) : (
+        <div className="guideBody">
+          <button className="paper" onClick={open} title="Open lesson in notebook">
+            <div className="paperMeta">
+              LAB {String(num + 1).padStart(2, '0')} <i /> {l.level}
+            </div>
+            <h2>{l.question}</h2>
+            <div className="doodle">
+              <PartArt kind={button ? 'button' : l.key === 'rc' ? 'capacitor' : 'resistor'} />
+              <svg viewBox="0 0 88 30">
+                <path
+                  d="M4 20Q28 3 54 13Q65 18 57 21C44 24 47 3 78 13M72 6l8 7-10 3"
+                  stroke="#56574b"
+                  strokeWidth="1.9"
+                  fill="none"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <PartArt kind={lamp ? 'led' : 'uno'} />
+            </div>
+          </button>
+          <div className="stepsLabel">Lab steps {button && <span>{progress} / 3</span>}</div>
+          {steps.map(([title, sub], i) => (
+            <div key={title} className={`step ${i < progress ? 'done' : i === progress ? 'next' : ''}`}>
+              <span>{i < progress ? <Check /> : i + 1}</span>
+              <div>
+                <b>{title}</b>
+                <p>{sub}</p>
+              </div>
+            </div>
+          ))}
+          {button && (
+            <button
+              className={'hold ' + (f.inputs[button.id] ? 'down' : '')}
+              disabled={!running}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId)
+                press(button.id, true)
+              }}
+              onLostPointerCapture={() => press(button.id, false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.repeat) press(button.id, true)
+              }}
+              onKeyUp={(e) => {
+                if (e.key === 'Enter') press(button.id, false)
+              }}
+            >
+              <MousePointerClick />
+              Hold button<kbd>Space</kbd>
+            </button>
+          )}
+          {fault && <div className="fault">{fault}</div>}
+          {(progress > 1 || advanced) && <p className="why">{l.why}</p>}
+          {hint && <p className="why">{l.change}</p>}
+          <div className="hintLinks">
+            <button onClick={() => H(!hint)}>
+              <Lightbulb />
+              {hint ? 'Hide challenge' : 'Try a challenge'}
+            </button>
+            <button title="Next lesson" onClick={props.changeLab}>
+              Next
+              <ChevronRight />
+            </button>
+          </div>
+        </div>
+      )}
+    </aside>
+  )
+}
+function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced, step, rotate }: Props) {
+  const p = c.parts.find((p) => p.id === id),
+    wire = c.wires.find((w) => w.id === id)
+  const socket = t.holes[id]
+  const r = f.reading
+  const pin = socket ? id : (p ?? wire)?.pins[0]
+  const u = (name: string) => potential(r, t, name)
+  const update = (changes: Partial<Part>) =>
+    edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, ...changes } : x)) })
+  const inputs = {
+    pot: ['Wiper', 0, 100, 50, '%'],
+    ntc: ['Ambient', -30, 110, 25, '°C'],
+    ldr: ['Illuminance', 1, 1200, 10, 'lx'],
+  } as const
+  const range = p && inputs[p.kind as keyof typeof inputs]
+  const value = f.inputs[id] ?? p?.setting ?? range?.[3] ?? 0
+  return (
+    <div className="guideBody inspector">
+      <div className="eyebrow">
+        {p ? 'Component' : wire ? 'Jumper' : socket ? 'Terminal' : 'Board profile'}
+      </div>
+      <h2>
+        {p
+          ? `${id} · ${catalogue[p.kind][0]}`
+          : wire
+            ? `${id} · Jumper wire`
+            : socket
+              ? id
+              : profiles[c.board].name}
+      </h2>
+      {!pin && (
+        <>
+          <p>Choose a component, wire or socket on the bench. Select a terminal below to see its net.</p>
+          <div className="tagList">
+            {t.headers.map((s) => (
+              <button key={s.id} onClick={() => select(s.id)}>
+                {s.id}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {p && (
+        <div className="insArt">
+          <PartArt kind={p.kind} />
+        </div>
+      )}
+      {range && (
+        <label>
+          {range[0]} · {value} {range[4]}
+          <input
+            aria-label={range[0]}
+            type="range"
+            min={range[1]}
+            max={range[2]}
+            value={value}
+            onChange={(e) => set(id, +e.target.value)}
+          />
+        </label>
+      )}
+      {p &&
+        p.kind === 'dip' &&
+        [1, 2].map((bit) => (
+          <button className="action" key={bit} onClick={() => set(id, value ^ bit)}>
+            Switch {bit} · {value & bit ? 'closed' : 'open'}
+          </button>
+        ))}
+      {p && ['toggle', 'button'].includes(p.kind) && (
+        <button className="action" onClick={() => set(id, value ? 0 : 1)}>
+          {value ? 'Open contact' : 'Close contact'}
+        </button>
+      )}
+      {p && (
+        <label>
+          {p.kind === 'capacitor'
+            ? 'Capacitance'
+            : p.kind === 'led' || p.kind === 'diode' || p.kind === 'rgb'
+              ? 'Forward knee'
+              : 'Resistance'}{' '}
+          · {catalogue[p.kind][3]}
+          <input
+            key={id + p.value}
+            type="number"
+            min=".001"
+            max="100000000"
+            step="any"
+            defaultValue={p.value}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+            }}
+            onBlur={(e) => {
+              const v = Number(e.target.value)
+              if (v !== p.value && v >= 0.001 && v <= 1e8) update({ value: v })
+              else e.target.value = String(p.value)
+            }}
+          />
+        </label>
+      )}
+      {wire && (
+        <Palette
+          value={wire.colour}
+          pick={(colour) =>
+            edit({ ...c, wires: c.wires.map((w) => (w.id === id ? { ...w, colour } : w)) })
+          }
+        />
+      )}
+      {p?.kind === 'led' && (
+        <Palette value={p.colour ?? '#ff2419'} pick={(colour) => update({ colour })} />
+      )}
+      {(p ?? wire)?.pins.map((k, i) => (
+        <button className="kv" key={k} onClick={() => select(k)}>
+          <span>
+            {p ? leadNames(p.kind)[i] : i + 1} · {k}
+          </span>
+          <strong>{f.cycle ? (u(k) == null ? 'Floating' : voltage(u(k))) : 'Off'}</strong>
+        </button>
+      ))}
+      {p && (
+        <div className="kv">
+          Branch current<strong>{current(r.amps[id])}</strong>
+        </div>
+      )}
+      {p && (
+        <button className="action" onClick={() => rotate(p)}>
+          <RotateCw />
+          Rotate 90° <kbd>R</kbd>
+        </button>
+      )}
+      {p && p.pins.length === 2 && (
+        <button className="action" onClick={() => update({ pins: [...p.pins].reverse() })}>
+          <RotateCw />
+          Reverse leads
+        </button>
+      )}
+      {socket && (
+        <>
+          <div className="kv">
+            Voltage<strong>{!f.cycle ? 'Off' : u(id) == null ? 'Floating' : voltage(u(id))}</strong>
+          </div>
+          <div className="kv">
+            Logic<strong>{r.logic[id] ?? '—'}</strong>
+          </div>
+          {f.drive[id] != null && (
+            <>
+              <div className="kv">
+                Driver<strong>{f.drive[id]}</strong>
+              </div>
+              <div className="kv">
+                Sample policy bit<strong>{f.samples[id] ?? 0}</strong>
+              </div>
+            </>
+          )}
+          <p>Connected sockets</p>
+          <div className="tagList">
+            {t.groups[t.net(id)].map((k) => (
+              <button key={k} onClick={() => select(k)}>
+                {k}
+              </button>
+            ))}
+          </div>
+          {t.used.has(id) && (
+            <button className="action" onClick={() => select(t.used.get(id)!)}>
+              Inspect {t.used.get(id)}
+            </button>
+          )}
+        </>
+      )}
+      {p && (
+        <>
+          <p>Drag on the bench or use the arrow keys to nudge.</p>
+          <button className="action" onClick={() => step(id)}>
+            Move to another strip
+          </button>
+        </>
+      )}
+      {wire && <p>Drag either plug to reconnect this wire.</p>}
+      {(wire || p) && (
+        <button className="action danger" onClick={remove}>
+          {wire ? <Unplug /> : <Trash2 />}
+          {wire ? 'Disconnect wire' : 'Remove part'}
+        </button>
+      )}
+      {r.faults.map((s) => (
+        <p className="fault" key={s}>
+          {s}
+        </p>
+      ))}
+      {advanced && (
+        <div className="data">
+          <p>
+            Cycles · {f.cycle}
+            <br />
+            Program counter · {f.pc}
+            <br />
+            KCL residual · {r.residual.toExponential(2)} A<br />
+            {f.trace.length} observations
+          </p>
+          25 Ω drive · 30 kΩ pull-up · 10 Ω LED slope. Nominal model.
+        </div>
+      )}
+    </div>
+  )
 }

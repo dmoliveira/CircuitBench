@@ -1,4 +1,4 @@
-import { pitch, type Offset, type Part, type Socket, type Topology } from '.'
+import { pitch, type Offset, type Part, type Socket, type Topology, type Wire } from '.'
 
 // Relative physical centres, not row-letter arithmetic: e→f spans three pitches.
 export function footprint(t: Topology, part: Part, turns: number) {
@@ -48,7 +48,44 @@ export function footprint(t: Topology, part: Part, turns: number) {
     }
     return best
   }
-  return { at, nearest, cx, cy, offsets: leads.map(([x, y]) => [x - cx, y - cy] as Offset) }
+  return { at, nearest, cx, cy }
+}
+
+// Only plugs sharing the actual spring clips can follow a part. Traversing
+// the full electrical net here would also move distant headers and returns.
+export function followPlugs(t: Topology, wires: Wire[], part: Part, pins: string[]) {
+  const next = new Map<string, string>()
+  const old = part.pins.map((pin) => t.holes[pin])
+  const destinations = pins.map((pin) => t.holes[pin])
+  const changes = wires.flatMap((w) =>
+    w.pins.flatMap((id) => {
+      const end = t.holes[id],
+        i = old.findIndex((s) => s.strip === end.strip)
+      if (i < 0 || end.header || destinations[i].strip === end.strip) return []
+      return [{ wire: w.id, end, from: old[i], to: destinations[i] }]
+    }),
+  )
+  const affected = [...new Set(changes.map((c) => c.wire))]
+  if (!changes.length) return { affected }
+  const occupied = new Set(t.used.keys())
+  part.pins.forEach((id) => occupied.delete(id))
+  changes.forEach(({ end }) => occupied.delete(end.id))
+  pins.forEach((id) => occupied.add(id))
+  const sockets = Object.values(t.holes)
+  for (const { end, from, to } of changes) {
+    if (old.some((s, i) => s.strip === from.strip && destinations[i].strip !== to.strip))
+      return { affected, error: 'A shared strip would split' }
+    // Keep the same offset from the lead if possible, otherwise slide to
+    // the nearest unused socket on the destination clip.
+    const distance = (s: Socket) => Math.hypot(s.x - to.x + from.x - end.x, s.y - to.y + from.y - end.y)
+    const free = sockets
+      .filter((s) => s.strip === to.strip && !occupied.has(s.id))
+      .sort((a, b) => distance(a) - distance(b))
+    if (!free.length) return { affected, error: `No free socket beside ${to.id}` }
+    occupied.add(free[0].id)
+    next.set(end.id, free[0].id)
+  }
+  return { affected, next }
 }
 
 export function leadNames(kind: Part['kind']) {

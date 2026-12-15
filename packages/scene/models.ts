@@ -22,9 +22,17 @@ export type Point = [number, number, number]
 export const position = (s: Socket): Point => [s.x, s.y, s.z]
 export type Pickup = { part: Part; x: number; y: number; turns: number; lift: number }
 export type Plug = { id: string; end: number; tip: Socket }
-export type Pose = { layout?: Layout; holes: Record<string, Socket>; pickup?: Pickup; plug?: Plug }
-export function terminals(w: Wire, { holes, plug }: Pose) {
-  return w.pins.map((id, i) => (plug?.id === w.id && plug.end === i ? plug.tip : holes[id]))
+export type Pose = {
+  layout?: Layout
+  holes: Record<string, Socket>
+  pickup?: Pickup
+  plug?: Plug
+  replug?: Map<string, string>
+}
+export function terminals(w: Wire, { holes, plug, replug }: Pose) {
+  return w.pins.map((id, i) =>
+    plug?.id === w.id && plug.end === i ? plug.tip : holes[replug?.get(id) ?? id],
+  )
 }
 export function route(w: Wire, pose: Pose): Point[] {
   const [a, b] = terminals(w, pose)
@@ -552,6 +560,9 @@ export function assembly(c: Circuit) {
   indicator.visible = c.board === 'uno'
   return {
     group: k.group,
+    meshFor(id: string) {
+      return parts.find((item) => item.p.id === id)?.mesh
+    },
     pose(pose: Pose) {
       const [tx, ty] = pose.layout?.controller ?? [0, 0]
       lights.group.position.set(tx, -ty, 0)
