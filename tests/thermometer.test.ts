@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { Lab } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 import { component } from '../packages/topology'
+import { decodeI2c, i2cCsv, i2cNote, unoI2c } from '../packages/instruments/i2c'
 
 const hex = readFileSync('fixtures/firmware/ThermoBus.hex', 'utf8')
 const lines = (lab: Lab) => String.fromCharCode(...lab.serial.map((e) => e.byte))
@@ -107,4 +108,54 @@ test('two responders with one address return the wired AND and a diagnostic, wit
   expect(ack.values.A4).toBeCloseTo((5 * 12.5) / (4700 + 12.5), 12)
   expect(ack.values.U1).toBeCloseTo(ack.values.U2!, 12)
   expect(lab.trace.every((s) => s.bits.SDA !== 'X')).toBe(true)
+})
+
+test('passive I²C uses the wires alone and distinguishes a final read NACK from a missing target', () => {
+  const lab = new Lab(example('thermometer'), hex)
+  lab.advance(520000)
+  const capture = decodeI2c(lab.trace, unoI2c)
+  expect(decodeI2c(lab.trace, { scl: 'e19', sda: 'A4' })).toEqual(capture)
+  const [first, second] = capture.transfers
+  expect(first.words.map((w) => w.raw)).toEqual([0x90, 0, 0x91, 0x80])
+  expect(second.words.map((w) => w.raw)).toEqual([0x90, 0, 0x91, 25])
+  expect(second.words.map((w) => w.start)).toEqual([427435, undefined, 437945, undefined])
+  expect(i2cNote(unoI2c, second, 3, 8)).toContain('Sr 0x48 R ACK · 19 NACK · P')
+  expect(i2cNote(unoI2c, second, 3, 8)).toContain('Controller ends the read')
+  expect(i2cCsv(unoI2c, capture).trim().split('\r\n')).toHaveLength(73)
+  lab.contact('S1', 1)
+  lab.advance(940000)
+  const miss = decodeI2c(lab.trace, unoI2c).transfers.at(-1)!
+  expect(miss.words).toHaveLength(1)
+  expect(i2cNote(unoI2c, miss, 0, 8)).toContain('No reply at 0x48')
+})
+
+test('a clipped repeated START, ambiguous sample or partial byte cannot invent a valid reading', () => {
+  const lab = new Lab(example('thermometer'), hex)
+  lab.advance(520000)
+  const { trace } = lab
+  const clipped = decodeI2c(trace.slice(14), unoI2c)
+  expect(clipped.transfers.map((t) => t.start)).toEqual([427435])
+  expect(
+    decodeI2c(
+      trace.filter((s) => s.cycle < 23505),
+      unoI2c,
+    ).transfers,
+  ).toEqual([])
+  const incomplete = decodeI2c(
+    trace.filter((s) => s.cycle !== 4199),
+    unoI2c,
+  )
+  expect(incomplete.transfers[0].fault).toContain('Incomplete byte')
+  expect(incomplete.transfers[0].words).toEqual([])
+  expect(incomplete.transfers[1]).toEqual(clipped.transfers[0])
+  const ambiguous = decodeI2c(
+    trace.filter((s) => s.cycle !== 2992),
+    unoI2c,
+  )
+  expect(ambiguous.transfers[0].fault).toContain('ambiguous')
+  expect(ambiguous.transfers[0].words).toEqual([])
+  expect(ambiguous.transfers[1]).toEqual(clipped.transfers[0])
+  const floating = decodeI2c(trace, { scl: 'SCL', sda: 'D6' })
+  expect(floating.notice).toContain('SDA is floating')
+  expect(floating.transfers).toEqual([])
 })
