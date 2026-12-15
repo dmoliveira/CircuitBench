@@ -1,6 +1,23 @@
 import { test, expect } from 'vitest'
-import { begin, commit, travel, maxEdits } from '../packages/topology/history'
+import { begin, commit, travel, withSettings, maxEdits } from '../packages/topology/history'
 import { example } from '../packages/topology/examples'
+
+test('physical switch settings survive a rewire and a board move but stop at an explicit setup revision', () => {
+  const base = example('mixer')
+  const preset = { ...base, parts: base.parts.map((p) => (p.id === 'DS1' ? { ...p, setting: 1 } : p)) }
+  const unplugged = { ...preset, wires: preset.wires.slice(0, -1) }
+  const moved = { ...unplugged, layout: { breadboard: [1, 2] as [number, number] } }
+  const state = travel(commit(commit(commit(begin(base), preset), unplugged), moved), true)
+  const saved = withSettings(structuredClone(state), { DS1: 3 })
+  const forward = travel(saved, false)
+  expect(forward.current.parts).toBe(saved.current.parts)
+  expect(forward.current.parts[0].setting).toBe(3)
+  const undo = travel(saved, true)
+  expect(undo.current.wires.length).toBe(base.wires.length)
+  expect(undo.current.parts[0].setting).toBe(3)
+  expect(travel(undo, true).current.parts[0].setting).toBeUndefined()
+  expect(preset.parts[0].setting).toBe(1)
+})
 
 test('only the last 500 committed moves survive, round-trip in order and branch after an edit', () => {
   const c = example('button')

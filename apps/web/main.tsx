@@ -56,7 +56,7 @@ import {
   type Part,
 } from '../../packages/topology'
 import { footprint, followPlugs } from '../../packages/topology/placement'
-import { begin, commit, travel, type Timeline } from '../../packages/topology/history'
+import { begin, commit, travel, withSettings, type Timeline } from '../../packages/topology/history'
 import { centre } from '../../packages/scene/models'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
@@ -78,15 +78,7 @@ import { download } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { LocalBenches } from './LocalBenches'
-import {
-  prepare,
-  restore,
-  session,
-  useRecovery,
-  withSettings,
-  type Opened,
-  type Recording,
-} from './workspace'
+import { prepare, restore, session, useRecovery, type Opened, type Recording } from './workspace'
 import { local, NativePads, request } from './Companion'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -276,7 +268,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         // Final contact positions belong to this run, including any changes
         // still queued in the worker when the reset button was pressed.
         Record(recording(f, origin.current))
-        SetTimeline((state) => ({ ...state, current: withSettings(state.current, f.inputs) }))
+        SetTimeline((state) => withSettings(state, f.inputs))
         started.current = false
         reset()
         return
@@ -590,15 +582,16 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const capture = f.cycle ? recording(f, origin.current) : record
   const title = name.trim() || examples[key]
   function snapshot(): Work {
+    const saved = capture ? timeline : withSettings(timeline, f.inputs)
     return {
-      undo,
-      redo,
+      undo: saved.undo,
+      redo: saved.redo,
       project: {
         schema: 2,
         name: title,
         key,
         lesson: num,
-        circuit: capture ? { ...capture.initial, layout: c.layout } : withSettings(c, f.inputs),
+        circuit: capture ? { ...capture.initial, layout: c.layout } : saved.current,
         image: program.image,
         source: draft,
         end: capture?.end ?? 0,
@@ -614,7 +607,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     draft,
     name,
     JSON.stringify(f.inputs),
-    f.paused ? f.cycle : 0,
+    f.paused ? f.cycle : !f.cycle && record ? record.end : 0,
   )
   async function save(local: boolean) {
     try {

@@ -1,24 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Circuit } from '../../packages/topology'
-import type { Timeline } from '../../packages/topology/history'
+import { withSettings, type Timeline } from '../../packages/topology/history'
 import type { Project } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { firmware, sha, type Program } from './firmware'
 
 export type Recording = Pick<Project, 'end' | 'events'> & { initial: Circuit }
-
-// A normal Run uses the last physical knob/switch settings. Replay, in
-// contrast, must start with the original settings before the first event.
-export function withSettings(c: Circuit, inputs: Record<string, number>) {
-  let changed = false
-  const parts = c.parts.map((p) => {
-    const value = inputs[p.id]
-    if (p.kind === 'button' || value === undefined || value === p.setting) return p
-    changed = true
-    return { ...p, setting: value }
-  })
-  return changed ? { ...c, parts } : c
-}
 
 export async function prepare({ project: p, undo, redo }: Work, entry?: Entry) {
   const bundle = firmware(p.key, p.circuit.board)
@@ -34,11 +21,11 @@ export async function prepare({ project: p, undo, redo }: Work, entry?: Entry) {
             source: '// Project HEX · source association unverified.\n',
           }
   const settings = Object.fromEntries(p.events.map((e) => [e.id, e.value]))
-  const current = withSettings(p.circuit, settings)
+  const timeline = withSettings({ current: p.circuit, undo, redo }, settings)
   const recording: Recording | undefined = p.end
     ? { end: p.end, events: p.events, initial: p.circuit }
     : undefined
-  return { entry, project: p, program, recording, timeline: { current, undo, redo } }
+  return { entry, project: p, program, recording, timeline }
 }
 export type Opened = Awaited<ReturnType<typeof prepare>>
 
