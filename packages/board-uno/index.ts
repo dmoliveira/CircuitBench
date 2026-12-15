@@ -18,6 +18,7 @@ import { parseHex } from './hex'
 import type { Reading, Driver } from '../electrical'
 
 const modes: Driver[] = [0, 1, 'Z', 'pull']
+export const rxLimit = 4096
 export class Uno {
   cpu: CPU
   adc: AVRADC
@@ -54,10 +55,32 @@ export class Uno {
     return this.cpu.pc * 2
   }
   get baud() {
-    return this.uart.txEnable ? this.uart.baudRate : 0
+    return this.uart.txEnable || this.uart.rxEnable ? this.uart.baudRate : 0
+  }
+  get serialPort() {
+    const u = this.uart
+    const parity = !u.parityEnabled ? 'N' : u.parityOdd ? 'O' : 'E'
+    // Use UBRR0 and U2X0 directly. baudRate is rounded down, so inverting
+    // it would give a fractional clock count for a whole asynchronous bit.
+    const { UBRRH, UBRRL, UCSRA } = usart0Config
+    const registers = this.cpu.data
+    const divisor = (registers[UBRRH] << 8) | registers[UBRRL]
+    const bitCycles = (divisor + 1) * (registers[UCSRA] & 2 ? 8 : 16)
+    return {
+      rx: u.rxEnable,
+      tx: u.txEnable,
+      pending: this.rx.length + Number(u.rxBusy),
+      format: `${u.bitsPerChar}${parity}${u.stopBits}`,
+      frameCycles: bitCycles * (1 + u.bitsPerChar + Number(u.parityEnabled) + u.stopBits),
+    }
   }
   send(s: string) {
-    this.rx.push(...new TextEncoder().encode(s.slice(0, 256)))
+    if (!this.uart.rxEnable) return 'RX is off. Run until the sketch enables serial input.'
+    const bytes = new TextEncoder().encode(s)
+    if (!bytes.length) return 'Enter text or choose a line ending.'
+    if (bytes.length + this.serialPort.pending > rxLimit)
+      return 'RX queue full. Let the sketch run, then send again.'
+    this.rx.push(...bytes)
     this.feed()
   }
   feed() {

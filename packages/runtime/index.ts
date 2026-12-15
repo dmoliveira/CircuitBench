@@ -26,6 +26,8 @@ export type Frame = {
   cycle: number
   reading: Reading
   serial: Byte[]
+  serialDropped: number
+  serialPort?: Uno['serialPort']
   trace: Sample[]
   drive: Record<string, Driver>
   inputs: Inputs
@@ -45,6 +47,7 @@ export const emptyFrame: Frame = {
   cycle: 0,
   reading: blank,
   serial: [],
+  serialDropped: 0,
   trace: [],
   drive: {},
   inputs: {},
@@ -71,6 +74,7 @@ export class Lab {
   inputs: Inputs = {}
   trace: Sample[] = []
   serial: Byte[] = []
+  serialDropped = 0
   events: Stimulus[] = []
   log: Stimulus[] = []
   replayable = true
@@ -87,11 +91,17 @@ export class Lab {
       this.serial.push({ cycle, byte })
       if (this.serial.length > 4096) {
         this.serial.splice(0, 1024)
-        this.gap = true
+        this.serialDropped += 1024
       }
     }
     this.cpu = c.board === 'uno' ? new Uno(firmware, tx) : new TeachingC3(firmware, tx)
     this.edit(c)
+  }
+  send(text: string) {
+    if (!(this.cpu instanceof Uno)) return 'C3 teaching serial is output only'
+    const reason = this.cpu.send(text)
+    if (reason) return reason
+    this.replayable = false
   }
   edit(c: Circuit) {
     if (this.cpu.cycles) this.replayable = false
@@ -233,6 +243,8 @@ export class Lab {
       pc: this.cpu.pc,
       baud: this.cpu.baud,
       serial: this.serial,
+      serialDropped: this.serialDropped,
+      serialPort: this.cpu instanceof Uno ? this.cpu.serialPort : undefined,
       trace: this.trace,
       rate: 0,
       gap: this.gap,

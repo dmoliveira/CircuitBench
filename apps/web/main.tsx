@@ -283,6 +283,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       }
       F(f)
       Run(!f.paused)
+      if (f.notice) Message(f.notice)
       if (f.triggered || f.error) Arm(undefined)
       if (f.error) {
         Message(f.error)

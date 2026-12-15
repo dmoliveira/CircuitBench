@@ -13,7 +13,8 @@ export type Command =
   | { type: 'replay'; events: Stimulus[]; end: number }
   | { type: 'play' | 'pause' | 'powerOff' }
 
-export type WorkerFrame = Frame & { runId: number; poweredOff?: boolean }
+type Update = { triggered?: Trigger; poweredOff?: boolean; notice?: string; error?: string }
+export type WorkerFrame = Frame & Update & { runId: number }
 let lab: Lab,
   runId = 0,
   run = false,
@@ -24,11 +25,11 @@ let lab: Lab,
   origin = 0,
   rate = 0
 let replayEnd = Infinity
-function publish(error?: string, triggered?: Trigger, poweredOff = false) {
-  if (error) {
+function publish(update: Update = {}) {
+  if (update.error) {
     run = false
     trigger = undefined
-    postMessage({ ...emptyFrame, runId, error, paused: true } satisfies WorkerFrame)
+    postMessage({ ...emptyFrame, runId, error: update.error, paused: true } satisfies WorkerFrame)
     return
   }
   const frame = lab.frame()
@@ -37,13 +38,13 @@ function publish(error?: string, triggered?: Trigger, poweredOff = false) {
     frame.trace = frame.trace.slice(-2048)
     frame.gap = true
   }
-  postMessage({ ...frame, runId, paused: !run, rate, triggered, poweredOff } satisfies WorkerFrame)
+  postMessage({ ...frame, runId, paused: !run, rate, ...update } satisfies WorkerFrame)
 }
 function stopOnEdge() {
   const fired = trigger
   trigger = undefined
   run = false
-  publish(undefined, fired)
+  publish({ triggered: fired })
 }
 function clock() {
   last = wall = performance.now()
@@ -72,7 +73,7 @@ function tick() {
       lastPost = start
     }
   } catch (e) {
-    publish(String(e))
+    publish({ error: String(e) })
   }
 }
 let lastPost = 0
@@ -103,7 +104,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
       case 'powerOff':
         run = false
         trigger = undefined
-        return publish(undefined, undefined, true)
+        return publish({ poweredOff: true })
       case 'step':
         run = false
         if (lab.advance(lab.cpu.cycles + cmd.cycles, trigger)) return stopOnEdge()
@@ -122,9 +123,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         speed = cmd.speed
         return
       case 'send':
-        lab.replayable = false
-        lab.cpu.send(cmd.text)
-        break
+        return publish({ notice: lab.send(cmd.text) })
       case 'trigger':
         trigger = cmd.request
         return
@@ -137,6 +136,6 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
     }
     publish()
   } catch (e) {
-    publish(String(e))
+    publish({ error: String(e) })
   }
 }

@@ -53,9 +53,16 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
     reference: 'GND',
     interval: 'event',
     interpolation: 'hold',
-    gap: frame.gap,
+    gap: frame.gap || frame.serialDropped > 0,
+    signalGap: frame.gap,
     signals: frame.trace.map(({ cycle, values, bits }, id) => ({ id, tPs: ps(cycle), values, bits })),
     units,
     serial: frame.serial,
+    serialMeta: {
+      timeUnit: 'cycle',
+      source: board === 'uno' ? 'USART transmit callback' : 'teaching print',
+      dropped: frame.serialDropped,
+      portAtEnd: frame.serialPort && { ...frame.serialPort, baud: frame.baud },
+    },
   })
 }

@@ -8,6 +8,49 @@ import { example } from '../packages/topology/examples'
 import manifest from '../fixtures/firmware/manifest.json'
 const image = (s = 'ButtonLamp') => read(`fixtures/firmware/${s}.hex`, 'utf8')
 const text = (lab: Lab) => String.fromCharCode(...lab.serial.map((b) => b.byte))
+
+test('Echo waits for RX, queues complete UTF-8 frames while paused and reports the real USART divisor', () => {
+  const lab = new Lab(example('serial'), image('Echo'))
+  expect(lab.send('early')).toContain('RX is off')
+  expect(lab.replayable).toBe(true)
+  lab.advance(16000)
+  const packet = 'héllo\r\n'
+  expect(lab.send(packet)).toBeUndefined()
+  expect(lab.replayable).toBe(false)
+  const frame = lab.frame()
+  expect(frame.serial).toHaveLength(0)
+  expect(frame.baud).toBe(9615)
+  expect(frame.serialPort).toMatchObject({
+    rx: true,
+    tx: true,
+    pending: 8,
+    format: '8N1',
+    frameCycles: 16640,
+  })
+  expect(lab.send('x'.repeat(4090))).toContain('queue full')
+  lab.advance(320000)
+  expect(lab.frame().serialPort?.pending).toBe(0)
+  expect(lab.serial.map((s) => s.byte)).toEqual([...new TextEncoder().encode(packet)])
+  expect(lab.serial[0].cycle).toBeGreaterThanOrEqual(frame.cycle + 16640)
+  for (let i = 1; i < lab.serial.length; i++)
+    expect(lab.serial[i].cycle - lab.serial[i - 1].cycle).toBeGreaterThanOrEqual(16640)
+})
+
+test('serial ring eviction does not mark a complete electrical trace as truncated', () => {
+  const c = example('empty')
+  c.board = 'c3'
+  const lab = new Lab(c, 'void setup() {} void loop() { Serial.println("12345678"); }')
+  lab.advance(450 * 16000)
+  const frame = lab.frame()
+  expect(frame.serialDropped).toBe(1024)
+  expect(frame.serial.length + frame.serialDropped).toBe(4500)
+  expect(frame.serial[0].byte).toBe('5'.charCodeAt(0))
+  expect(frame.gap).toBe(false)
+  expect(frame.trace[0].cycle).toBe(0)
+  expect(frame.serialPort).toBeUndefined()
+  expect(lab.send('test')).toContain('output only')
+})
+
 test('the running ReadA0 image preserves the fixed RC sample grid and the first time constant', () => {
   const lab = new Lab(example('rc'), image('ReadA0'))
   lab.advance(16000)
