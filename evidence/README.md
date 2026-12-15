@@ -56,6 +56,8 @@ At 1440 × 900, clicking 30% across the DIP housing on the first mixer build ope
 
 The downloadable notebook has 57 schema-validated cells. All 19 Python cells executed, predicting codes 0, 341, 511 and 614 for the four switch positions. The [independent equations](../docs/teaching.md#two-switch-experiments) include closed-contact resistance. This comparison checks one simulated circuit and AVR8js, not the accuracy of a physical ADC.
 
+**Independent DC reference.** Run `node_modules/.bin/tsx tools/switch-divider.ts` with ngspice installed. [Each reference circuit](../tools/switch-divider.ts) uses a separate 0.1 Ω resistor per closed switch and omits open branches. The four node voltages matched to within 1 nV; the largest observed absolute difference at the printed SPICE precision was 2.22 × 10⁻¹⁶ V. The test also compares the last serial code against the unrounded reference voltage.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
