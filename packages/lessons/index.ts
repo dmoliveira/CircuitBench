@@ -161,4 +161,24 @@ export const lessons: Lesson[] = [
     change:
       'Calculate the resistance needed to restore the old LED current. Compare with the measured teaching result.',
   },
+  {
+    key: 'mixer',
+    name: 'RGB colour mixer',
+    level: 'Beginner',
+    question: 'Can you make purple with two switches?',
+    test: 'Run. Tap the left white slider (DS1.1) for red and the metal toggle (S1) for blue. Check RGB1 and Serial, then try the other slider.',
+    why: 'The switches pull D2, D3 and D4 low. The sketch turns on red, green and blue through D8, D9 and D10. Red and blue light mix to make magenta. The three colours share one return, but each has its own 1 kΩ resistor.',
+    change:
+      'Turn all three on. Select RGB1 and compare the currents. What happens if you disconnect the shared ground wire W10?',
+  },
+  {
+    key: 'switches',
+    name: 'Four levels, one pin',
+    level: 'Advanced',
+    question: 'Can one ADC pin read two switches?',
+    test: 'Run. Try both open, DS1.1 only, DS1.2 only, then both closed. Record A0 and the latest complete line in Serial each time.',
+    why: 'R3 pulls A0 down. The switches add 20 kΩ and 10 kΩ paths to 5 V in parallel. For upper conductance G, V = 5G / (G + 1/R3). A 0.1 Ω contact puts the second switch just below half scale: code 511 even though the display rounds to 2.50 V.',
+    change:
+      'Set R1 to 10 kΩ. Which two switch positions now give the same code? Restore R1 and estimate the narrowest noise margin between adjacent levels.',
+  },
 ]

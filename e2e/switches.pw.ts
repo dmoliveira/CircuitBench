@@ -1,0 +1,82 @@
+import { test, expect, type Page } from '@playwright/test'
+
+const contact = (page: Page, name: string) =>
+  page.getByRole('switch', { name: `${name} on bench`, exact: true })
+
+test('flicking a DIP pole and using the keyboard toggles individual RGB branches', async ({ page }) => {
+  await page.goto('./?lab=17')
+  const first = contact(page, 'DS1 switch 1')
+  const second = contact(page, 'DS1 switch 2')
+  const blue = contact(page, 'S1 toggle')
+  await first.click()
+  await expect(first).toBeChecked()
+  await page.getByTitle('Undo').click()
+  await expect(first).not.toBeChecked()
+  await page.getByTitle('Camera view').click()
+  await page.getByRole('button', { name: 'Oblique' }).click()
+  await page.locator('.run').click()
+  const readings = page.locator('.readouts')
+  await expect(readings).toContainText('0.000')
+  const box = (await first.boundingBox())!
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  async function flick(dy: number, cancel = false) {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y + dy, { steps: 3 })
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+  }
+  await flick(-28)
+  await expect(first).toBeChecked()
+  await expect(second).not.toBeChecked()
+  await expect(readings).toContainText('2.899')
+  await flick(28, true)
+  await blue.press('Space')
+  await expect(readings).toContainText('4.734')
+  await expect(page.locator('.guide .kv')).toContainText('Red + Blue')
+  await page.locator('circle[data-id=RGB1]').click()
+  const branches = page.locator('.branchList strong')
+  await expect(branches).toHaveText(['2.899 mA', '0.000 mA', '1.836 mA', '4.734 mA'])
+  await second.press('Enter')
+  await expect(branches).toHaveText(['2.899 mA', '2.029 mA', '1.836 mA', '6.763 mA'])
+  await expect(page.getByTitle('Undo')).toBeDisabled()
+  await expect(page.getByTitle('Redo')).toHaveText('1')
+  await expect(page.locator('.power')).toHaveText('Running')
+  await page.getByRole('button', { name: 'Serial monitor' }).click()
+  await expect(page.locator('.terminal pre')).toContainText('R=1 G=1 B=1')
+})
+
+test.describe('switch pad', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('four ADC levels, autosaved switch settings and the same sequence on replay', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=18')
+    const first = page.getByRole('switch', { name: 'DS1.1', exact: true })
+    const second = page.getByRole('switch', { name: 'DS1.2', exact: true })
+    const serial = page.getByRole('button', { name: 'Serial monitor' })
+    const codes = page.locator('.terminal pre')
+    await page.locator('.run').tap()
+    await serial.tap()
+    await expect(codes).toContainText('0')
+    await first.tap()
+    await expect(codes).toContainText('341')
+    await second.tap()
+    await expect(codes).toContainText('614')
+    await first.tap()
+    await expect(codes).toContainText('511')
+    await page.locator('.run').tap()
+    await expect(page.locator('.power')).toHaveText('Paused')
+    await expect(page.locator('.saveState')).toHaveText('Saved locally')
+    const before = await codes.textContent()
+    await page.reload()
+    await expect(first).not.toBeChecked()
+    await expect(second).toBeChecked()
+    await page.getByTitle('Projects and examples').tap()
+    await page.getByRole('button', { name: /Replay from reset/ }).tap()
+    await expect(page.locator('.power')).toHaveText('Paused')
+    await serial.tap()
+    expect(await codes.textContent()).toBe(before)
+  })
+})

@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Learn breadboard wiring, Ohm’s law, active-low inputs, PWM and RC timing through 16 guided Arduino electronics experiments.">
+<meta name="description" content="Learn breadboard wiring, Ohm’s law, RGB LEDs, active-low inputs, ADC, PWM and RC timing through ${lessons.length} guided Arduino electronics experiments.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -55,7 +55,23 @@ const computations = [
   'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
   'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
   'for supply in [5,3.3]: print(supply,(supply-2)*1000/1035,"mA")',
+  `# One resistor per die, common cathode. Driver 25 Ω, diode slope 10 Ω.
+for switches in range(8):
+    currents = [1000*(5-knee)/1035 if switches & (1<<i) else 0
+                for i,knee in enumerate((2,2.9,3.1))]
+    print(f"BGR={switches:03b}", [round(i,3) for i in currents], "mA; total", round(sum(currents),3), "mA")`,
+  `def switch_codes(r1=20000, contact=0.1):
+    codes = []
+    for mask in range(4):
+        g = sum(1/(r+contact) for i,r in enumerate((r1,10000)) if mask & (1<<i))
+        voltage = 5*g/(g+1/10000)
+        codes.append(min(1023,int(1024*voltage/5)))
+        print(f"DS1.2/1={mask:02b}  {voltage:.7f} V  ADC {codes[-1]}")
+    print("Minimum separation:",min(b-a for a,b in zip(sorted(codes),sorted(codes)[1:])), "counts")
+switch_codes()
+switch_codes(r1=10000)`,
 ]
+if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
   md(
     `# CircuitBench · electronics notebook\n\n[Open the 3D bench](${site}) · Python 3, standard library only. Numerical cells are analytic predictions, not captured hardware measurements.`,
