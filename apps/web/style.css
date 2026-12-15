@@ -226,21 +226,50 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .trayBody{display:flex;min-height:0;flex:1}
 .scope{display:flex;min-width:0;flex:1;gap:20px;padding:14px 20px}
 .channelControls{display:flex;justify-content:center;flex-direction:column;gap:7px;min-width:122px}
-.channelControls label,.channelControls button{padding:0 5px 0 9px;height:30px;display:flex;align-items:center;gap:6px;font:500 11px var(--mono);border:1px solid #384044;background:#232a2e;border-radius:6px}
+.channelControls label,.channelControls button,.scopeChannel{padding:0 5px 0 9px;height:30px;display:flex;align-items:center;gap:6px;font:500 11px var(--mono);border:1px solid #384044;background:#232a2e;border-radius:6px}
+.channelControls.eight{display:grid;grid-template-columns:repeat(2,minmax(109px,1fr));align-content:center}
 .channelControls b{font-weight:500}
 .channelControls svg{width:14px}
-.channelControls select{font-size:11px;background:none;border:none;flex:1;color:#dce3e3;padding:3px 0}
+.channelControls select{font-size:11px;background:none;border:none;flex:1;min-width:46px;color:#dce3e3;padding:3px 0}
+.trigger{display:flex;gap:3px}
+.trigger button{flex:1;padding:0 5px}
+.trigger button:first-child{font-size:16px;max-width:30px}
+.caught{color:var(--mint)}
 .lit{color:var(--gold)}
-.screen{flex:1;min-width:0;display:flex;flex-direction:column;margin-left:22px}
-.scopeGrid{flex:1;cursor:crosshair;position:relative;border:1px solid #3a4949;border-radius:4px;
+.screen{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;margin-left:31px;container-type:inline-size}
+.scopeGrid{flex:1;cursor:crosshair;position:relative;touch-action:none;user-select:none;border:1px solid #3a4949;border-radius:4px;
  background-color:#131a1d;
  background-image:linear-gradient(#58646649 1px,transparent 1px),linear-gradient(90deg,#58646649 1px,transparent 1px),linear-gradient(#56656b1b 1px,transparent 1px),linear-gradient(90deg,#56656b1b 1px,transparent 1px);
  background-size:10% 25%,10% 25%,2% 6.25%,2% 6.25%}
-.scopeGrid svg{position:absolute;inset:0;width:100%;height:100%}
-.axis,.timeAxis,.cursor{font:500 10px var(--mono);color:#94a3a8;white-space:nowrap}
+.scopeGrid svg,.uncaptured{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scopeGrid:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uncaptured{width:auto;background:repeating-linear-gradient(135deg,#8299a012 0 1px,#0d121540 1px 6px);border-left:1px solid #8b9d9f60}
+.axis,.timeAxis,.cursorTag{font:500 10px var(--mono);color:#a6b6b9;white-space:nowrap}
 .axis{position:absolute;right:calc(100% + 6px);transform:translateY(-50%)}
-.cursor{position:absolute;right:4px;top:4px;background:#323b3e;padding:3px;color:white}
-.timeAxis{display:flex;justify-content:space-between;height:18px;padding-top:5px}
+.cursorTag{position:absolute;top:-3px;color:#1d282e;background:#edf0ee;border-radius:3px;transform:translateX(-50%);padding:0 3px;pointer-events:none}
+.axis b{color:var(--muted);font-weight:500}
+.timeAxis{position:relative;height:19px;padding-top:4px}
+.timeAxis span{position:absolute;transform:translateX(-50%)}
+.timeAxis span:first-child{transform:none}
+.timeAxis span:last-child{transform:translateX(-100%)}
+.timeAxis span:nth-child(4){display:none}
+.measurements,.cursor{display:flex;align-items:center;gap:clamp(7px,2cqw,20px);min-height:25px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;font:500 11px var(--mono);color:#a9b9bc}
+.measurements select,.measurements button,.cursor button{font:inherit;padding:2px 6px;background:#242f33;border-radius:5px;gap:5px;min-height:23px;flex-shrink:0}
+.measurements button:disabled{opacity:1;background:none;padding:0}
+.measurements button:not(:disabled),.cursor strong{color:var(--mint)}
+.measurements button:not(:disabled):hover,.cursor button:hover{background:#39494e}
+.measurements strong{font-weight:500;color:#e8eeef}
+.cursor button{margin-left:auto}
+.cursor svg{height:14px;width:14px}
+@container (max-width:480px){
+  .measurements,.cursor{font-size:10px;gap:8px;margin-left:-30px}
+  .measurements select,.measurements button,.cursor button{padding:2px 4px;gap:3px}
+  .timeAxis span:not(:first-child,:last-child){display:none}
+  .timeAxis span:nth-child(4):not(:first-child){display:block}
+}
+@container (max-width:320px){
+  .measurements,.cursor{font-size:9px;gap:5px}
+}
 .readouts{min-width:190px;width:clamp(195px,17vw,292px);border-left:1px solid var(--line);padding:14px 21px;display:flex;flex-direction:column;justify-content:center;gap:4px}
 .readouts .eyebrow{margin-bottom:6px}
 .readouts button{justify-content:flex-start;padding:4px 0;gap:9px;font:500 12px var(--mono)}
@@ -367,11 +396,19 @@ dialog.wide{width:min(875px,96vw)}
   .trayTools button{padding:7px}.trayTabs{gap:2px}.trayTabs button{padding:7px}.trayNav{padding:0 8px}
   .scope{flex-direction:column;gap:10px;padding:9px 12px}
   .channelControls{flex-direction:row;justify-content:flex-start;gap:5px;overflow-x:auto;flex-shrink:0}
-  .channelControls label{font-size:10px;height:27px;padding:0 5px}.channelControls select{font-size:10px;min-width:42px}.channelControls svg{display:none}
+  .channelControls label,.scopeChannel{font-size:10px;height:27px;padding:0 5px}.channelControls select{font-size:10px;min-width:42px}.channelControls svg{display:none}
+  main.expanded .channelControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  main.expanded .channelControls.eight{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .channelControls.eight .trigger,.channelControls.eight label{grid-column:span 2}
+  .channelControls .scopeChannel{gap:4px}
   .screen{margin-left:30px}.axis,.timeAxis{font-size:8.5px}
   footer{gap:9px;justify-content:space-between;padding:0 10px;font-size:10px}footer>span:not(.power):not(.spacer){display:none}
   .schematic{padding:10px}.schematic svg{min-width:410px}
   .modalBody{padding:14px}.examples button{font-size:12px}
+}
+@media(max-width:360px){
+  .channelControls .scopeChannel{padding:0 3px;gap:1px}
+  .scopeChannel select{min-width:0}
 }
 @media(max-height:600px){main{--b:41px}.viewportBase{flex-direction:row}.zoom{position:static}.panelTabs{height:42px}.viewRow{top:6px}.viewportBase{bottom:6px}main.expanded{--b:48vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

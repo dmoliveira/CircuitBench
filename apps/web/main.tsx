@@ -60,7 +60,7 @@ import { centre } from '../../packages/scene/models'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
-import { emptyFrame, type Frame } from '../../packages/runtime'
+import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime'
 import type { Command } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
 import { TeachingC3 } from '../../packages/board-c3'
@@ -198,6 +198,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [draft, Draft] = useState(initial?.project.source ?? program.source)
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
+    [armed, Arm] = useState<Trigger>(),
     [speed, Speed] = useState(1)
   const [camera, move] = useState(home),
     [view, View] = useState('Bench'),
@@ -259,6 +260,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       if (!started.current) return
       F(f)
       Run(!f.paused)
+      if (f.triggered || f.error) Arm(undefined)
       if (f.error) {
         Message(f.error)
         started.current = false
@@ -294,7 +296,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   }, [])
   function reset() {
     if (started.current) post({ type: 'pause' })
-    post({ type: 'trigger', pin: '' })
+    post({ type: 'trigger' })
+    Arm(undefined)
     started.current = false
     origin.current = undefined
     Run(false)
@@ -1061,7 +1064,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        {...{ c, f, t, tab, probe, advanced, big, select }}
+        {...{ c, f, t, tab, probe, advanced, big, select, armed }}
         hash={program.hash}
         show={(n) => {
           Tab(n)
@@ -1069,7 +1072,10 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         }}
         setProbe={Probe}
         send={(text) => post({ type: 'send', text })}
-        trigger={(pin) => post({ type: 'trigger', pin })}
+        trigger={(request) => {
+          Arm(request)
+          post({ type: 'trigger', request })
+        }}
         rc={key === 'rc'}
         pwm={key === 'pwm'}
         expand={() => {

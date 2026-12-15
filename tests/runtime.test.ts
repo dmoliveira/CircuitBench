@@ -46,7 +46,7 @@ test('F01: real Uno, two schedules, live break and restoration without CPU reset
     expect(lab.reading.logic.D2).toBe(1)
     expect(lab.reading.logic.D8).toBe(0)
     lab.set('SW1', 1)
-    expect(lab.advance(cycle + 16000, 'D8')).toBe(true)
+    expect(lab.advance(cycle + 16000, { pin: 'D8', edge: 'rising' })).toBe(true)
     expect(lab.reading.amps.LED1).toBeGreaterThan(0.002)
     lab.advance(cycle + 180000)
     lab.edit(example('open'))

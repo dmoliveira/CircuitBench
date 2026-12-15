@@ -14,12 +14,13 @@ import {
   Clock3,
 } from 'lucide-react'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
-import type { Frame } from '../../packages/runtime'
-import { channels, signal, vcd, capture } from '../../packages/instruments'
+import type { Frame, Trigger } from '../../packages/runtime'
+import { channels, vcd, capture, windowAt, type Probe } from '../../packages/instruments'
 import { potential } from '../../packages/electrical'
 import { download } from './firmware'
 import { voltage, current } from './Guide'
 import { mix } from './branches'
+import { Scope, tones, probeName } from './Scope'
 
 const tabs = [
   ['Oscilloscope', Activity],
@@ -38,7 +39,8 @@ type Props = {
   probe: string
   setProbe: (p: string) => void
   send: (s: string) => void
-  trigger: (s: string) => void
+  trigger: (request?: Trigger) => void
+  armed?: Trigger
   advanced: boolean
   big: boolean
   expand: () => void
@@ -58,6 +60,7 @@ export function Instruments({
   setProbe,
   send,
   trigger,
+  armed,
   advanced,
   big,
   expand,
@@ -76,42 +79,42 @@ export function Instruments({
   const [hex, H] = useState(false),
     [line, L] = useState(''),
     [newline, N] = useState('\n'),
-    [arm, T] = useState(false)
+    [edge, Edge] = useState<Trigger['edge']>('rising')
   const [cursor, U] = useState<number[]>([]),
-    [saved, V] = useState<Frame>()
+    [saved, V] = useState<Frame>(),
+    [refs, Refs] = useState(['GND', 'GND']),
+    [additional, Additional] = useState(() =>
+      t.headers
+        .map(({ id }) => id)
+        .filter((s) => /^(D\d|IO\d)/.test(s) && s !== input && s !== output)
+        .sort((x, y) => Number(t.used.has(y)) - Number(t.used.has(x)))
+        .slice(0, 6),
+    )
   const pins = channels(t)
-  const digital = tab === 2,
-    span = scale * 160000,
-    start = rc ? 0 : Math.max(0, f.cycle - span)
-  const traces = digital
-    ? [...new Set([a, b, ...t.headers.filter((s) => /^(D\d|IO\d)/.test(s.id)).map((s) => s.id)])].slice(
-        0,
-        8,
-      )
-    : [a, b]
-  const opts = pins.map((k) => <option key={k}>{k}</option>)
+  const digital = tab === 2
+  const window = windowAt(f.cycle, scale * 160000, rc)
+  const traces = [a, b, ...additional]
+  const probes: Probe[] = digital
+    ? traces.map((pin) => ({ pin }))
+    : [a, b].map((pin, i) => ({ pin, reference: refs[i] }))
+  const caught = f.triggered?.pin === b && f.triggered.edge === edge
+  const withRefs = !digital && (big || refs.some((pin) => pin !== 'GND'))
+  const opts = [...new Set([...pins, ...traces, ...refs])].map((k) => <option key={k}>{k}</option>)
   const volts = (id: string) => potential(f.reading, t, id)
   const plus = volts(probe),
     minus = volts(ref)
-  const value = (id: string) => (!f.cycle ? '—' : volts(id) == null ? 'Z' : volts(id)!.toFixed(2))
+  const value = ({ pin, reference }: Probe) => {
+    if (!f.cycle) return '—'
+    const v = volts(pin),
+      ref = volts(reference ?? 'GND')
+    return v == null || ref == null ? 'Z' : (v - ref).toFixed(2)
+  }
   const lamp =
     c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb') ??
     c.parts.find((p) => p.kind !== 'dip') ??
     c.parts[0]
   const rgb = lamp?.kind === 'rgb' ? mix(lamp, f.reading) : undefined
   const bytes = f.serial.map((u) => u.byte)
-  const tones = ['#ffc05e', '#61caff', '#8be6c1', '#e798bc', '#c1b1fd', '#8ed3eb', '#eee6cf', '#ff916e']
-  const path = (samples: Frame['trace'], id: string, i: number, from: number) =>
-    signal(
-      samples,
-      id,
-      from,
-      span,
-      ((i + 0.83) * 100) / traces.length,
-      58 / traces.length,
-      Math.max(3.3, profile.logic),
-      digital,
-    )
   return (
     <section className="tray">
       <div className="trayNav">
@@ -137,8 +140,12 @@ export function Instruments({
             disabled={!f.trace.length}
             onClick={() =>
               digital
-                ? download('logic.vcd', vcd(f.trace, traces))
-                : download('circuitbench.json', capture(f, c.board, hash), 'application/json')
+                ? download('logic.vcd', vcd(f.trace, [...new Set(traces)], f.cycle))
+                : download(
+                    'circuitbench.json',
+                    capture(f, c.board, hash, { probes, window, cursors: cursor }),
+                    'application/json',
+                  )
             }
           >
             <Download />
@@ -158,18 +165,45 @@ export function Instruments({
         <div className="trayBody">
           {(tab === 0 || digital) && (
             <div className="scope">
-              <div className="channelControls">
-                {[a, b].map((pin, i) => (
-                  <label key={i} style={{ color: tones[i] }}>
+              <div className={`channelControls${digital && big ? ' eight' : ''}`}>
+                {traces.slice(0, digital && big ? 8 : 2).map((pin, i) => (
+                  <div className="scopeChannel" key={i} style={{ color: tones[i] }}>
                     <b>CH{i + 1}</b>
                     <select
                       aria-label={`Channel ${i + 1}`}
                       value={pin}
-                      onChange={(e) => (i ? B : A)(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value
+                        if (i === 0) A(next)
+                        else if (i === 1) {
+                          if (armed) trigger()
+                          B(next)
+                        } else {
+                          const copy = additional.slice()
+                          copy[i - 2] = next
+                          Additional(copy)
+                        }
+                      }}
                     >
                       {opts}
                     </select>
-                  </label>
+                    {withRefs && (
+                      <>
+                        <b>−</b>
+                        <select
+                          aria-label={`Channel ${i + 1} reference`}
+                          value={refs[i]}
+                          onChange={(e) => {
+                            const next = refs.slice()
+                            next[i] = e.target.value
+                            Refs(next)
+                          }}
+                        >
+                          {opts}
+                        </select>
+                      </>
+                    )}
+                  </div>
                 ))}
                 <label>
                   <Clock3 />
@@ -188,104 +222,37 @@ export function Instruments({
                     ))}
                   </select>
                 </label>
-                {(advanced || big) && (
-                  <button
-                    className={arm ? 'lit' : ''}
-                    title="Pause on the next rising edge of channel two"
-                    onClick={() => {
-                      trigger(arm ? '' : b)
-                      T(!arm)
-                    }}
-                  >
-                    ↑ {b} {arm ? 'armed' : 'trigger'}
-                  </button>
+                {(advanced || big || armed || caught) && (
+                  <div className="trigger">
+                    <button
+                      title={`Trigger edge: ${edge}. Switch to ${edge === 'rising' ? 'falling' : 'rising'}`}
+                      onClick={() => {
+                        const next = edge === 'rising' ? 'falling' : 'rising'
+                        Edge(next)
+                        if (armed) trigger({ pin: b, edge: next })
+                      }}
+                    >
+                      {edge === 'rising' ? '↑' : '↓'}
+                    </button>
+                    <button
+                      className={armed ? 'lit' : caught ? 'caught' : ''}
+                      aria-pressed={!!armed}
+                      title={armed ? 'Disarm trigger' : `Pause on the next ${edge} logic edge of ${b}`}
+                      onClick={() => trigger(armed ? undefined : { pin: b, edge })}
+                    >
+                      {b} {armed ? 'armed' : caught ? 'caught' : 'trigger'}
+                    </button>
+                  </div>
                 )}
               </div>
-              <div className="screen">
-                <div
-                  className="scopeGrid"
-                  onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect()
-                    U([...(cursor.length < 2 ? cursor : []), (e.clientX - r.left) / r.width])
-                  }}
-                >
-                  <svg preserveAspectRatio="none" viewBox="0 0 1000 100">
-                    {traces.map((id, i) => {
-                      const base = ((i + 0.83) * 100) / traces.length
-                      return (
-                        <g key={i}>
-                          <line
-                            x1="0"
-                            y1={base}
-                            x2="1000"
-                            y2={base}
-                            stroke={tones[i]}
-                            opacity=".42"
-                            strokeDasharray="5 5"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                          {saved && (
-                            <path
-                              d={path(saved.trace, id, i, rc ? 0 : Math.max(0, saved.cycle - span))}
-                              fill="none"
-                              stroke={tones[i]}
-                              opacity=".5"
-                              strokeDasharray="4 4"
-                              strokeWidth="1.5"
-                              vectorEffect="non-scaling-stroke"
-                            />
-                          )}
-                          <path
-                            d={path(f.trace, id, i, start)}
-                            fill="none"
-                            stroke={tones[i]}
-                            strokeWidth="2"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                        </g>
-                      )
-                    })}
-                    {cursor.map((x, i) => (
-                      <line
-                        key={i}
-                        x1={x * 1000}
-                        x2={x * 1000}
-                        y1="0"
-                        y2="100"
-                        stroke="white"
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    ))}
-                  </svg>
-                  {traces.map((name, i) => (
-                    <span
-                      key={i}
-                      className="axis"
-                      style={{ color: tones[i], top: `${(100 * (i + 0.83)) / traces.length}%` }}
-                    >
-                      {digital ? name : '0 V'} ▸
-                    </span>
-                  ))}
-                  {!digital &&
-                    [0, 1].map((i) => (
-                      <span key={i} className="axis" style={{ top: `${12.5 + i * 50}%` }}>
-                        {profile.logic} V
-                      </span>
-                    ))}
-                  {cursor.length > 0 && (
-                    <span className="cursor">
-                      {cursor.length === 2
-                        ? `Δ ${(Math.abs(cursor[1] - cursor[0]) * span) / 16000} ms`
-                        : `${((start + cursor[0] * span) / 16000).toFixed(4)} ms`}
-                    </span>
-                  )}
-                </div>
-                <div className="timeAxis">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <span key={i}>{Number((start / 16000 + i * scale * 2).toFixed(3))} ms</span>
-                  ))}
-                </div>
-              </div>
+              <Scope
+                {...{ f, probes, window, saved }}
+                anchored={rc}
+                supply={profile.logic}
+                initialChannel={analogue && !pwm ? 0 : 1}
+                cursors={cursor}
+                setCursors={U}
+              />
             </div>
           )}
           {tab === 1 && (
@@ -399,12 +366,12 @@ export function Instruments({
             <div className="eyebrow">
               Live readings {f.gap && <span title="Older events outside display ring">· clipped</span>}
             </div>
-            {[a, b].map((pin, i) => (
-              <button key={i} onClick={() => select(pin)}>
+            {probes.slice(0, 2).map((p, i) => (
+              <button key={i} onClick={() => select(p.pin)}>
                 <i style={{ background: tones[i] }} />
-                {pin}
+                {probeName(p)}
                 <strong>
-                  {value(pin)} <small>V</small>
+                  {value(p)} <small>V</small>
                 </strong>
               </button>
             ))}

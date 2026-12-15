@@ -1,4 +1,4 @@
-import { Lab, emptyFrame, type Stimulus } from './index'
+import { Lab, emptyFrame, crossed, type Stimulus, type Trigger } from './index'
 import type { Circuit } from '../topology'
 
 export type Command =
@@ -8,7 +8,7 @@ export type Command =
   | { type: 'contact'; id: string; bit: number; closed?: boolean }
   | { type: 'send'; text: string }
   | { type: 'speed'; speed: number }
-  | { type: 'trigger'; pin: string }
+  | { type: 'trigger'; request?: Trigger }
   | { type: 'step'; cycles: number }
   | { type: 'replay'; events: Stimulus[]; end: number }
   | { type: 'play' | 'pause' }
@@ -16,15 +16,16 @@ export type Command =
 let lab: Lab,
   run = false,
   speed = 1,
-  trigger = '',
+  trigger: Trigger | undefined,
   last = 0,
   wall = 0,
   origin = 0,
   rate = 0
 let replayEnd = Infinity
-function publish(error?: string) {
+function publish(error?: string, triggered?: Trigger) {
   if (error) {
     run = false
+    trigger = undefined
     postMessage({ ...emptyFrame, error, paused: true })
     return
   }
@@ -34,7 +35,13 @@ function publish(error?: string) {
     frame.trace = frame.trace.slice(-2048)
     frame.gap = true
   }
-  postMessage({ ...frame, paused: !run, rate })
+  postMessage({ ...frame, paused: !run, rate, triggered })
+}
+function stopOnEdge() {
+  const fired = trigger
+  trigger = undefined
+  run = false
+  publish(undefined, fired)
 }
 function clock() {
   last = wall = performance.now()
@@ -48,9 +55,9 @@ function tick() {
     const cycles = Math.max(1, Math.min(240000, Math.round((start - last) * 16000 * speed)))
     last = start
     const stop = lab.advance(Math.min(replayEnd, lab.cpu.cycles + cycles), trigger)
-    if (stop || lab.cpu.cycles >= replayEnd) {
+    if (stop) return stopOnEdge()
+    if (lab.cpu.cycles >= replayEnd) {
       run = false
-      trigger = ''
       replayEnd = Infinity
     }
     if (start - wall > 250) {
@@ -92,23 +99,27 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         break
       case 'step':
         run = false
-        lab.advance(lab.cpu.cycles + cmd.cycles)
+        if (lab.advance(lab.cpu.cycles + cmd.cycles, trigger)) return stopOnEdge()
         break
       case 'set':
-        lab.set(cmd.id, cmd.value, cmd.bounce)
+      case 'contact': {
+        // A user can drive an input edge between CPU time slices.
+        const before = lab.reading.logic
+        if (cmd.type === 'set') lab.set(cmd.id, cmd.value, cmd.bounce)
+        else lab.contact(cmd.id, cmd.bit, cmd.closed)
+        if (trigger && crossed(trigger.edge, before[trigger.pin], lab.reading.logic[trigger.pin]))
+          return stopOnEdge()
         break
-      case 'contact':
-        lab.contact(cmd.id, cmd.bit, cmd.closed)
-        break
+      }
       case 'speed':
         speed = cmd.speed
         return
       case 'send':
-        lab.replayable=false
+        lab.replayable = false
         lab.cpu.send(cmd.text)
         break
       case 'trigger':
-        trigger = cmd.pin
+        trigger = cmd.request
         return
       case 'replay':
         lab.events = cmd.events.slice()

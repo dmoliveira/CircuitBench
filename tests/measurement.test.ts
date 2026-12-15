@@ -1,0 +1,88 @@
+import { expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { capture, measure, readAt, series, signal, windowAt } from '../packages/instruments'
+import { type Sample, Lab } from '../packages/runtime'
+import { example } from '../packages/topology/examples'
+
+const sample = (cycle: number, bit: Sample['bits'][string], volts: number | null): Sample => ({
+  cycle,
+  bits: { D9: bit },
+  values: { D9: volts, A0: 2.5, GND: 0 },
+})
+
+test('a signed probe subtracts its reference and weights held values by duration, not event count', () => {
+  const w = windowAt(125, 100)
+  const samples = [sample(0, 0, 0), sample(50, 1, 5), sample(51, 1, 5), sample(52, 1, 5)]
+  const data = series(samples, w, { pin: 'D9', reference: 'A0' })
+  expect(readAt(data, w, 25)).toBe(-2.5)
+  expect(readAt(data, w, 50)).toBe(2.5)
+  expect(measure(data, w)).toMatchObject({ range: { low: -2.5, high: 2.5 }, mean: 1.25 })
+  samples[3].values.A0 = null
+  const floating = series(samples, w, { pin: 'D9', reference: 'A0' })
+  expect(readAt(floating, w, 80)).toBe('Z')
+  expect(measure(floating, w).mean).toBeUndefined()
+})
+
+test('a missing prefix, indeterminate bit or zero-width glitch cannot complete a digital pulse', () => {
+  const w = windowAt(100, 100)
+  const data = series(
+    [
+      sample(10, 0, 0),
+      sample(20, 1, 5),
+      sample(30, 'X', 2.5),
+      sample(40, 0, 0),
+      sample(45, 1, 5),
+      sample(45, 0, 0),
+      sample(50, 1, 5),
+      sample(60, 0, 0),
+    ],
+    w,
+    { pin: 'D9' },
+  )
+  expect(readAt(data, w, 9)).toBeUndefined()
+  expect(readAt(data, w, 35)).toBe('X')
+  expect(readAt(data, w, 45)).toBe(0)
+  expect(measure(data, w)).toMatchObject({ edges: 3, pulse: undefined, mean: undefined })
+  expect(signal(data, w, 100, 50)).toContain('H300.000M400.000')
+})
+
+test('one RC step leaves the remaining four milliseconds unrecorded, including in the export', () => {
+  const lab = new Lab(example('rc'), readFileSync('fixtures/firmware/ReadA0.hex', 'utf8'))
+  lab.advance(16000)
+  const frame = lab.frame()
+  const window = windowAt(frame.cycle, 80000, true)
+  const probes = [{ pin: 'A0', reference: 'GND' }]
+  const data = series(frame.trace, window, probes[0])
+  expect(readAt(data, window, 16000)).toBeCloseTo(3.151444, 6)
+  expect(readAt(data, window, 32000)).toBeUndefined()
+  expect(signal(data, window, 50, 5)).toMatch(/H200\.000$/)
+  const json = JSON.parse(capture(frame, 'uno', 'rc', { window, probes, cursors: [16000] }))
+  expect(json.scope).toMatchObject({ probes, endPs: '1000000000', cursorPs: ['1000000000'] })
+})
+
+test('both trigger directions stop on real Timer1 edges and the meter resolves PWM and its DC endpoints', () => {
+  const hex = readFileSync('fixtures/firmware/Dial.hex', 'utf8')
+  const probe = { pin: 'D9', reference: 'GND' }
+  for (const position of [0, 25, 50, 75, 100]) {
+    const c = example('pwm')
+    c.parts.find((p) => p.kind === 'pot')!.setting = position
+    const lab = new Lab(c, hex)
+    lab.advance(1600000)
+    const window = windowAt(lab.cpu.cycles, 160000)
+    const { pulse, edges } = measure(series(lab.trace, window, probe), window)
+    if (position === 0 || position === 100) {
+      expect(edges).toBe(0)
+      expect(pulse).toBeUndefined()
+      continue
+    }
+    // One phase-correct PWM cycle spans 510 timer counts at /64.
+    // GPIO callbacks land on instruction boundaries, a few CPU ticks apart.
+    expect(Math.abs(pulse!.next - pulse!.rise - 510 * 64)).toBeLessThan(5)
+    expect(Math.abs(pulse!.fall - pulse!.rise - (position / 25) * 8192)).toBeLessThan(5)
+    for (const edge of ['rising', 'falling'] as const) {
+      expect(lab.advance(lab.cpu.cycles + 40000, { pin: 'D9', edge })).toBe(true)
+      expect(lab.reading.logic.D9).toBe(edge === 'rising' ? 1 : 0)
+      expect(lab.cpu.cycles).toBe(lab.trace.at(-1)?.cycle)
+    }
+  }
+})

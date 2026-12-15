@@ -1,0 +1,96 @@
+import type { Level } from '../electrical'
+import type { Sample } from '../runtime'
+
+// An omitted reference is a logic probe. A voltage probe has two terminals,
+// even when the negative terminal is the board ground.
+export type Probe = { pin: string; reference?: string }
+export type Point = { cycle: number; value: number | 'X' | 'Z'; bit: Level }
+export type Window = { start: number; span: number; end: number }
+
+export function windowAt(cycle: number, span: number, anchored = false): Window {
+  const start = anchored ? 0 : Math.max(0, cycle - span)
+  return { start, span, end: Math.min(cycle, start + span) }
+}
+
+// Keep one predecessor for a held level at the left edge. Skip observations
+// on other nets, and resolve simultaneous events to the last state of a tick.
+export function series(trace: Sample[], w: Window, { pin, reference }: Probe) {
+  const points: Point[] = []
+  for (let i = 0; i < trace.length; i++) {
+    const { cycle, values, bits } = trace[i]
+    if (cycle > w.end) break
+    const next = trace[i + 1]
+    if (next && (next.cycle < w.start || next.cycle === cycle)) continue
+    const bit = !reference || reference === 'GND' ? (bits[pin] ?? 'Z') : 'X'
+    const positive = values[pin]
+    const negative = reference && values[reference]
+    const value = !reference
+      ? bit
+      : positive == null || typeof negative !== 'number'
+        ? 'Z'
+        : positive - negative
+    const prev = points.at(-1)
+    if (prev?.value !== value || prev.bit !== bit) points.push({ cycle, value, bit })
+  }
+  return points
+}
+
+export function readAt(points: Point[], w: Window, cycle: number) {
+  if (cycle < w.start || cycle > w.end) return
+  for (let i = points.length - 1; i >= 0; i--) if (points[i].cycle <= cycle) return points[i].value
+}
+
+export function signal(points: Point[], w: Window, zero: number, gain: number) {
+  const x = (cycle: number) => Math.max(0, ((cycle - w.start) * 1000) / w.span).toFixed(3)
+  let active = false,
+    path = ''
+  for (const { cycle, value } of points) {
+    if (active) path += `H${x(cycle)}`
+    if (typeof value === 'number') {
+      const y = (zero - gain * value).toFixed(3)
+      path += active ? `V${y}` : `M${x(cycle)} ${y}`
+    }
+    active = typeof value === 'number'
+  }
+  return path + (active ? `H${x(w.end)}` : '')
+}
+
+export type Pulse = { rise: number; fall: number; next: number }
+
+// Pulse timing comes from observed 0→1→0→1 transitions, never from the
+// firmware settings or a guessed threshold on a differential waveform.
+export function measure(points: Point[], w: Window) {
+  let low = Infinity,
+    high = -Infinity,
+    area = 0,
+    covered = 0,
+    edges = 0
+  let rise: number | undefined, fall: number | undefined, pulse: Pulse | undefined
+  for (let i = 0; i < points.length; i++) {
+    const { cycle, value, bit } = points[i]
+    const duration = (points[i + 1]?.cycle ?? w.end) - Math.max(w.start, cycle)
+    if (typeof value === 'number' && (duration > 0 || cycle === w.end)) {
+      low = Math.min(low, value)
+      high = Math.max(high, value)
+      area += value * duration
+      covered += duration
+    }
+    const was = points[i - 1]?.bit
+    if (typeof bit !== 'number') {
+      rise = fall = pulse = undefined
+    } else if (typeof was === 'number' && was !== bit && cycle >= w.start) {
+      edges++
+      if (bit === 1) {
+        if (rise !== undefined && fall !== undefined) pulse = { rise, fall, next: cycle }
+        rise = cycle
+        fall = undefined
+      } else if (rise !== undefined) fall = cycle
+    }
+  }
+  return {
+    range: low <= high ? { low, high } : undefined,
+    mean: covered > 0 && covered === w.end - w.start ? area / covered : undefined,
+    edges,
+    pulse,
+  }
+}

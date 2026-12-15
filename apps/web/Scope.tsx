@@ -1,0 +1,373 @@
+import { useRef, useState, type PointerEvent } from 'react'
+import { X } from 'lucide-react'
+import type { Frame } from '../../packages/runtime'
+import {
+  measure,
+  readAt,
+  series,
+  signal,
+  windowAt,
+  type Probe,
+  type Window,
+} from '../../packages/instruments'
+import { voltage } from './Guide'
+
+export const tones = [
+  '#ffc05e',
+  '#61caff',
+  '#8be6c1',
+  '#e798bc',
+  '#c1b1fd',
+  '#8ed3eb',
+  '#eee6cf',
+  '#ff916e',
+]
+export const probeName = ({ pin, reference }: Probe) =>
+  reference && reference !== 'GND' ? `${pin}−${reference}` : pin
+
+const elapsed = (cycles: number) => {
+  if (cycles === 0) return '0 ms'
+  if (cycles < 16) return `${cycles * 62.5} ns`
+  if (cycles < 16000) return `${(cycles / 16).toFixed(2)} µs`
+  return `${(cycles / 16000).toFixed(3)} ms`
+}
+
+function frequency(period: number) {
+  const hz = 16e6 / period
+  if (hz >= 1000) return `${Number((hz / 1000).toPrecision(4))} kHz`
+  return `${Number(hz.toPrecision(4))} Hz`
+}
+
+type Props = {
+  f: Frame
+  probes: Probe[]
+  window: Window
+  anchored: boolean
+  supply: number
+  saved?: Frame
+  initialChannel: number
+  cursors: number[]
+  setCursors: (offsets: number[]) => void
+}
+
+export function Scope({
+  f,
+  probes,
+  window: w,
+  anchored,
+  supply,
+  saved,
+  initialChannel,
+  cursors,
+  setCursors,
+}: Props) {
+  const [channel, choose] = useState(initialChannel)
+  const active = channel < probes.length ? channel : initialChannel
+  const grid = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ pointer: number; index: number; before: number[] } | undefined>(undefined)
+  const digital = !probes[0].reference
+  const comparison = saved && windowAt(saved.cycle, w.span, anchored)
+  const lanes = probes.map((probe, i) => {
+    const points = series(f.trace, w, probe)
+    const previous = saved && comparison && series(saved.trace, comparison, probe)
+    const bipolar = !digital && probe.reference !== 'GND'
+    const height = 100 / probes.length
+    const zero = (i + (bipolar ? 0.5 : 0.83)) * height
+    const overRange = (data: typeof points) =>
+      data.some(({ value }) => typeof value === 'number' && Math.abs(value) > supply + 1e-6)
+    const range = supply < 5 && (overRange(points) || (previous && overRange(previous))) ? 5 : supply
+    const gain = height * (digital ? 0.58 : (bipolar ? 0.36 : 0.68) / range)
+    return { probe, points, previous, zero, gain, bipolar, range }
+  })
+  const { points, probe } = lanes[active]
+  const { pulse, mean, range, edges } = measure(points, w)
+  const period = pulse && pulse.next - pulse.rise
+  const time = (offset: number) => w.start + offset
+  const recorded = w.end - w.start
+  const end = (100 * recorded) / w.span
+  const clipped = Math.max(0, (f.trace[0]?.cycle ?? 0) - w.start)
+  const x = (offset: number) => (1000 * offset) / w.span
+  const clamp = (offset: number) => Math.round(Math.max(0, Math.min(w.span, offset)))
+
+  function position(e: PointerEvent<HTMLDivElement>) {
+    const r = e.currentTarget.getBoundingClientRect()
+    const raw = ((e.clientX - r.left) / r.width) * w.span
+    if (e.altKey) return clamp(raw)
+    // Snap to known edges and graticule marks, never a screen-pixel estimate
+    // of a transition. Alt or the keyboard permits fine positioning.
+    let nearest = raw,
+      distance = ((e.pointerType === 'touch' ? 7 : 4) * w.span) / r.width
+    function consider(offset: number) {
+      const d = Math.abs(offset - raw)
+      if (offset >= 0 && d < distance) {
+        nearest = offset
+        distance = d
+      }
+    }
+    consider((Math.round((10 * raw) / w.span) * w.span) / 10)
+    consider(recorded)
+    for (let i = 1; i < points.length; i++) {
+      if (points[i].bit !== points[i - 1].bit) consider(points[i].cycle - w.start)
+    }
+    return clamp(nearest)
+  }
+
+  function mark(next: number[]) {
+    setCursors(next)
+    grid.current?.focus({ preventScroll: true })
+  }
+  function reading(i: number) {
+    const data = lanes[i].points
+    const a = readAt(data, w, time(cursors[0]))
+    if (cursors.length === 1) return typeof a === 'number' && !digital ? voltage(a) : (a ?? '—')
+    const b = readAt(data, w, time(cursors[1]))
+    if (!digital) return typeof a === 'number' && typeof b === 'number' ? voltage(b - a) : '—'
+    return `${a ?? '—'}→${b ?? '—'}`
+  }
+  return (
+    <div className="screen">
+      <div
+        className="scopeGrid"
+        ref={grid}
+        role="group"
+        tabIndex={0}
+        aria-label="Trace cursors"
+        aria-description="Click or drag to place A and B. Arrows move the last cursor, Shift moves one tick, Enter starts another cursor, Escape clears."
+        onPointerDown={(e) => {
+          if (!f.cycle || e.button !== 0 || !e.isPrimary) return
+          const offset = position(e)
+          const tolerance = ((e.pointerType === 'touch' ? 14 : 7) * w.span) / e.currentTarget.clientWidth
+          const hit = cursors.findIndex((n) => Math.abs(n - offset) < tolerance)
+          const next = hit >= 0 || cursors.length < 2 ? cursors.slice() : []
+          const index = hit < 0 ? next.length : hit
+          drag.current = { pointer: e.pointerId, index, before: cursors }
+          e.currentTarget.setPointerCapture(e.pointerId)
+          next[index] = offset
+          mark(next)
+        }}
+        onPointerMove={(e) => {
+          if (drag.current?.pointer !== e.pointerId) return
+          const next = cursors.slice()
+          next[drag.current.index] = position(e)
+          setCursors(next)
+        }}
+        onPointerCancel={() => {
+          if (drag.current) setCursors(drag.current.before)
+          drag.current = undefined
+        }}
+        onLostPointerCapture={() => {
+          drag.current = undefined
+        }}
+        onKeyDown={(e) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape', 'Enter'].includes(e.key)) return
+          e.stopPropagation()
+          e.preventDefault()
+          if (!f.cycle) return
+          if (e.key === 'Escape') {
+            drag.current = undefined
+            return setCursors([])
+          }
+          const last = cursors.at(-1) ?? 0
+          const step = e.shiftKey ? 1 : Math.max(1, Math.round(w.span / 100))
+          if (e.key === 'Enter')
+            return setCursors(cursors.length === 1 ? [last, clamp(last + w.span / 10)] : [0])
+          const next =
+            e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? recorded
+                : clamp(last + (e.key === 'ArrowRight' ? step : -step))
+          setCursors([...cursors.slice(0, -1), next])
+        }}
+      >
+        <svg preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true">
+          {lanes.map(({ points, previous, zero, gain }, i) => (
+            <g key={i} fill="none" stroke={tones[i]} strokeDasharray="5 5">
+              <line
+                x1="0"
+                y1={zero}
+                x2="1000"
+                y2={zero}
+                opacity=".42"
+                vectorEffect="non-scaling-stroke"
+              />
+              {previous && comparison && (
+                <path
+                  d={signal(previous, comparison, zero, gain)}
+                  opacity=".5"
+                  strokeWidth="1.5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              <path
+                d={signal(points, w, zero, gain)}
+                strokeDasharray="none"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
+          ))}
+          {cursors.length === 2 && (
+            <rect
+              x={x(Math.min(...cursors))}
+              width={x(Math.abs(cursors[1] - cursors[0]))}
+              height="100"
+              fill="#d4f9ff10"
+            />
+          )}
+          {cursors.map((offset, i) => (
+            <line
+              key={i}
+              x1={x(offset)}
+              x2={x(offset)}
+              y1="0"
+              y2="100"
+              stroke="white"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+        {lanes.map(({ probe, points, zero, gain, bipolar, range }, i) => (
+          <div key={i} className="laneLabels">
+            <span className="axis" style={{ color: tones[i], top: `${zero}%` }}>
+              {digital && typeof points.at(-1)?.bit === 'string' && <b>{points.at(-1)?.bit} </b>}
+              {digital ? probe.pin : '0 V'} ▸
+            </span>
+            {!digital && (
+              <span className="axis" style={{ top: `${zero - gain * range}%` }}>
+                {range} V
+              </span>
+            )}
+            {bipolar && (
+              <span className="axis" style={{ top: `${zero + gain * range}%` }}>
+                −{range} V
+              </span>
+            )}
+          </div>
+        ))}
+        {!!f.cycle && end < 100 && <div className="uncaptured" style={{ left: `${end}%` }} />}
+        {clipped > 0 && (
+          <div
+            className="uncaptured"
+            style={{ left: 0, width: `${Math.min(100, (clipped * 100) / w.span)}%` }}
+          />
+        )}
+        {cursors.map((offset, i) => (
+          <span className="cursorTag" key={i} style={{ left: `${x(offset) / 10}%` }}>
+            {i ? 'B' : 'A'}
+          </span>
+        ))}
+      </div>
+      <div className="timeAxis">
+        {[0, 2, 4, 5, 6, 8, 10].map((i) => (
+          <span key={i} style={{ left: `${i * 10}%` }}>
+            {Number((time((i * w.span) / 10) / 16000).toFixed(3))} ms
+          </span>
+        ))}
+      </div>
+      {cursors.length > 0 ? (
+        <div className="cursor" role="status">
+          <strong
+            title={cursors.map((offset, i) => `${i ? 'B' : 'A'}: ${time(offset)} ticks`).join(' · ')}
+          >
+            {cursors.length === 1
+              ? `A ${elapsed(time(cursors[0]))}`
+              : `Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`}
+          </strong>
+          {(digital ? [active] : [0, 1]).map((i) => (
+            <span key={i} style={{ color: tones[i] }}>
+              {!digital && cursors.length === 2 && 'Δ'}
+              {probeName(probes[i])} {reading(i)}
+            </span>
+          ))}
+          <button title="Clear cursors" onClick={() => mark([])}>
+            <X />
+          </button>
+        </div>
+      ) : (
+        <div
+          className="measurements"
+          title={
+            pulse
+              ? 'Last complete low → high → low → high cycle in view. Pause to mark T or High.'
+              : 'Visible capture · event values held between transitions'
+          }
+        >
+          <select
+            aria-label="Measure channel"
+            value={active}
+            onChange={(e) => choose(+e.target.value)}
+            style={{ color: tones[active] }}
+          >
+            {probes.map((p, i) => (
+              <option key={i} value={i}>
+                {probeName(p)}
+              </option>
+            ))}
+          </select>
+          {!f.cycle ? (
+            <span>Run or step to capture</span>
+          ) : pulse && period ? (
+            <>
+              <strong>{frequency(period)}</strong>
+              <span>
+                Duty <strong>{((100 * (pulse.fall - pulse.rise)) / period).toFixed(1)}%</strong>
+              </span>
+              <button
+                title="Mark one period"
+                disabled={!f.paused}
+                onClick={() => mark([pulse.rise - w.start, pulse.next - w.start])}
+              >
+                T <strong>{elapsed(period)}</strong>
+              </button>
+              <button
+                title="Mark high time"
+                disabled={!f.paused}
+                onClick={() => mark([pulse.rise - w.start, pulse.fall - w.start])}
+              >
+                High <strong>{elapsed(pulse.fall - pulse.rise)}</strong>
+              </button>
+              {digital && <span>{edges} edges</span>}
+            </>
+          ) : digital ? (
+            <>
+              <span>
+                Logic <strong>{readAt(points, w, w.end) ?? '—'}</strong>
+              </span>
+              <span>
+                {edges} {edges === 1 ? 'edge' : 'edges'}
+              </span>
+            </>
+          ) : range ? (
+            <>
+              {range.low === range.high ? (
+                <strong>{voltage(range.high)}</strong>
+              ) : (
+                <>
+                  <span>
+                    Min <strong>{voltage(range.low)}</strong>
+                  </span>
+                  <span>
+                    Max <strong>{voltage(range.high)}</strong>
+                  </span>
+                  {mean !== undefined && (
+                    <span>
+                      Mean <strong>{voltage(mean)}</strong>
+                    </span>
+                  )}
+                </>
+              )}
+              {probe.reference === 'GND' && (
+                <span>
+                  {edges} {edges === 1 ? 'edge' : 'edges'}
+                </span>
+              )}
+            </>
+          ) : (
+            <span>{readAt(points, w, w.end) === 'Z' ? 'Floating · Z' : 'No samples in view'}</span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

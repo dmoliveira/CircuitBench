@@ -1,7 +1,15 @@
 import { Uno } from '../board-uno'
 import { TeachingC3 } from '../board-c3'
 import { type Circuit, compile, profiles, switchSetting } from '../topology'
-import { blank, solve, commitCapacitors, type Driver, type Inputs, type Reading } from '../electrical'
+import {
+  blank,
+  solve,
+  commitCapacitors,
+  type Driver,
+  type Inputs,
+  type Reading,
+  type Level,
+} from '../electrical'
 
 export type Sample = {
   cycle: number
@@ -10,6 +18,10 @@ export type Sample = {
 }
 export type Byte = { cycle: number; byte: number }
 export type Stimulus = { cycle: number; id: string; value: number }
+export type Trigger = { pin: string; edge: 'rising' | 'falling' }
+export function crossed(edge: Trigger['edge'], before: Level, after: Level) {
+  return edge === 'rising' ? before === 0 && after === 1 : before === 1 && after === 0
+}
 export type Frame = {
   cycle: number
   reading: Reading
@@ -24,6 +36,7 @@ export type Frame = {
   gap: boolean
   error?: string
   paused?: boolean
+  triggered?: Trigger
   samples: Inputs
   log: Stimulus[]
   replayable: boolean
@@ -160,7 +173,7 @@ export class Lab {
     if (this.log.length < 4096) this.log.push({ cycle: this.cpu.cycles, id, value })
     else this.replayable = false
   }
-  advance(until: number, trigger?: string) {
+  advance(until: number, trigger?: Trigger) {
     let changes = 0
     const cpu = this.cpu
     while (cpu.cycles < until) {
@@ -168,7 +181,7 @@ export class Lab {
       cpu.advance(Math.min(until, edge, this.deadline))
       const at = cpu.cycles
       if (cpu.dirty || at >= this.deadline || at >= edge) {
-        const was = trigger && this.reading.logic[trigger]
+        const before = this.reading.logic
         if (this.cap && at > this.time) {
           // Integrate with the previous drives before applying the new edge.
           const dirty = cpu.dirty
@@ -185,7 +198,8 @@ export class Lab {
           this.apply(e.id, e.value)
         }
         if (cpu.dirty || at >= edge) this.resolve()
-        if (trigger && was === 0 && this.reading.logic[trigger] === 1) return true
+        if (trigger && crossed(trigger.edge, before[trigger.pin], this.reading.logic[trigger.pin]))
+          return true
         if (++changes > 50000)
           throw Error('Too many electrical events in this time slice. Reduce speed.')
       }
