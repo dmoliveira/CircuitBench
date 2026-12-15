@@ -222,8 +222,8 @@ export class Lab {
       const edge = this.events[0]?.cycle ?? Infinity
       cpu.advance(Math.min(until, edge, this.deadline))
       const at = cpu.cycles
-      const acquire = adc && at >= adc.sampleAt
-      if (cpu.dirty || at >= this.deadline || at >= edge || acquire) {
+      const adcBoundary = adc && at >= adc.boundary
+      if (cpu.dirty || at >= this.deadline || at >= edge || adcBoundary) {
         const before = this.reading.logic
         if (this.cap && at > this.chargeAt) {
           // Integrate with the previous drives before applying the new edge.
@@ -237,9 +237,9 @@ export class Lab {
           cpu.dirty = dirty
         }
         if (cpu.dirty) this.resolve()
-        if (acquire) {
+        if (adcBoundary) {
           if (this.cap && at > this.time) this.resolve(at, false, true)
-          adc.hold?.()
+          adc.settled()
         }
         // A control change logged while paused follows the CPU boundary
         // (including any sample already held there). Replay in that order.

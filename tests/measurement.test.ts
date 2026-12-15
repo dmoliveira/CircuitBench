@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { usart0Config } from 'avr8js'
+import { adcConfig, usart0Config } from 'avr8js'
 import { Uno } from '../packages/board-uno'
 import {
   capture,
@@ -14,6 +14,7 @@ import {
   windowAt,
 } from '../packages/instruments'
 import { lineNote, reconstruct, serialCsv, serialNote } from '../packages/instruments/serial'
+import { adcCsv, adcMarker, adcNote, conversion } from '../packages/instruments/adc'
 import { type Sample, Lab, emptyFrame } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 
@@ -162,6 +163,38 @@ test('one noisy press reports seven edges over 6.36 ms rather than a fictitious 
   expect(pulse).toBeUndefined()
 })
 
+test('the ADC instrument links only to retained, matching electrical states and keeps absolute sample IDs', () => {
+  const lab = new Lab(example('pot'), readFileSync('fixtures/firmware/Blink.hex', 'utf8'))
+  lab.advance(16000)
+  if (!(lab.cpu instanceof Uno)) throw Error()
+  const { cpu } = lab.cpu
+  // Blink never touches the ADC in its loop. Request conversions directly
+  // at /2 to exercise eviction without simulating 25 seconds of delays.
+  cpu.writeData(adcConfig.ADMUX, 0x40)
+  for (let i = 0; i < 513; i++) {
+    cpu.writeData(adcConfig.ADCSRA, 0xc1)
+    lab.advance(cpu.cycles + 128)
+  }
+  const f = { ...lab.frame(), paused: true }
+  expect(f.adcDropped).toBe(128)
+  expect(conversion(f, 1)).toBeUndefined()
+  expect(conversion(f, 129)).toBe(f.adc[0])
+  expect(conversion(f, 513)).toBe(conversion(f))
+  expect(adcCsv(f).split('\r\n')[1]).toMatch(/^129,A0,.*5,2\.5,512,0$/)
+  const data = JSON.parse(capture(f, 'uno', ''))
+  expect(data.adcMeta.dropped).toBe(128)
+  expect(data.gap).toBe(true)
+  expect(data.signalGap).toBe(false)
+  expect(data.serialMeta.dropped).toBe(0)
+  const s = f.adc[0]
+  const rolling = adcMarker(f, s, 0.001)!
+  expect(rolling.ready - rolling.hold).toBe(s.ready - s.cycle)
+  expect(adcMarker(f, s, 0.001, true)?.hold).toBe(s.cycle)
+  const changed = { ...sample(s.cycle, 0, 0), values: { A0: 1.25 } }
+  expect(adcMarker({ ...f, trace: [...f.trace, changed] }, s, 1)).toBeUndefined()
+  expect(adcMarker({ ...f, trace: [sample(s.cycle + 1, 0, 0)] }, s, 1, true)).toBeUndefined()
+})
+
 test('one RC step leaves the remaining four milliseconds unrecorded, including in the export', () => {
   const lab = new Lab(example('rc'), readFileSync('fixtures/firmware/ReadA0.hex', 'utf8'))
   lab.advance(16000)
@@ -174,6 +207,11 @@ test('one RC step leaves the remaining four milliseconds unrecorded, including i
   expect(signal(data, window, 50, 5)).toMatch(/H200\.000$/)
   const json = JSON.parse(capture(frame, 'uno', 'rc', { window, probes, cursors: [16000] }))
   expect(json.scope).toMatchObject({ probes, endPs: '1000000000', cursorPs: ['1000000000'] })
+  const [s] = json.adc
+  expect(json.adcMeta.dropped).toBe(0)
+  expect(readAt(data, window, s.cycle)).toBe(s.voltage)
+  expect(readAt(data, window, s.ready)).toBeCloseTo(5 * (1 - Math.exp(-s.ready / 16000)), 1)
+  expect(adcNote(s)).toContain('0.917587 V → 187')
 })
 
 test('both trigger directions stop on real Timer1 edges and the meter resolves PWM and its DC endpoints', () => {

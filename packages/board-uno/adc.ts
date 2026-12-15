@@ -31,14 +31,21 @@ const interrupt = {
 // settle the circuit first. AVR8js still formats ADCL/H and signals completion.
 // ATmega328P DS40002061B §24.4, Table 24-1, §§24.7 and 24.9.2.
 export class UnoADC extends AVRADC {
-  sampleAt = Infinity
-  hold?: () => void
+  boundary = Infinity
+  private hold?: () => void
   conversions: Conversion[] = []
   dropped = 0
   private lastCode: (number | undefined)[] = []
   private floating = new Map<number, string>()
   get warnings() {
     return [...this.floating.values()]
+  }
+
+  // The lab also takes a passive circuit reading at completion, so a
+  // scope comparison need not use the preceding capacitor grid voltage.
+  settled() {
+    this.boundary = Infinity
+    this.hold?.()
   }
 
   constructor(cpu: CPU) {
@@ -53,7 +60,7 @@ export class UnoADC extends AVRADC {
       value = (value & ~ADIF) | (old & ~value & ADIF)
       if (!(value & ADEN)) {
         if (finish) cpu.clearClockEvent(finish)
-        this.sampleAt = Infinity
+        this.boundary = Infinity
         this.hold = finish = undefined
         value &= ~ADSC
       }
@@ -76,10 +83,9 @@ export class UnoADC extends AVRADC {
       const first = duration === 25 * prescaler
       const reference = this.referenceVoltage
       const pin = `A${channel}`
-      this.sampleAt = start + (first ? 13.5 : 1.5) * prescaler
+      this.boundary = start + (first ? 13.5 : 1.5) * prescaler
       this.hold = () => {
         this.hold = undefined
-        this.sampleAt = Infinity
         const cycle = cpu.cycles
         const voltage: number | null = this.channelValues[channel] ?? null
         const code =
@@ -91,6 +97,7 @@ export class UnoADC extends AVRADC {
           () => {
             finish = undefined
             this.completeADCRead(code)
+            this.boundary = cpu.cycles
             this.record(channel, { ...sample, ready: cpu.cycles })
           },
           start + duration - cycle,

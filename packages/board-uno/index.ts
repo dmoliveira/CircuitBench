@@ -114,7 +114,7 @@ export class Uno {
   }
   advance(until: number) {
     const cpu = this.cpu
-    while (cpu.cycles < until && cpu.cycles < this.adc.sampleAt && !this.dirty) {
+    while (cpu.cycles < until && cpu.cycles < this.adc.boundary && !this.dirty) {
       avrInstruction(cpu)
       cpu.tick()
     }
