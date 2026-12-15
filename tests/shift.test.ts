@@ -4,9 +4,60 @@ import { compile, component } from '../packages/topology'
 import { example } from '../packages/topology/examples'
 import { Lab } from '../packages/runtime'
 import { resistance } from '../packages/electrical'
+import { decodeSpi, spiCsv, unoSpi } from '../packages/instruments/spi'
 
 const hex = readFileSync('fixtures/firmware/ShiftLab.hex', 'utf8')
 const line = (lab: Lab) => String.fromCharCode(...lab.serial.map(({ byte }) => byte))
+
+test('wire decoding reacts to the chosen sample edge and channel, independently of the sketch', () => {
+  const lab = new Lab(example('shift'), hex)
+  lab.advance(16000)
+  const { trace } = lab
+  const [clean] = decodeSpi(trace, unoSpi).transfers
+  expect(clean.words.map((w) => [w.mosi, w.miso])).toEqual([
+    [0xa6, 0x96],
+    [0x3d, 0xa6],
+    [0, 0x3d],
+  ])
+  expect(clean.words[0].samples[0]).toEqual({ cycle: 2949, mosi: 1, miso: 1 })
+  const reverse = decodeSpi(trace, { ...unoSpi, lsb: true })
+  expect(reverse.transfers[0].words[0]).toMatchObject({ mosi: 0x65, miso: 0x69 })
+  const phase = decodeSpi(trace, { ...unoSpi, mode: 1 }).transfers[0]
+  expect(phase.words[0].miso).toBeNull()
+  expect(phase.words[0].warning).toContain('CPHA')
+  const idle = decodeSpi(trace, { ...unoSpi, mode: 2 }).transfers[0]
+  expect(idle.fault).toContain('CPOL')
+  expect(idle.words).toHaveLength(0)
+  const unwired = decodeSpi(trace, { ...unoSpi, miso: 'D6' })
+  expect(unwired.transfers[0].words[0]).toMatchObject({ mosi: 0xa6, miso: null })
+  expect(spiCsv({ ...unoSpi, miso: 'D6' }, unwired)).toContain(',2949,1,Z,A6,??,Floating')
+  const inverted = trace.map((t) => ({
+    ...t,
+    bits: {
+      ...t.bits,
+      D10: t.bits.D10 === 1 ? (0 as const) : t.bits.D10 === 0 ? (1 as const) : t.bits.D10,
+    },
+  }))
+  expect(decodeSpi(inverted, { ...unoSpi, activeHigh: true }).transfers).toEqual([clean])
+})
+
+test('the decoder refuses a missing select edge, partial clock and ambiguous clock, then recovers', () => {
+  const lab = new Lab(example('shift'), hex)
+  lab.advance(16000)
+  const { trace } = lab
+  const first = trace.findIndex((s) => s.bits.D10 === 0)
+  expect(decodeSpi(trace.slice(first), unoSpi).transfers).toHaveLength(0)
+  expect(decodeSpi(trace.slice(0, -1), unoSpi).transfers).toHaveLength(0)
+  const cut = decodeSpi([...trace.slice(0, -3), trace.at(-1)!], unoSpi)
+  expect(cut.transfers[0].fault).toContain('Incomplete')
+  const broken = structuredClone(trace)
+  broken[first + 2].bits.D13 = 'X'
+  const next = trace.map((t) => ({ ...t, cycle: t.cycle + 16000 }))
+  const frames = decodeSpi([...broken, ...next], unoSpi).transfers
+  expect(frames[0].fault).toContain('indeterminate')
+  expect(frames[0].words).toHaveLength(0)
+  expect(frames[1].words[1].miso).toBe(0xa6)
+})
 
 test('a real GPIO controller reads the CB8 preload and two previous bytes in all eight switch settings', () => {
   for (let mode = 0; mode < 4; mode++)
