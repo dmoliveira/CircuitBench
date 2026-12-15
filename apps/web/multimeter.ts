@@ -58,7 +58,7 @@ export function meterTerminals(m: MeterState, paths: ReturnType<typeof meterPath
 
 // Unit prefixes keep low contact drops visible and avoid negative zero
 // from solver roundoff in a balanced bridge.
-function format(value: number, unit: 'V' | 'A' | 'Ω') {
+export function format(value: number, unit: 'V' | 'A' | 'Ω') {
   const x = Math.abs(value)
   function range(scale: number, prefix = '') {
     const scaled = x < 1e-12 ? 0 : value / scale

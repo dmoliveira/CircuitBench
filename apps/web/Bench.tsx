@@ -560,6 +560,7 @@ export default function Bench(props: Props) {
   const pin = t.holes[hover]
   const highlight = pin ?? t.holes[pending] ?? t.holes[selected]
   const net = highlight ? t.net(highlight.id) : undefined
+  const probeNets = props.showNets && !drag && props.probes?.filter((pin) => t.holes[pin]).map(t.net)
   const u = pin ? potential(frame.reading, t, pin.id) : null
   const wirePreview =
     pending && t.holes[pending] && mouse
@@ -821,6 +822,29 @@ export default function Bench(props: Props) {
             ))}
           </g>
         ))}
+        {probeNets && probeNets.length > 0 && (
+          <g pointerEvents="none" className="probeNets">
+            {holes.map(({ x, y, s }) => {
+              const which = probeNets.indexOf(t.net(s.id))
+              if (which < 0) return null
+              const shared = probeNets[0] === probeNets[1]
+              const colour = shared ? '#f7a427' : which ? '#2e4051' : '#db4539'
+              return (
+                <circle
+                  key={s.id}
+                  data-contact={s.id}
+                  cx={x}
+                  cy={y}
+                  r={Math.max(2.4, scale * 0.86)}
+                  stroke={colour}
+                  strokeWidth={1.3}
+                  fill={colour}
+                  fillOpacity={0.27}
+                />
+              )
+            })}
+          </g>
+        )}
         {holes
           .filter(({ s }) =>
             drag

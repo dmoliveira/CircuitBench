@@ -35,12 +35,14 @@ import {
 } from '../../packages/instruments'
 import { lineNote, serialNote } from '../../packages/instruments/serial'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
+import { groupFindings, missingAck } from '../../packages/instruments/diagnostics'
 import { potential } from '../../packages/electrical'
 import { isDigit } from '../../packages/topology/digit'
 import { displayReading } from '../../packages/electrical/display'
 import { download } from './firmware'
 import { current } from './Guide'
 import { Meter, type MeterProps } from './Meter'
+import { Diagnostics, investigation, type ProbeAction } from './Diagnostics'
 import { initialMonitor, Serial, SerialDetails } from './Serial'
 import { Adc } from './Adc'
 import { Spi, useSpi } from './Spi'
@@ -72,6 +74,9 @@ type Props = {
   show: (i: number) => void
   hash: string
   multimeter: MeterProps
+  issue: string
+  chooseIssue: (id: string) => void
+  probe: ProbeAction
   logReading: (text: string) => void
   send: (s: string) => void
   trigger: (request?: Trigger) => void
@@ -92,6 +97,9 @@ export function Instruments({
   show,
   hash,
   multimeter,
+  issue,
+  chooseIssue,
+  probe,
   logReading,
   send,
   trigger,
@@ -192,11 +200,23 @@ export function Instruments({
       ? locateEvent(f.trace, f.cycle, encoder.edge.cycle, encoder.detail ? 0.2 : 2, preset?.anchored)
       : undefined
   const spi = useSpi(f, spiTab)
-  const i2c = useI2c(
-    f,
-    i2cTab,
-    c.parts.some((p) => p.kind === 'cbt'),
-  )
+  const hasCBT = c.parts.some((p) => p.kind === 'cbt')
+  const monitorI2c = c.board === 'uno' && (hasCBT || (t.used.has('SDA') && t.used.has('SCL')))
+  const i2c = useI2c(f, i2cTab || monitorI2c, hasCBT)
+  const nack = monitorI2c ? missingAck(f.trace, i2c.config, i2c.capture.transfers.at(-1)) : undefined
+  const findings = f.reading.diagnostics
+  const groups = groupFindings(t, nack ? [...findings, nack] : findings)
+  const diagnosis = tab === 4 ? investigation(c, t, f, groups, issue) : undefined
+  const fault = diagnosis?.d
+  const held =
+    fault?.code === 'ADC_FLOATING'
+      ? f.adc.findIndex((s) => s.cycle === fault.sampleTick && s.pin === fault.pins[0])
+      : -1
+  const pair = diagnosis?.pair
+  const pairCursor =
+    f.paused &&
+    pair &&
+    locateEvent(f.trace, f.cycle, pair[preset?.anchored ? 1 : 0], 0.01, preset?.anchored)
   const bus = i2cTab ? i2c : spi
   const samples = bus.word?.samples
   const busCursor =
@@ -215,19 +235,26 @@ export function Instruments({
     B(required[1])
     Additional([...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8))
   }
+  function markEdges(pins: string[], ticks: [number, number], scale: number) {
+    connectLogic(pins)
+    const view = windowAt(f.cycle, scale * 160000, preset?.anchored)
+    const offsets = ticks.map((tick) => tick - view.start)
+    const interval = cursorWindow(view, offsets, f.trace[0].cycle)
+    S(scale)
+    setDetail(interval ? { cycle: f.cycle, window: interval } : undefined)
+    setMarks(offsets)
+    show(2)
+  }
   function markInterrupt(m: Method) {
     const e = irq.edge
     const response = e?.[m].tick
     if (!inputCursor || !e || response === undefined) return
     const first = e.before[0] !== e.after[0] ? 'D2' : 'D3'
-    connectLogic([first, markers[m], 'D2', 'D3', 'D11', 'D10', 'D12', 'D8', 'D9'])
-    const view = windowAt(f.cycle, inputCursor.scale * 160000)
-    const pair = [inputCursor.offset, response - view.start]
-    const interval = cursorWindow(view, pair, f.trace[0].cycle)
-    S(inputCursor.scale)
-    setDetail(interval ? { cycle: f.cycle, window: interval } : undefined)
-    setMarks(pair)
-    show(2)
+    markEdges(
+      [first, markers[m], 'D2', 'D3', 'D11', 'D10', 'D12', 'D8', 'D9'],
+      [e.cycle, response],
+      inputCursor.scale,
+    )
   }
   function markPhase() {
     if (!phaseCursor || !encoder.edge) return
@@ -272,6 +299,7 @@ export function Instruments({
     encoderTab ||
     tab === 1 ||
     tab === 3 ||
+    !!diagnosis?.note ||
     ((digital || tab === 0) && cursor.length > 0)
   const serialReading =
     tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
@@ -283,7 +311,9 @@ export function Instruments({
       : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (interruptTab) {
+    if (diagnosis?.note) {
+      logReading(diagnosis.note)
+    } else if (interruptTab) {
       if (!irq.note) return
       logReading(irq.note)
     } else if (encoderTab) {
@@ -337,7 +367,7 @@ export function Instruments({
               >
                 <Icon />
                 <span>{i >= 5 ? name.split(' ')[0] : name}</span>
-                {i === 4 && f.reading.faults.length > 0 && <em>{f.reading.faults.length}</em>}
+                {i === 4 && groups.length > 0 && <em>{groups.length}</em>}
               </button>
             ),
           )}
@@ -517,31 +547,33 @@ export function Instruments({
             />
           )}
           {tab === 3 && <Meter {...multimeter} {...{ f, c, t }} />}
-          {tab === 4 && (
-            <div className="diagnostics">
-              {f.reading.faults.map((s) => (
-                <p className="fault" key={s}>
-                  {s}
-                </p>
-              ))}
-              <p>
-                {f.error ||
-                  (!f.cycle
-                    ? 'Power off. Run to check driven nets.'
-                    : !f.reading.faults.length
-                      ? 'No active electrical warnings.'
-                      : '')}
-              </p>
-              <p>
-                {profiles[c.board].engine} · {f.cycle} ticks · {f.trace.length} states{' '}
-                {f.gap ? '· earlier events truncated' : ''} · KCL {f.reading.residual.toExponential(2)} A
-              </p>
-              <p>
-                Nominal supply · generic components ·{' '}
-                {c.board === 'uno' ? 'instruction boundaries' : 'teaching steps'} · ideal voltage probes
-                · serial callbacks
-              </p>
-            </div>
+          {diagnosis && (
+            <Diagnostics
+              {...{ c, f, probe }}
+              view={diagnosis}
+              choose={chooseIssue}
+              mark={
+                pair && pairCursor
+                  ? () => markEdges([profile.input, profile.output], pair, pairCursor.scale)
+                  : undefined
+              }
+              clock={
+                fault?.code === 'BUS_NO_ACK'
+                  ? () => {
+                      i2c.choose({ start: fault.start, byte: fault.byte, bit: 8 })
+                      show(7)
+                    }
+                  : undefined
+              }
+              hold={
+                held >= 0
+                  ? () => {
+                      chooseAdc(f.adcDropped + held + 1)
+                      show(5)
+                    }
+                  : undefined
+              }
+            />
           )}
           {interruptTab && interruptReplays ? (
             <Interrupts

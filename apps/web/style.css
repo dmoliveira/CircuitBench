@@ -227,6 +227,9 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .moreLab{background:none;color:#c1cace}
 .why,.fault,.data{margin:10px 0;padding:10px;background:#273132;border-radius:6px;font-size:12px;line-height:1.6}
 .fault{color:#f6c984;background:#483827}
+.guide button.fault{display:block;white-space:normal;text-align:left;width:100%;font-weight:500}
+.guide button.fault span{display:flex;align-items:center;margin-top:4px;color:#ffda94;font-weight:650}
+.guide button.fault:hover{background:#59442b}
 .data,.data p{font:500 11px/1.8 var(--mono)}
 .inspector>*,.modalBody>*{margin-bottom:13px}
 .inspector h2,.dialogTitle h2{font-size:18px;font-weight:640;letter-spacing:-.5px}
@@ -355,6 +358,51 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .readouts small{color:var(--muted)}
 .readouts .compare{color:var(--gold);font-size:11px}
 .terminal,.meter,.diagnostics{min-height:0;flex:1;padding:10px 22px;overflow:auto;min-width:0}
+.diagnostics{container:evidence/inline-size;padding:9px 16px;overflow-wrap:anywhere}
+.diagnosisGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.finding,.observation{min-width:0;align-self:start}
+.diagMeta,.diagFacts,.diagActions{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
+.diagMeta{color:var(--muted);font-size:11px;justify-content:space-between}
+.diagMeta select{max-width:100%;flex:1 1 180px;font-size:12px;padding:4px}
+.finding p{font-size:12px;line-height:1.4}
+.finding .fault,.diagClear{font-size:13px;margin:4px 0;font-weight:570}
+.finding .fault{color:#f6c984;background:none;padding:0}
+.finding .diagClear{color:var(--mint)}
+.diagFacts{font:500 11px/1.4 var(--mono);color:var(--muted);gap:3px 8px}
+.diagFacts strong{color:#fff7de;font-weight:500}
+.diagFacts button{color:#edf2f5;font:inherit;padding:4px 0;text-decoration:underline dotted #94abae;text-underline-offset:3px}
+.diagActions{margin:4px 0;gap:6px}
+.diagActions button,.observation button,.finding details button{font-size:12px;min-height:32px;background:#263e3b;color:var(--mint);padding:6px 10px;gap:5px;white-space:normal}
+.diagActions svg,.observation svg{width:15px;height:15px}
+.finding details{margin-top:6px;font-size:12px;color:#f6c984}
+.finding summary{cursor:pointer}
+.finding details button{display:block;text-align:left;margin-top:5px}
+.observation button{font:500 11px var(--mono);min-height:25px;padding:4px 7px}
+.observation table{font:500 11px/1.45 var(--mono);width:100%;border-spacing:0;text-align:right;margin-top:4px}
+.observation th,.observation td{font-weight:500;padding:1px 6px;white-space:nowrap}
+.observation th{color:var(--muted);border-bottom:1px solid var(--line)}
+.observation tr>:first-child{text-align:left}
+.observation .paired{color:#90ebd0;background:#203531}
+.diagnosticModel{font-size:11px;line-height:1.55;border-top:1px solid var(--line);padding:6px 0;margin-top:8px}
+@container evidence (min-width:720px){
+  .diagnosisGrid:has(.observation){grid-template-columns:minmax(320px,0.9fr) minmax(370px,1.1fr);gap:20px}
+}
+@media(max-width:1240px){
+  .diagnostics:has(.observation)~.readouts{display:none}
+}
+@media(min-width:761px) and (min-height:601px){
+  main:not(.expanded):not(.collapsed):has(.observation){--b:clamp(236px,27vh,310px)}
+}
+@container evidence (max-width:420px){
+  .diagFacts button{padding:7px 0}
+  .diagActions button,.observation button{min-height:38px}
+  .observation table{font-size:10.5px}
+  .observation th,.observation td{padding:3px 2px}
+}
+@media(max-width:760px){
+  .diagnostics{padding:8px 10px}
+  @media(min-height:601px){main:not(.expanded):not(.collapsed):has(.diagnostics){--b:clamp(238px,34vh,295px)}}
+}
 .terminal{display:flex;flex-direction:column;gap:5px;font:500 12px var(--mono);padding:7px 18px 9px}
 .terminalTop{font-size:11px;color:var(--muted);justify-content:flex-start;gap:6px;white-space:nowrap}
 .terminalTop button{padding:5px 7px;font:600 11px 'Inter Variable',sans-serif}

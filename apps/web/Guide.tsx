@@ -34,6 +34,7 @@ import { displayReading } from '../../packages/electrical/display'
 import { DisplayFace, DisplayGuide, SegmentMap, segmentRoute, commonMove } from './Display'
 import { EncoderPad, swapPhases, type EncoderControls } from './Encoder'
 import { workMs, workSetting } from '../../packages/instruments/interrupts'
+import { findingKey, groupFindings, type Finding } from '../../packages/instruments/diagnostics'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
@@ -84,6 +85,17 @@ type Props = {
   step: (id: string) => void
   rotate: (p: Part) => void
   changeLab: () => void
+  investigate: (key: string) => void
+}
+function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) {
+  return (
+    <button className="fault" onClick={() => open(findingKey(item))}>
+      {item.message}
+      <span>
+        See evidence <ChevronRight />
+      </span>
+    </button>
+  )
 }
 export function Guide(props: Props) {
   const { lesson: l, num, inspect, tab, open, close, press, f, progress, running, c, advanced } = props
@@ -109,7 +121,7 @@ export function Guide(props: Props) {
         ['Measure', l.test],
         ['Modify', l.change],
       ]
-  const fault = f.reading.faults[0]
+  const fault = f.reading.diagnostics[0]
   return (
     <aside className="guide pane">
       <div className="panelTabs">
@@ -263,7 +275,7 @@ export function Guide(props: Props) {
               Hold button<kbd>Space</kbd>
             </button>
           )}
-          {fault && <div className="fault">{fault}</div>}
+          {fault && <Warning item={fault} open={props.investigate} />}
           {((first && progress > 1) || advanced || (!first && hint)) && <p className="why">{l.why}</p>}
           {first && hint && <p className="why">{l.change}</p>}
           <div className="hintLinks">
@@ -304,6 +316,7 @@ function Inspector({
   step,
   rotate,
   lesson,
+  investigate,
 }: Props) {
   const p = c.parts.find((p) => p.id === id),
     wire = c.wires.find((w) => w.id === id)
@@ -640,10 +653,8 @@ function Inspector({
           {wire ? 'Disconnect wire' : 'Remove part'}
         </button>
       )}
-      {r.faults.map((s) => (
-        <p className="fault" key={s}>
-          {s}
-        </p>
+      {groupFindings(t, r.diagnostics).map(({ main }) => (
+        <Warning key={findingKey(main)} item={main} open={investigate} />
       ))}
       {advanced && (
         <div className="data">

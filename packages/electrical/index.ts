@@ -211,13 +211,14 @@ export function solve(
     if (!Number.isFinite(r) || r <= 0) throw Error(`${id}: resistance must be positive`)
     ;(diode ? diodes : paths).push({ id, from, to, a: net(from), b: net(to), g: 1 / r, offset })
   }
-  function bypass(id: string, a: string, b: string, hint: string) {
+  function bypass(id: string, a: string, b: string, hint: string, branch = id) {
     if (net(a) !== net(b)) return
     const strip = t.holes[a].strip === t.holes[b].strip
     issues.push({
       code: strip ? 'SAME_STRIP' : 'SHARED_NET',
       message: `${id} · ${strip ? 'Same strip' : 'Same net'}. ${hint}`,
       pins: [a, b],
+      branch,
     })
   }
   for (const [id, v] of [
@@ -291,8 +292,8 @@ export function solve(
           })
       }
     } else if (kind === 'dip') {
-      bypass(`${id}.1`, a, b, 'Switch 1 is bypassed.')
-      bypass(`${id}.2`, d, e, 'Switch 2 is bypassed.')
+      bypass(`${id}.1`, a, b, 'Switch 1 is bypassed.', id)
+      bypass(`${id}.2`, d, e, 'Switch 2 is bypassed.', id + 'B')
     } else bypass(id, a, kind === 'button' ? d : b, 'Separate the two contacts.')
     switch (kind) {
       case 'led':

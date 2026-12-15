@@ -237,12 +237,38 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [bends, Bends] = useState<number[][]>([])
   const [hover, Hover] = useState(''),
     [tab, Tab] = useState(lessonTab(key, c.board)),
+    [issue, chooseIssue] = useState(''),
     [big, Big] = useState(false),
     [meter, setMeter] = useState(() =>
       initialMeter(c, lessons[num].key === key ? lessons[num].meter : undefined),
     ),
     [tip, setTip] = useState<Tip>('positive')
   const paths = useMemo(() => meterPaths(c, t), [c, t])
+  const focusMeter = useRef(false)
+  // Wait for the bench and instrument tray to lay out. Fit the actual
+  // contacts even after a board move, orbit or change from Schematic.
+  useLayoutEffect(() => {
+    if (!focusMeter.current) return
+    focusMeter.current = false
+    const sockets = meterTerminals(meter, paths)
+      .map((id) => t.holes[id])
+      .filter(Boolean)
+    if (!sockets.length) return
+    const { clientWidth: w, clientHeight: h } = document.querySelector('.workspace')!
+    const [a, b = a] = sockets
+    const scale = project(w, h, home).scale
+    const zoom = Math.max(
+      0.25,
+      Math.min(
+        2.65,
+        (w - 136) / ((Math.abs(a.x - b.x) + 1) * scale),
+        Math.max(35, h - 230) / ((Math.abs(a.y - b.y) + 1) * scale),
+      ),
+    )
+    const next = { ...cameras.Precision, zoom }
+    const centre = project(w, h, next).xy([(a.x + b.x) / 2, (a.y + b.y) / 2, 0])
+    move({ ...next, dx: w / 2 - centre.x, dy: h / 2 - centre.y - (w < 560 ? 20 : 0) })
+  }, [meter, paths, t])
   const [progress, Progress] = useState(0),
     [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
@@ -337,6 +363,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     origin.current = undefined
     Run(false)
     F(emptyFrame)
+    chooseIssue('')
     Progress(0)
     Epoch((x) => x + 1)
   }
@@ -1134,6 +1161,13 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             remove,
           }}
           tab={Inspect}
+          investigate={(id) => {
+            chooseIssue(id)
+            Tab(4)
+            if (tool === 'probe') mode('select')
+            if (narrow()) Right(false)
+            if (innerHeight <= 600) Big(true)
+          }}
           open={() => P('notebook')}
           close={() => Right(false)}
           rotate={(p) => adjust(p, 0, 0, 1)}
@@ -1150,7 +1184,20 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        {...{ c, f, t, tab, advanced, big, select, armed }}
+        {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue }}
+        probe={([positive, negative], branch, current = false) => {
+          View('Bench')
+          mode('select')
+          select('')
+          if (narrow()) {
+            Side(false)
+            Right(false)
+          }
+          Big(innerHeight <= 600)
+          Tab(3)
+          focusMeter.current = true
+          setMeter({ positive, negative, branch: branch ?? meter.branch, current, flipped: false })
+        }}
         hash={program.hash}
         logReading={(text) => {
           if (appendReading(num, text))
