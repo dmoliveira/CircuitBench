@@ -1,0 +1,4 @@
+# The manifest hashes the exact Arduino CLI output, including Intel HEX CRLF.
+fixtures/firmware/*.hex -text whitespace=cr-at-eol
+fixtures/firmware/*.elf binary
+fixtures/firmware/*/*.ino text eol=lf
