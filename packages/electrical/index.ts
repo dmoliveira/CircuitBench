@@ -1,4 +1,4 @@
-import { type Circuit, type Topology, profiles } from '../topology'
+import { type Circuit, type Part, type Topology, profiles } from '../topology'
 
 export type Level = 0 | 1 | 'X' | 'Z'
 export type Driver = 0 | 1 | 'pull' | 'Z' | 'open'
@@ -17,6 +17,41 @@ export const rgbKnees = (red: number) => [red, 2.9, 3.1]
 export function segments(resistance: number, wiper = 50) {
   const fraction = Math.max(0, Math.min(1, wiper / 100))
   return [Math.max(1, resistance * (1 - fraction)), Math.max(1, resistance * fraction)]
+}
+
+// The powered solver and unpowered ohmmeter must see exactly the same
+// contact settings, sensor curves and potentiometer end stops.
+function resistivePaths(
+  { id, kind, pins: [a, b, d, e], value, setting }: Part,
+  input: Inputs,
+  branch: (id: string, a: string, b: string, r: number) => void,
+) {
+  const x = input[id] ?? setting
+  switch (kind) {
+    case 'resistor':
+      branch(id, a, b, value)
+      break
+    case 'button':
+    case 'toggle':
+      if (x) branch(id, a, kind === 'button' ? d : b, value)
+      break
+    case 'dip':
+      if ((x ?? 0) & 1) branch(id, a, b, value)
+      if ((x ?? 0) & 2) branch(id + 'B', d, e, value)
+      break
+    case 'pot': {
+      const [first, second] = segments(value, x)
+      branch(id, a, b, first)
+      branch(id + 'B', b, d, second)
+      break
+    }
+    case 'ldr':
+      branch(id, a, b, value * Math.pow(Math.max(0.1, x ?? 10) / 10, -0.7))
+      break
+    case 'ntc':
+      branch(id, a, b, value * Math.exp(3950 * (1 / (273.15 + (x ?? 25)) - 1 / 298.15)))
+      break
+  }
 }
 
 // Partial-pivot Gaussian elimination. Fixed-voltage rows are eliminated during stamping.
@@ -82,6 +117,30 @@ function linear(fixed: Record<string, number>, paths: Branch[]) {
   return { v, nodes }
 }
 
+// Normalise a small-signal DC test to a unit drop. Board supplies and
+// drivers are disconnected; capacitors and diode junctions are open.
+export function resistance(c: Circuit, t: Topology, positive: string, negative: string) {
+  const high = t.net(positive),
+    low = t.net(negative)
+  if (high === low) return 0
+  const paths: Branch[] = []
+  const add = (id: string, from: string, to: string, r: number) => {
+    const a = t.net(from),
+      b = t.net(to)
+    if (a !== b) paths.push({ id, a, b, g: 1 / r, offset: 0, diode: false })
+  }
+  for (const part of c.parts) resistivePaths(part, {}, add)
+  const { v } = linear({ [high]: 1, [low]: 0 }, paths)
+  // Sum into the zero terminal to avoid subtracting nearly equal voltages
+  // at the source when the first contact has a very small resistance.
+  let amps = 0
+  for (const { a, b, g } of paths) {
+    if (a === low) amps += g * v[b]
+    if (b === low) amps += g * v[a]
+  }
+  return amps > 0 ? 1 / amps : Infinity
+}
+
 export function solve(
   c: Circuit,
   t: Topology,
@@ -123,23 +182,19 @@ export function solve(
     // currents must stay distinct even when they share a printed label.
     branch(`I:${pin}`, pin, 'GND', d === 'pull' ? 30000 : 25, v)
   }
-  for (const {
-    id,
-    pins: [a, b, d, e],
-    kind,
-    value,
-    setting,
-  } of c.parts) {
-    const x = input[id] ?? setting
+  for (const part of c.parts) {
+    const {
+      id,
+      pins: [a, b, d, e],
+      kind,
+      value,
+    } = part
     if (kind === 'dip') {
       if (net(a) === net(b)) faults.push(`${id}.1 · Same strip. Switch 1 is bypassed.`)
       if (net(d) === net(e)) faults.push(`${id}.2 · Same strip. Switch 2 is bypassed.`)
     } else if (net(a) === net(kind === 'button' ? d : b))
       faults.push(`${id} · Same strip. Separate the two contacts.`)
     switch (kind) {
-      case 'resistor':
-        branch(id, a, b, value)
-        break
       case 'led':
       case 'diode':
         branch(id, a, b, kind === 'led' ? 10 : 2, value, true)
@@ -151,29 +206,11 @@ export function solve(
         branch(id + 'B', e, b, 10, blue, true)
         break
       }
-      case 'button':
-      case 'toggle':
-        if (x) branch(id, a, kind === 'button' ? d : b, value)
-        break
-      case 'dip':
-        if ((x ?? 0) & 1) branch(id, a, b, value)
-        if ((x ?? 0) & 2) branch(id + 'B', d, e, value)
-        break
-      case 'pot': {
-        const [first, second] = segments(value, x)
-        branch(id, a, b, first)
-        branch(id + 'B', b, d, second)
-        break
-      }
-      case 'ldr':
-        branch(id, a, b, value * Math.pow(Math.max(0.1, x ?? 10) / 10, -0.7))
-        break
-      case 'ntc':
-        branch(id, a, b, value * Math.exp(3950 * (1 / (273.15 + (x ?? 25)) - 1 / 298.15)))
-        break
       case 'capacitor':
         branch(id, a, b, dt / (value * 1e-6), history[id] ?? 0)
         break
+      default:
+        resistivePaths(part, input, branch)
     }
   }
   // Start conducting so that series strings with a floating middle can turn on.

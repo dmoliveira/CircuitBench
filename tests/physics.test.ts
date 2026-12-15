@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { compile, type Circuit } from '../packages/topology'
 import { example } from '../packages/topology/examples'
-import { solve, commitCapacitors, type Inputs } from '../packages/electrical'
+import { solve, resistance, commitCapacitors, type Inputs } from '../packages/electrical'
 import fixture from '../fixtures/circuits/button.json'
 
 test('N01: contacts, central trench, split rails, alias and jumper removal', () => {
@@ -10,15 +10,54 @@ test('N01: contacts, central trench, split rails, alias and jumper removal', () 
   for (const group of fixture.nets) expect(new Set(group.map(t.net)).size).toBe(1)
   expect(t.net('e4')).not.toBe(t.net('f4'))
   expect(t.net('T+1')).not.toBe(t.net('T+20'))
+  expect(resistance(c, t, 'T+1', 'T+20')).toBe(Infinity)
+  expect(resistance(c, t, 'e22', 'f22')).toBe(0)
+  expect(resistance(c, t, 'e22', 'e25')).toBe(Infinity)
   expect(t.net('A5')).toBe(t.net('SCL'))
   const wire = { id: 'W7', pins: ['T+2', 'T+22'], colour: '#ff6644' }
   c.wires.push(wire)
   const joined = compile(c)
   expect(joined.net('T+1')).toBe(joined.net('T+20'))
+  expect(resistance(c, joined, 'T+1', 'T+20')).toBe(0)
   c.wires.push({ ...wire, id: 'W8' })
   expect(() => compile(c)).toThrow(/already holds/)
   c.wires.splice(4)
   expect(compile(c).net('T+1')).not.toBe(compile(c).net('T+20'))
+})
+test('passive meter sees alternate switch paths without merging nets or energising the circuit', () => {
+  const c = example('switches'),
+    t = compile(c)
+  const read = () => resistance(c, t, 'e9', 'f9')
+  expect(read()).toBe(Infinity)
+  c.parts[0].setting = 1
+  expect(read()).toBeCloseTo(0.1, 12)
+  c.parts[0].setting = 2
+  expect(read()).toBeCloseTo(30000.1, 6)
+  c.parts[0].setting = 3
+  expect(read()).toBeCloseTo(1 / (1 / 0.1 + 1 / 30000.1), 12)
+  expect(resistance(c, t, '5V', 'GND')).toBeCloseTo(10000 + 1 / (1 / 20000.1 + 1 / 10000.1), 6)
+  expect(t.net('e9')).not.toBe(t.net('f9'))
+  expect(solve(c, t, {}).volts.A0).toBeCloseTo(2.99999, 6)
+})
+test('unpowered resistance includes both track segments and parallel loads, excludes semiconductors and charge', () => {
+  for (const [key, r] of [
+    ['loaded', 15000],
+    ['divider', 20000],
+    ['pot', 10000],
+    ['rc', Infinity],
+    ['first', Infinity],
+  ] as const) {
+    const c = example(key),
+      t = compile(c)
+    expect(resistance(c, t, '5V', 'GND')).toBeCloseTo(r, 6)
+    expect(resistance(c, t, 'GND2', '5V')).toBeCloseTo(r, 6)
+  }
+  const pot = example('pot')
+  pot.parts[0].setting = 25
+  expect(resistance(pot, compile(pot), 'A0', 'GND')).toBeCloseTo(2500, 6)
+  const ntc = example('heat')
+  ntc.parts[0].setting = 50
+  expect(resistance(ntc, compile(ntc), 'A0', '5V')).toBeCloseTo(3588.18, 1)
 })
 function press(c: Circuit) {
   return solve(c, compile(c), { D8: 1, D2: 'pull' }, { SW1: 1 })
