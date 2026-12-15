@@ -223,6 +223,8 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .trayTabs button.active:after{bottom:0}
 .trayTabs em{font:500 11px var(--mono);color:var(--gold)}
 .trayTools svg{width:15px;height:15px}
+.trayTools .logReading{color:var(--mint);min-width:108px;font-size:12px;padding:6px;gap:6px}
+@media(max-width:1240px){.trayTools .logReading{min-width:0}.logReading span{display:none}}
 .trayBody{display:flex;min-height:0;flex:1}
 .scope{display:flex;min-width:0;flex:1;gap:20px;padding:14px 20px}
 .channelControls{display:flex;justify-content:center;flex-direction:column;gap:7px;min-width:122px}

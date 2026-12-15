@@ -111,6 +111,12 @@ test.describe('touch oscilloscope', () => {
     await expect(cursor).toContainText('A0 3.151 V')
     await page.touchscreen.tap(x + 0.6 * width, y + height / 2)
     await expect(cursor).toContainText('ΔA0 —')
+    await page.getByRole('button', { name: 'Log reading' }).tap()
+    await page.getByTitle('Lab notebook').tap()
+    await expect(page.getByLabel('Lab notes')).toHaveValue(
+      /A \[1 ms\] A0 3\.151 V.*\nB \[3 ms\] Not recorded/,
+    )
+    await page.getByRole('button', { name: 'Back to lab' }).tap()
     await grid.press('Escape')
     await grid.press('Home')
     await grid.press('Enter')

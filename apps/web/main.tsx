@@ -73,6 +73,7 @@ import { Instruments } from './Instruments'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import Schematic from './Schematic'
 import Notebook from './Notebook'
+import { appendReading } from './notes'
 import { firmware, sha } from './firmware'
 import { download } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
@@ -1095,6 +1096,10 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         key={`${key}${c.board}${epoch}`}
         {...{ c, f, t, tab, advanced, big, select, armed }}
         hash={program.hash}
+        logReading={(text) => {
+          if (appendReading(num, text))
+            Message('Temporary notes · download from Notebook before reloading.')
+        }}
         show={(n) => {
           Tab(n)
           if (n !== 3 && tool === 'probe') mode('select')

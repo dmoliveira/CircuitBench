@@ -2,30 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Download, Printer } from 'lucide-react'
 import { lessons } from '../../packages/lessons'
 import { download } from './firmware'
+import { readNotebook, saveNote } from './notes'
 
-// Only unsaved fields live here. They survive closing the worksheet or
-// switching lessons, without shadowing successful saves from other tabs.
-const pending = new Map<string, string>()
-const noteKey = (i: number) => `cb-note-1-${i}`
-const markKey = (i: number) => `cb-done-1-${i}`
 const number = (i: number) => String(i + 1).padStart(2, '0')
-
-function readNotebook() {
-  let temporary = pending.size > 0
-  function read(key: string) {
-    try {
-      return pending.get(key) ?? localStorage.getItem(key) ?? ''
-    } catch {
-      temporary = true
-      return ''
-    }
-  }
-  const pages = lessons.map((_, i) => ({
-    text: read(noteKey(i)),
-    reviewed: read(markKey(i)) === '1',
-  }))
-  return { pages, temporary }
-}
 
 export default function Notebook({
   num,
@@ -58,17 +37,9 @@ export default function Notebook({
   }, [page])
 
   function update(field: 'text' | 'reviewed', value: string | boolean) {
-    const key = field === 'text' ? noteKey(page) : markKey(page)
-    const data = typeof value === 'string' ? value : value ? '1' : '0'
-    try {
-      localStorage.setItem(key, data)
-      pending.delete(key)
-    } catch {
-      pending.set(key, data)
-    }
     const next = pages.slice()
     next[page] = { ...pages[page], [field]: value }
-    setBook({ pages: next, temporary: pending.size > 0 })
+    setBook({ pages: next, temporary: saveNote(page, field, value) })
   }
 
   function exportNotes() {

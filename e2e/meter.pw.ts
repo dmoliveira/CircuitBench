@@ -1,5 +1,41 @@
 import { test, expect } from '@playwright/test'
 
+test('bridge worksheet records the signed current and keeps the switch closed when restoring a removed load', async ({
+  page,
+}) => {
+  await page.goto('./?lab=20#notebook')
+  const notes = page.getByLabel('Lab notes')
+  await notes.fill('Prediction: zero current at balance.')
+  await page.getByRole('button', { name: 'Back to lab' }).click()
+  const log = page.getByRole('button', { name: 'Log reading' })
+  const lcd = page.locator('.lcd')
+  await expect(lcd).toHaveText('500.00 Ω')
+  await log.click()
+  await page.getByTitle('Step 1 ms').click()
+  await expect(lcd).toHaveText('0.000 V')
+  await page.getByRole('switch', { name: 'S1 toggle on bench' }).click()
+  await expect(lcd).toHaveText('0.455 V')
+  await log.click()
+  await page.getByRole('button', { name: 'Branch current' }).click()
+  await expect(lcd).toHaveText('454.51 µA')
+  await page.getByTitle('Reverse current direction').click()
+  await log.click()
+  await page.getByTitle('Inspect R5').click()
+  await page.getByText('Remove part', { exact: true }).click()
+  await expect(log).toBeDisabled()
+  await page.getByRole('button', { name: 'Voltage', exact: true }).click()
+  await expect(lcd).toHaveText('0.833 V')
+  await page.getByTitle('Reset and power off').click()
+  await expect(lcd).toHaveText('857.15 Ω')
+  await page.getByTitle('Undo').click()
+  await expect(lcd).toHaveText('461.54 Ω')
+  await page.getByTitle('Lab notebook').click()
+  const text = await notes.inputValue()
+  expect(text).toContain('Prediction: zero current at balance.\n[Power off] d15 ↔ g15: 500.00 Ω')
+  expect(text).toContain('[1 ms] d15 − g15: 0.455 V')
+  expect(text).toContain('[1 ms] R5 · g15 → d15: -454.51 µA')
+})
+
 test('powering down keeps the actual DIP contact, the two probe sockets and the replay', async ({
   page,
 }) => {

@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   Binary,
+  Check,
   ChevronDown,
   ChevronUp,
   Download,
   Gauge,
   Maximize2,
   Minimize2,
+  NotebookPen,
   SquareTerminal,
   TriangleAlert,
   Send,
@@ -21,8 +23,9 @@ import { potential } from '../../packages/electrical'
 import { download } from './firmware'
 import { current } from './Guide'
 import { Meter, type MeterProps } from './Meter'
+import { readMeter } from './multimeter'
 import { mix } from './branches'
-import { Scope, tones, probeName } from './Scope'
+import { Scope, tones, probeName, cursorNote } from './Scope'
 
 const tabs = [
   ['Oscilloscope', Activity],
@@ -39,6 +42,7 @@ type Props = {
   show: (i: number) => void
   hash: string
   multimeter: MeterProps
+  logReading: (text: string) => void
   send: (s: string) => void
   trigger: (request?: Trigger) => void
   armed?: Trigger
@@ -57,6 +61,7 @@ export function Instruments({
   show,
   hash,
   multimeter,
+  logReading,
   send,
   trigger,
   armed,
@@ -110,6 +115,27 @@ export function Instruments({
     c.parts[0]
   const rgb = lamp?.kind === 'rgb' ? mix(lamp, f.reading) : undefined
   const bytes = f.serial.map((u) => u.byte)
+  const [logged, setLogged] = useState(0)
+  useEffect(() => {
+    if (!logged) return
+    const id = setTimeout(() => setLogged(0), 1600)
+    return () => clearTimeout(id)
+  }, [logged])
+  const { meter, paths } = multimeter
+  const loggable = tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+  const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
+  function log() {
+    if (tab === 3) {
+      const { display, detail, branch } = readMeter(c, t, f, meter, paths)
+      const source = branch ? `${branch.name} · ${detail}` : detail
+      logReading(
+        f.cycle
+          ? `[${f.cycle / 16000} ms] ${source}: ${display}`
+          : `[Power off] ${meter.positive} ↔ ${meter.negative}: ${display} · ${detail}`,
+      )
+    } else logReading(cursorNote(f, window, probes, cursor))
+    setLogged((n) => n + 1)
+  }
   return (
     <section className="tray">
       <div className="trayNav">
@@ -130,6 +156,18 @@ export function Instruments({
           ))}
         </div>
         <div className="trayTools">
+          {loggable && (
+            <button
+              className="logReading"
+              aria-label="Log reading"
+              title="Add reading to lab notes"
+              onClick={log}
+              disabled={noCurrent}
+            >
+              {logged ? <Check /> : <NotebookPen />}
+              <span aria-live="polite">{logged ? 'Logged' : 'Log reading'}</span>
+            </button>
+          )}
           <button
             title={digital ? 'Export VCD' : 'Export trace JSON'}
             disabled={!f.trace.length}

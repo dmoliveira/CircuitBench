@@ -32,6 +32,23 @@ const elapsed = (cycles: number) => {
   return `${(cycles / 16000).toFixed(3)} ms`
 }
 
+export function cursorNote(f: Frame, w: Window, probes: Probe[], cursors: number[]) {
+  const points = probes.map((probe) => series(f.trace, w, probe))
+  const rows = cursors.map((offset, i) => {
+    const t = w.start + offset
+    const readings = probes
+      .map((probe, j) => {
+        const value = readAt(points[j], w, t)
+        if (value === undefined) return
+        return `${probeName(probe)} ${probe.reference && typeof value === 'number' ? voltage(value) : value}`
+      })
+      .filter(Boolean)
+    return `${i ? 'B' : 'A'} [${t / 16000} ms] ${readings.join(' · ') || 'Not recorded'}`
+  })
+  if (cursors.length === 2) rows.push(`Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`)
+  return rows.join('\n')
+}
+
 function frequency(period: number) {
   const hz = 16e6 / period
   if (hz >= 1000) return `${Number((hz / 1000).toPrecision(4))} kHz`
