@@ -10,7 +10,7 @@
 
 static avr_t *avr;
 static avr_irq_t *input;
-static int lines, echo, ready;
+static int lines, echo, ready, lamp;
 static void flow(avr_irq_t *irq, uint32_t value, void *allow) {
     if (value) ready = (intptr_t)allow;
 }
@@ -22,7 +22,7 @@ static avr_cycle_count_t drive(avr_t *m, avr_cycle_count_t when, void *param) {
 }
 static void event(avr_irq_t *irq, uint32_t value, void *label) {
     printf("%llu %s %u\n", (unsigned long long)avr->cycle, (char *)label, value);
-    if (!echo && !strcmp(label, "UART") && value == '\n' && ++lines == 2) {
+    if (!echo && !lamp && !strcmp(label, "UART") && value == '\n' && ++lines == 2) {
         avr_cycle_timer_register(avr, 1600000, drive, NULL);
         avr_cycle_timer_register(avr, 4800000, drive, (void *)1);
     }
@@ -30,7 +30,8 @@ static void event(avr_irq_t *irq, uint32_t value, void *label) {
 int main(int argc, char **argv) {
     elf_firmware_t fw = {0};
     echo = argc == 3 && !strcmp(argv[2], "--echo");
-    if ((!echo && argc != 2) || elf_read_firmware(argv[1], &fw)) return 1;
+    lamp = argc == 3 && !strcmp(argv[2], "--lamp");
+    if ((!echo && !lamp && argc != 2) || elf_read_firmware(argv[1], &fw)) return 1;
     avr = avr_make_mcu_by_name("atmega328p");
     avr_init(avr);
     avr->frequency = 16000000;
@@ -44,6 +45,12 @@ int main(int argc, char **argv) {
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_IOPORT_GETIRQ('B'), 0), event, "D8");
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUTPUT), event, "UART");
     avr_cycle_count_t end = fw.flashsize < 100 ? 40 : 5600000;
+    // Lab 04 replays schedule a single held press from reset, independent
+    // of the USART's timing. Keep the original line-relative fixture above.
+    if (lamp) {
+        avr_cycle_timer_register(avr, 1600000, drive, NULL);
+        end = 1920001;
+    }
     avr_irq_t *rx = avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_INPUT);
     uint8_t packet[4097];
     size_t length = 0, sent = 0;

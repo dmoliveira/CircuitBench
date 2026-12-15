@@ -343,6 +343,30 @@ The [BusyTurns sketch](../fixtures/firmware/BusyTurns/BusyTurns.ino) runs both m
 
 Build the shared encoder harness as in [cycle 20](#cycle-20--rotary-encoder), then run `node_modules/.bin/tsx tools/interrupts.ts`. The earlier CountTurns invocation still reproduces the original 13 records. `node tools/interrupts-chart.mjs` replays all six cases against the production preview on port 4197. Pass the Pages URL as the first argument to use the hosted app. The [illustration](../docs/images/interrupts.webp) uses the scene in 01, marker positions from the first 21 ms of 01 and 02, and one column per input state from 04.
 
+## Cycle 22 · LED mysteries
+
+The [four Lab 04 runs](lamp.json) use one clean switch closure **100 ms from application reset**, independent of the USART. This differs from the original F01 line-relative stimulus. Each setup executes the same `ButtonLamp.hex` and pauses with SW1 held at tick 1,920,001. The [comparison script](../tools/lamp.ts) checks flash identity against the ELF and uses one digital simavr reference for all four electrical loads.
+
+| 16 MHz engine | D2 falls | D8 rises | Difference | First `D` callback |
+| --- | ---: | ---: | ---: | ---: |
+| AVR8js 0.21.1 | 1,600,000 | 1,600,158 | 158 ticks · 9.875 µs | 1,600,302 |
+| simavr v1.7 | 1,600,001 | 1,600,180 | 179 ticks · 11.1875 µs | 1,600,326 |
+
+All 17 transmitted bytes (`READY`, `UP`, `DOWN` with CRLF) and the ordered digital levels agreed. The observed delay differed by **21 ticks**. The requested input was the same; the engines reached it at different instruction boundaries. UART callbacks are write observations. A high on D8 is an electrical observation, not a measurement of LED current. In the bypass case D8 already reads low at tick zero through R1 to ground. In the other cases it first reads low at 1,578. The two emulators' output hooks and the pad's first definite voltage need not coincide.
+
+**ngspice 47.** Hand-written networks check the settled initial levels, contact closed before D8 rises, and contact closed with D8 high. Across 12 DC operating points, 45 voltage pairs and 33 current pairs agreed within **1 nV and 1 pA** (maximum absolute differences 5.33×10⁻¹⁵ V and 5.21×10⁻¹⁸ A). These use the same nominal component laws. The open-return reference omits the dangling LED branch. No fictitious leakage path was added. `null` in that reference means no comparison for the cathode voltage or LED current; the bench separately checks floating and zero current.
+
+**Browser.** The [interaction tests](../e2e/diagnostics.pw.ts) exercise hidden warnings, signed probe and current readings, continuity, notebook logging, Logic cursors, a touch repair and Undo. In a 390 px offline browser, each exported schema 2 archive re-imported and replayed with byte-identical trace JSON (7,799 / 7,709 / 7,644 / 6,644 bytes). [The illustration](../docs/images/lamp.webp) is generated from the four simulated close-ups after verifying their JSON and meter readings.
+
+```sh
+# Use the pinned SIMAVR directory from cycle 1. Run from the repository root.
+mkdir -p build
+cc -O2 fixtures/references/uno.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a -lelf -o build/lamp-ref
+node_modules/.bin/tsx tools/lamp.ts
+# With a production preview on port 4197, or pass a hosted URL:
+node tools/lamp-chart.mjs
+```
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
