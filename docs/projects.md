@@ -13,6 +13,8 @@ The library uses IndexedDB on the current site. It retains 12 recent automatic d
 
 The lab notebook stores one note and a **Reviewed** mark per lesson in this browser, separately from each circuit. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.
 
+**Log reading** appends a line beneath your prediction. It is available on the meter and when the scope or logic analyser has a cursor. A meter observation might read `[1 ms] R5 · d15 → g15: 454.51 µA`. Scope or logic entries include the selected channels and times. The note stays editable. Logging a reading does not consume a circuit undo step.
+
 **Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
 
 ## History and replay

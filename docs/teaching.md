@@ -1,6 +1,6 @@
 # Teaching with CircuitBench
 
-An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. **Back to lab** resumes the current experiment. Print before and after the exercise or collect the plain-text **Download notes** file. Review marks are self-assessments. Classroom contrast is available under settings.
+An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. **Back to lab** resumes the current experiment. **Log reading** appends the meter display or marked scope and logic samples to the prediction. On a phone look for the notebook-and-pen icon beside the download arrow. Print before and after the exercise or collect the plain-text **Download notes** file. Review marks are self-assessments. Classroom contrast is available under settings.
 
 ## A 40-minute practical
 
@@ -9,6 +9,30 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 3. **10 min · Logic.** In lab 01 hold the switch. Explain the difference between a pin configured as an input with pull-up and a strong high output. Observe that serial logging is slower than the physical events being reported.
 4. **10 min · Fault.** Open lab 04. Before reading the hint, ask for two different faults consistent with a dark LED. Probe both ends, repair GND → a14 and repeat. Then use the reversed example. A floating reading is not zero volts.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
+
+## Multimeter practical
+
+**[06 · Load the divider](https://dmoliveira.github.io/CircuitBench/?lab=6)** With power off, the supply is disconnected. From A0 to GND the two lower 10 kΩ resistors give 5 kΩ. Run: the voltage is 1.667 V. Choose **Branch current** and log each resistor. R1 supplies 333.33 µA; R2 and R3 each take 166.67 µA. Ask why adding the two displayed readings gives 333.34 µA. Use the unrounded voltages in the Python notebook to distinguish display rounding from a failure of Kirchhoff’s current law. Remove R3 and repeat: 10 kΩ, 2.500 V, 250.00 µA.
+
+**[18 · A closed contact](https://dmoliveira.github.io/CircuitBench/?lab=18)** Set the red tip to e9, black to f9. With both poles open, expect **Open** unpowered and 5.000 V powered. Close DS1.1 only. Its finite contact drops 16.667 µV. Swap tips to reverse the sign. **Reset and power off** leaves the switch closed: 0.100 Ω, within the 30 Ω continuity threshold. Then open DS1.1 and close DS1.2. Can students find the alternate 30,000.1 Ω path?
+
+## Bridge practical
+
+**[20 · Wheatstone bridge worksheet](https://dmoliveira.github.io/CircuitBench/?lab=20#notebook)** Ask for three predictions before measuring: the resistance between d15 and g15 with the supply removed, the open-switch voltage with power on, and the direction of current after closing S1. The amber jumper goes to A0, blue to A1. The meter spans R5, the vertical resistor across the centre trench.
+
+![Bench and three measured states of the bridge](images/meter.webp)
+
+With S1 open, R5 is in parallel with R1 + R3 through the upper rail and R2 + R4 through the lower rail. The meter sees `1 kΩ ∥ 2 kΩ ∥ 2 kΩ = 500 Ω`. Applying 5 V balances the two dividers at 2.5 V each. Both ends of R5 have a definite voltage even though its current is zero.
+
+Close S1. Pause to log the voltage and current, reverse the arrow, then use the crosshair to inspect R5. Try 2 kΩ and remove it entirely. Switch back to **Voltage** to measure the unloaded difference. **Reset and power off** lets students check resistance without disturbing S1. Undo restores the previous load.
+
+| S1 closed | Power off, d15 ↔ g15 | A0 | A1 | A0 − A1 | R5 current, d15 → g15 | A0 serial code |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| R5 = 1 kΩ | 461.54 Ω | 2.273 V | 1.818 V | 0.455 V | 454.51 µA | 465 |
+| R5 = 2 kΩ | 600.00 Ω | 2.353 V | 1.765 V | 0.588 V | 294.10 µA | 481 |
+| R5 removed | 857.15 Ω | 2.500 V | 1.667 V | 0.833 V | No branch | 512 |
+
+**Derive it.** Set `r = R4 ∥ (R6 + 0.1 Ω)` for the closed switch. The open-circuit difference is `Voc = 2.5 V − 5 V × r / (R3 + r)`. With the ideal 5 V source replaced by a short, the Thévenin resistance is `(R1 ∥ R2) + (R3 ∥ r)`. Then `I5 = Voc / (Rth + R5)`. Compare that source substitution with the unpowered meter, which **disconnects** the source. The worksheet's [Python calculation](CircuitBench.ipynb) and [ngspice comparison](../tools/bridge.ts) cover both cases. The `ReadA0` firmware samples A0 only; the A1 reading comes from the solver.
 
 ## From a gesture to an ADC code
 

@@ -18,6 +18,13 @@ Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses. ADC uses AVR8js channel voltages; no acquisition loading, offset or calibration.
 
+## Multimeter
+
+* **Power off.** A separate passive DC solve normalises the test voltage to 1 V across the selected sockets. Equal conductors read 0 Ω. Otherwise `R = 1 V / I` with current summed at the low test terminal. No conducting path reads **Open**. At or below 30 Ω the meter indicates continuity. The test accounts for alternate paths through resistors, sensor settings, both track segments and closed contacts. It leaves the circuit and simulation clock untouched.
+* **Disconnected sources.** The board's power sources, drivers and pull-ups are absent. Common metal, including ground aliases, stays connected. Capacitors and semiconductor junctions are treated as open. This differs from shorting independent voltage sources to compute a Thévenin resistance. It also omits a physical meter's nonlinear test currents, lead resistance and junction conduction.
+* **Running or paused.** DC voltage is the instantaneous red potential minus black. An unreferenced terminal reads **Floating**. The ideal current probe reads an existing branch with positive current in the indicated direction, including individual RGB dies, switch contacts and GPIO drivers. Reversing the arrow negates the reading. No series resistance or burden voltage is inserted. Removed branches are labelled separately from zero current.
+* **Recording.** The worksheet logs displayed values with units, direction and simulation time, or a power-off label. Cursor observations include A/B times and the interval for two cursors. `Not recorded` is outside available samples; `Z` and `X` are observations. Display rounding and automatic prefixes do not imply physical precision. Use the JSON trace for unrounded values.
+
 ## Time and evidence
 
 One 16 MHz tick = 62,500 ps. Integer cycles, decimal picosecond export, bounded event rings and step interpolation. UART entries are transmit callbacks, not physical waveform timestamps. C3 teaching steps take 10 µs of virtual time and serial text adds a synthetic delay. Time spent by the host never advances the CPU implicitly. Consult the [acceptance matrix](../capabilities.json) before interpreting a result.

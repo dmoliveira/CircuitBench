@@ -1,5 +1,61 @@
 import { test, expect } from '@playwright/test'
 
+test.describe('touch meter', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('named probes alternate, distinguish floating from zero and swap sign without rewiring', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=4')
+    const lcd = page.locator('.lcd')
+    await page.getByTitle('Step 1 ms').tap()
+    await expect(lcd).toHaveText('Floating')
+    await page.getByTitle('Place positive probe on bench').tap()
+    const probe = async (pin: string) => {
+      await page.getByText('By name', { exact: true }).tap()
+      await page.getByLabel('Start socket').fill(pin)
+      await page.getByRole('button', { name: 'Measure', exact: true }).tap()
+    }
+    await probe('5V')
+    await expect(lcd).toHaveText('5.000 V')
+    await probe('3V3')
+    await expect(lcd).toHaveText('1.700 V')
+    await page.getByTitle('Swap probes').tap()
+    await expect(lcd).toHaveText('-1.700 V')
+    await probe('5V')
+    await expect(lcd).toHaveText('0.000 V')
+    await expect(page.getByTitle('Undo')).toBeDisabled()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+})
+
+test('a loaded divider obeys current balance before and after disconnecting its parallel resistor', async ({
+  page,
+}) => {
+  await page.goto('./?lab=6')
+  const lcd = page.locator('.lcd')
+  await expect(lcd).toHaveText('5.000 kΩ')
+  await page.getByTitle('Step 1 ms').click()
+  await expect(lcd).toHaveText('1.667 V')
+  await page.getByRole('button', { name: 'Branch current' }).click()
+  const currents: number[] = []
+  for (const id of ['R1', 'R2', 'R3']) {
+    await page.getByLabel('Current branch').selectOption(id)
+    await expect(lcd).toHaveText(/µA$/)
+    currents.push(parseFloat(await lcd.innerText()))
+  }
+  expect(currents[0]).toBeCloseTo(333.33, 2)
+  // Each displayed current was rounded independently to 0.01 µA.
+  expect(Math.abs(currents[0] - currents[1] - currents[2])).toBeLessThan(0.015)
+  await page.getByTitle('Inspect R3').click()
+  await page.getByText('Remove part', { exact: true }).click()
+  await page.getByLabel('Current branch').selectOption('R1')
+  await expect(lcd).toHaveText('250.00 µA')
+  await page.getByRole('button', { name: 'Voltage', exact: true }).click()
+  await expect(lcd).toHaveText('2.500 V')
+  await page.getByTitle('Reset and power off').click()
+  await expect(lcd).toHaveText('10.000 kΩ')
+})
+
 test('stopping replay before the first contact keeps the bridge balanced after reset', async ({
   page,
 }) => {

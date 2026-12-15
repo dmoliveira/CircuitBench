@@ -73,6 +73,16 @@ The [switch deployment](https://github.com/dmoliveira/CircuitBench/actions/runs/
 
 In Chromium with `localStorage` blocked, opening lab 19's notebook previously removed the entire application after a `SecurityError`. The [browser checks](../e2e/projects.pw.ts) exercise temporary notes in two lessons, a download and a subsequent step on a 390 px screen. With normal storage, returning from the notebook preserves a paused 3.151 V cursor reading, and reloading recovers the note and review mark. In separate production checks, Chromium printed all 78 numbered observations to A4 PDF at 1440 px and 390 px, including after a simulated quota error. `pdftotext` recovered every numbered line.
 
+## Cycle 9 · resistance, current and the Wheatstone bridge
+
+At the same e9/f9 sockets on the lab 18 divider, the original unpowered meter reported `Open` even with DS1.1 closed. It now reads 0.100 Ω. With power on, the contact drop is +16.667 µV and changes sign when the probes are swapped. The [meter checks](../e2e/meter.pw.ts) exercise physical and named probe placement, the split rail, loaded divider currents, GPIO polarity, removal, undo and worksheet logging.
+
+In lab 20 an interrupted replay used to close S1 on power-off even when stopped before the first closure. The unpowered resistance changed to 461.54 Ω, then reverted to 500.00 Ω on reload. It now stays at 500.00 Ω through both operations. Completing the replay instead gives the closed contact. The [history checks](../tests/history.test.ts) also verify that undoing a board translation after a local save keeps shared parts.
+
+**Independent bridge reference.** Run `node_modules/.bin/tsx tools/bridge.ts` with ngspice 47. The [script](../tools/bridge.ts) checks S1 open/closed with R5 at 1 kΩ, 2 kΩ and absent. For each of the six circuits, a separate SPICE operating point supplies 5 V, and a second netlist removes the supply and injects 1 A between the probes. The product instead applies a normalised 1 V for resistance. The observed maximum absolute differences were 1.581 × 10⁻¹² V, 9.192 × 10⁻¹⁶ A and 3.411 × 10⁻¹³ Ω. The last complete `ReadA0` line after 1,600,000 CPU cycles matched the quantised reference for all six cases. These are numerical comparisons at nominal values.
+
+[Handout and answer key](../docs/teaching.md#bridge-practical) · recreate the image with `node tools/meter.mjs` against the production preview on port 4197. All 63 workbook cells validated with `nbformat`; the 21 Python cells ran with and without a real lab 19 trace.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

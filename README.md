@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_19_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_20_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -36,9 +36,19 @@
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Print the current worksheet or **Download notes** to take your observations and review marks from all lessons with you. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** on the meter or after placing scope or logic cursors to append measurements to that worksheet. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🔎 Why does a 1 kΩ resistor read 500 Ω?
+
+[![Lab 20: multimeter probes on a Wheatstone bridge. The meter reads 500 Ω with power off, 0 V at balance and 454.51 µA after closing S1.](docs/images/meter.webp)](https://dmoliveira.github.io/CircuitBench/?lab=20)
+
+1. Open the [Wheatstone bridge](https://dmoliveira.github.io/CircuitBench/?lab=20). The probes touch **R5**, but the meter sees three parallel paths. Leave S1 open and log the resistance.
+2. Press **Run**. A0 and A1 both reach 2.5 V, so the meter reads **0 V** between them. Close S1 and watch the difference rise to **0.455 V**.
+3. Choose **Branch current**. Reverse the arrow, log the signed reading and open [Notebook](https://dmoliveira.github.io/CircuitBench/?lab=20#notebook) to explain it. What happens to the voltage if you remove R5?
+
+[Start with continuity](https://dmoliveira.github.io/CircuitBench/?lab=2) · [Teacher’s answer key](docs/teaching.md#bridge-practical) · [Independent ngspice check](tools/bridge.ts)
 
 ## 🌈 Three switches, eight colours
 
@@ -69,6 +79,7 @@ Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) t
 - **Turn a live control:** run [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7). Drag the white knob up or right until it reads **75%**. Look for **3.750 V** at A0 and **768** in Serial. Drag the blue rim to move the part. Try the same gesture on the [light sensor](https://dmoliveira.github.io/CircuitBench/?lab=14) or [thermistor](https://dmoliveira.github.io/CircuitBench/?lab=15). Tap a component for exact presets.
 - **Flip a switch:** tap a lever or slide it towards **ON** or **I** to close the contact. Use the larger switches in the guide or on a phone, or focus a switch and press `Space` or `Enter`. Drag the casing to reposition the part.
 - **Connect:** press `W`, choose two sockets and click empty space for optional bends. Pull either plug to move a connection. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
+- **Probe:** select **+** or **−** on the multimeter, then tap a socket or use **By name**. The tips alternate. With power off, test resistance and continuity. Run or pause to measure voltage, or choose a component or GPIO driver under **Branch current**. Reset retains latched switches and dial positions.
 - **Measure:** expand the oscilloscope to set both probe pairs. Click or drag cursors, or focus the grid and use `Home`, `End`, `←`, `→` and `Enter`. With the logic analyser expanded, choose eight signals, trigger on a rising or falling edge and export VCD.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
