@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_25_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_26_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -33,6 +33,7 @@
 | Level | Interactive experiments | What to measure |
 | --- | --- | --- |
 | 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
+| 🔢 Displays | [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) · [Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26) | Individual LED currents, hexadecimal masks and common polarity |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
@@ -40,6 +41,16 @@
 Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🔢 How can an 8 turn into a 0?
+
+[![Lab 26: two captures of the 3D seven-segment display. The Uno sends 8 in both, but removing W7 cuts current through the centre bar and leaves a 0.](docs/images/display.webp)](https://dmoliveira.github.io/CircuitBench/?lab=26)
+
+1. [Open the Arduino seven-segment lab](https://dmoliveira.github.io/CircuitBench/?lab=26). Press **Run**. Turn the blue dial or use the **0–F** presets in **Lab guide**. Flip **S1** to add a decimal point.
+2. Choose **8** with S1 open. Tap the display, then **g** on the diagram. Follow the middle bar through **R7** to **W7**. Select **Inspect W7 → Disconnect wire**.
+3. Serial still says `CC 8 mask 7F`. The LEDs now show **0**. Select **Multimeter → Branch current**, then **Undo**. What changed at pin 10?
+
+[Try common anode](docs/teaching.md#display-practical) · [Pinout](docs/models.md#cb-7-display) · [HexDial sketch](fixtures/firmware/HexDial/HexDial.ino) · [70 ngspice comparisons](evidence/#cycle-18--seven-segment-display)
 
 ## 🔎 Why does a 1 kΩ resistor read 500 Ω?
 
@@ -145,6 +156,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 | --- | --- |
 | Resistor, potentiometer, capacitor | Loaded nodal network, adjustable track, backward Euler history |
 | LED, common-cathode RGB LED, diode | Directional piecewise conduction, relative light from forward current |
+| [CB-7 seven-segment LED](docs/models.md#cb-7-display) | Common cathode or anode, seven bars and a decimal point, each with its own measured current |
 | Pushbutton, toggle, two-way DIP switch | Contact pairs, finite closed resistance, optional repeatable bounce |
 | Photoresistor, thermistor | Adjustable light and temperature with explicit generic transfer laws |
 | [CB8 SPI shift register](docs/models.md#cb8-shift-register) | Eight-pin teaching IC with editable preload, phase and polarity straps, and a MISO driver that releases the bus |
@@ -164,7 +176,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 ## ⚙️ Firmware and physics
 
-**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Nine sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Ten sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
 **ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 

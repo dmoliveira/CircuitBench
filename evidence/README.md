@@ -241,6 +241,30 @@ Both decoders matched **16 STARTs, 10 repeated STARTs, 16 STOPs, 46 bytes, 30 AC
 
 **Release checks.** 52 unit tests, 41 production browser checks, one companion check. The [browser exercises](../e2e/instruments.pw.ts) cover removal and Undo, alternate probes, `WAIT`, an address change, ID read, VCD, worksheet and CSV. Archived stimuli replay the signed temperature, address mismatch, recovery and ID with identical trace, serial and register state. Verified expired selections disable logging and recover via Latest. Checked 23 layouts from 320 to 1440 px including expanded 568 × 320. `nbformat` validated 78 cells; all 26 Python cells ran with no captures and with cold boot, room, −20 °C, missing reply and ID exports.
 
+## Cycle 18 · Seven-segment display
+
+**[Lab 26](https://dmoliveira.github.io/CircuitBench/?lab=26) · [CB-7](../docs/models.md#cb-7-display) · [HexDial](../fixtures/firmware/HexDial/HexDial.ino).** AVR8js 0.21.1, Uno at 16 MHz. Loaded flash 2,664 bytes, SHA-256 `81591f10f822733b61ce1e12e6216c3102d5c4d8241d2944f8d174da04bc932a`. [Source, HEX and ELF hashes](../fixtures/firmware/manifest.json).
+
+The [independent DC deck](../tools/display.ts) uses 0 or 5 V sources with 25 Ω output resistance, one limiter per segment, and ngspice behavioural current sources `max(0, (Va − Vk − 2)/10)`. It derives source levels from the expected glyph and sense voltage independently of the simulator’s driver state. The simulation starts with the same dial and switch settings, runs the compiled image to the 64,000 tick boundary and checks the serial command. The comparison tests the declared static model, not real LED tolerances, transitions or optical brightness.
+
+```sh
+npm ci
+mkdir -p build
+node_modules/.bin/tsx tools/display.ts > build/display.jsonl
+```
+
+[70 records](display.jsonl), ngspice 47. For each common polarity: all 16 digits × both decimal-point states, then an 8 with W7 absent, R7 at 2.2 kΩ, or the opposite display fitted. Arrays are in a, b, c, d, e, f, g, dp order. `volts` and `spiceV` measure the eight GPIO nodes, `amps` and `spiceI` are positive from anode to cathode. All 560 voltage pairs agreed within 1 nV and 560 current pairs within 1 pA. Maximum absolute differences were 4.45 × 10⁻¹⁵ V and 4.99 × 10⁻¹⁷ A or less.
+
+| Command | Change | Measured | D5 | g current | Sum |
+| --- | --- | --- | ---: | ---: | ---: |
+| `CC 8 mask 7F` | None | 8 | 4.928 V | 2.899 mA | 20.290 mA |
+| `CC 8 mask 7F` | Remove W7 | 0 | 5.000 V | 0 mA | 17.391 mA |
+| `CC 8 mask 7F` | R7 = 2.2 kΩ | 8 | 4.966 V | 1.342 mA | 18.734 mA |
+| `CC 8 mask 7F` | Anode part on ground | Dark | 5.000 V | 0 mA | 0 mA |
+| `CA 8 mask 7F` | Anode part on 5 V | 8 | 0.072 V | 2.899 mA | 20.290 mA |
+
+[Model tests](../tests/display.test.ts) also check open common, 100 Ω overload, signed driver current, separate packages, rotation, deletion, undo and archive replay. [Browser exercises](../e2e/display.pw.ts) cover the physical and schematic views, touch, SVG, wiring changes, multimeter and JSON export. `nbformat` validated 81 cells. All 27 Python cells ran with no captures and with five browser exports (8, open g, reversed, corrected anode and B with point).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

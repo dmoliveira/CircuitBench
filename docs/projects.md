@@ -9,6 +9,10 @@
 
 The library uses IndexedDB on the current site. It retains 12 recent automatic drafts. Named snapshots are kept separately until removed or browser storage is cleared. Editing a snapshot starts a new draft. If two tabs edit the same revision, the second writer gets a separate draft. The browser can deny storage, evict site data or erase private sessions. Use **Export .cbench** for a copy you control. Offline application assets are a separate cache.
 
+### Share a display fault
+
+In [lab 26](https://dmoliveira.github.io/CircuitBench/?lab=26) save a working snapshot, then disconnect W7 and save a second one. Give a partner the faulty `.cbench` file. On reopening, **Run** powers the saved circuit. The eight segment currents are recalculated. To include your diagnosis, share the notes separately. To preserve the measurements themselves, use **Export trace JSON** and put `circuitbench.json` beside the [Python notebook](CircuitBench.ipynb). Its lab 26 cell reads the last retained `DIS1A`…`DIS1G` and `DIS1DP` currents.
+
 ## Take your notes with you
 
 The lab notebook stores one note and a **Reviewed** mark per lesson in this browser, separately from each circuit. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.

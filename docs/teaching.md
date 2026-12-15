@@ -10,6 +10,20 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 4. **10 min · Fault.** Open lab 04. Before reading the hint, ask for two different faults consistent with a dark LED. Probe both ends, repair GND → a14 and repeat. Then use the reversed example. A floating reading is not zero volts.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
 
+## Display practical
+
+**[26 · Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26)** Start with a paper 8. Cover one stroke to leave 0. Can a controller with no feedback from the individual LEDs tell the difference?
+
+![The same firmware command with the middle bar connected and disconnected](images/display.webp)
+
+1. **Predict.** Run with S1 open. In the guide try `1`, `F`, then `8`. Count 2, 4 and 7 bars. Each has its own 1 kΩ resistor. Including the driver and LED slope, one draws `(5 − 2)/(25 + 1000 + 10) = 2.899 mA`. Expect **5.797**, **11.594** and **20.290 mA** in total. Close S1 to add one more LED, then reopen it.
+2. **Trace a bar.** At `8`, log the serial line `CC 8 mask 7F` in the worksheet. Tap DIS1, then **g**. Pin 10 at d14 reads **2.029 V**. The D5 output reads **4.928 V**. Across R7 the difference is **2.899 V**. Compare **Multimeter → Branch current** for `DIS1 · g`, R7 and the D5 driver. Current is negative into a pin that supplies the load.
+3. **Find the fault.** Select **Inspect W7 → Disconnect wire**. The edit pauses the simulation. D5 now reads 5 V with no load. On **Voltage**, d14 is floating. On **Branch current**, g reads **0.000 mA**. The six outer bars draw **17.391 mA**. Log the second observation alongside Serial and explain why the command still says 8. **Undo** restores the path.
+4. **Reverse the common.** Select DIS1 and set **Common terminal → Anode (+)**. The old ground connection gives a dark display. In the inspector choose **Move W9 to i2 · 5 V**, then **Run**. W10 lets A5 sense the new polarity. Expect `CA 8 mask 7F`, d14 at **2.971 V**, and **+2.899 mA** into D5. The current from pin 8 to pin 10 is positive. Why does a low output now light the LED?
+5. **Extend.** Open Logic and expand the instrument. Channels follow a, b, c, d, e, f, g, dp. Try changing between `1` and `E`. The pins change in sequence, so look for intermediate patterns. Export trace JSON after the digit settles and use the [Python worksheet](CircuitBench.ipynb) to reconstruct the pattern from currents alone.
+
+**For a new circuit:** search Components for `7-segment`. On the blank bench use **By name** and `g14` to place pin 1. The point marks the lower right. Verify continuity between d16 and g16 with power off. [Pin table](models.md#cb-7-display) · [Handout script](../tools/display-chart.mjs) · [Reference data](../evidence/display.jsonl)
+
 ## Multimeter practical
 
 **[06 · Load the divider](https://dmoliveira.github.io/CircuitBench/?lab=6)** With power off, the supply is disconnected. From A0 to GND the two lower 10 kΩ resistors give 5 kΩ. Run: the voltage is 1.667 V. Choose **Branch current** and log each resistor. R1 supplies 333.33 µA; R2 and R3 each take 166.67 µA. Ask why adding the two displayed readings gives 333.34 µA. Use the unrounded voltages in the Python notebook to distinguish display rounding from a failure of Kirchhoff’s current law. Remove R3 and repeat: 10 kΩ, 2.500 V, 250.00 µA.

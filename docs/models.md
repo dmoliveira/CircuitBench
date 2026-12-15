@@ -18,6 +18,28 @@ Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses.
 
+## CB-7 display
+
+The [CB-7](../packages/topology/digit.ts) is an original ten-pin teaching package, revision 1. Viewed from the front with the decimal point at lower right, pins 1–5 run left to right along the bottom. Pins 6–10 run right to left along the top. Pitch is 2.54 mm with 12.7 mm between rows. Pins 3 and 8 share one metal conductor even without power. The [3D lens](../packages/scene/digit.ts), SVG fallback and inspector use the same segment outlines.
+
+| Bar | Position | Leg | Lab 26 socket | Uno via 1 kΩ |
+| --- | --- | --- | --- | --- |
+| a | Top | 7 | d17 | D3 · W1 · R1 |
+| b | Upper right | 6 | d18 | D2 · W2 · R2 |
+| c | Lower right | 4 | g17 | A2 · W3 · R3 |
+| d | Bottom | 2 | g15 | A1 · W4 · R4 |
+| e | Lower left | 1 | g14 | A0 · W5 · R5 |
+| f | Upper left | 9 | d15 | D4 · W6 · R6 |
+| g | Middle | 10 | d14 | D5 · W7 · R7 |
+| dp | Point | 5 | g18 | A3 · W8 · R8 |
+| COM | Joined | 3, 8 | g16, d16 | Direct W9 to GND (CC) or i2 at 5 V (CA); W10 to A5 senses polarity |
+
+**Electrical model.** Eight independent [piecewise LED branches](../packages/electrical/index.ts), each with a 2 V default knee and 10 Ω slope. The common-cathode version conducts from each leg to COM. The common-anode version reverses all eight paths. Select the variant under **Common terminal**. Editing **Forward knee** changes all eight junctions. The model is instantaneous, with no storage, reverse breakdown or calibrated luminous output. The 20 mA per-branch teaching threshold is not a package rating. Total current, heat and reverse-voltage ratings of an actual part are unspecified.
+
+**What is observed?** The bench integrates positive current for relative light over a display frame. The [inspector](../apps/web/Display.tsx) identifies the *instantaneous* conducting pattern above 1 nA per die; `Partial` means no matching hex pattern, `Dark` means no conducting paths. `B` and `D` have the conventional lowercase shapes. `DIS1A` through `DIS1G` and `DIS1DP` are separate ampere channels. The total is their sum. Power off clears the light and opens all junctions for continuity tests. A floating lead has unknown voltage and zero current.
+
+**[Lab 26](https://dmoliveira.github.io/CircuitBench/?lab=26).** RV1 spans 5 V to ground, with its wiper on A4. A0–A3 are ordinary digital outputs. The [sketch](../fixtures/firmware/HexDial/HexDial.ino) shifts the ten-bit code right by six, reads S1 on D6 with a pull-up and samples A5. It writes the eight pins sequentially, prints only on a change of mask or polarity and requests a 20 ms delay. During an update, short intermediate patterns are possible. Presets move the wiper, never the LEDs. [Fault and replay checks](../tests/display.test.ts) · [Reference](../evidence/#cycle-18--seven-segment-display)
+
 ## CB-T thermometer
 
 The [CB-T](../packages/electrical/cbt.ts) is an original DIP-8 teaching part. Its protocol is defined here. [Lab 25](https://dmoliveira.github.io/CircuitBench/?lab=25) runs the compiled [ThermoBus sketch](../fixtures/firmware/ThermoBus/ThermoBus.ino). The Uno pulls a line low by enabling a low output and releases it by changing to input. R1 and R2 supply the highs. The sensor reads the solved bus, including any other loads on it.
