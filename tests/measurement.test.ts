@@ -1,13 +1,37 @@
 import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { capture, measure, readAt, series, signal, windowAt } from '../packages/instruments'
-import { type Sample, Lab } from '../packages/runtime'
+import { capture, locateEvent, measure, readAt, series, signal, windowAt } from '../packages/instruments'
+import { lineNote, serialCsv, serialNote } from '../packages/instruments/serial'
+import { type Sample, Lab, emptyFrame } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 
 const sample = (cycle: number, bit: Sample['bits'][string], volts: number | null): Sample => ({
   cycle,
   bits: { D9: bit },
   values: { D9: volts, A0: 2.5, GND: 0 },
+})
+
+test('a serial marker respects trace retention, the capture end and both scope origins', () => {
+  const trace = [sample(16000, 0, 0)]
+  expect(locateEvent(trace, 320000, 15999, 100)).toBeUndefined()
+  expect(locateEvent(trace, 320000, 320001, 100)).toBeUndefined()
+  expect(locateEvent(trace, 320000, 192003, 0.01)).toEqual({ scale: 1, offset: 32003 })
+  expect(locateEvent(trace, 320000, 192003, 0.01, true)).toEqual({ scale: 5, offset: 192003 })
+  expect(locateEvent(trace, 320000000, 16000, 1)).toBeUndefined()
+})
+
+test('serial notes ignore clipped and unfinished lines and cannot relabel an evicted selection', () => {
+  const serial = Array.from(new TextEncoder().encode('tail\nhé\r\nhalf'), (byte, i) => ({
+    byte,
+    cycle: 16000 + i * 1600,
+  }))
+  const f = { ...emptyFrame, serial, serialDropped: 1024 }
+  expect(lineNote({ ...f, serial: serial.slice(0, 8) })).toBeUndefined()
+  expect(lineNote(f)).toBe('[1.9 ms] Teaching line · "hé" · CRLF')
+  expect(serialNote(f, 1023)).toBeUndefined()
+  expect(serialNote(f, 1024)).toBe('[1 ms] Teaching print #1025 · 0x74 (116) t')
+  expect(serialNote(f, 1033)).toContain('0x0a (10) LF · Δ 100 µs')
+  expect(serialCsv(f).split('\r\n')[1]).toBe('1025,16000,1,,116,0x74')
 })
 
 test('a legacy D8 diode cannot overwrite the Uno D8 driver current or the pad voltage', () => {

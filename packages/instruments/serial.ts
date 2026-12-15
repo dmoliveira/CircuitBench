@@ -1,0 +1,91 @@
+import type { Byte, Frame } from '../runtime'
+
+const control = [
+  'NUL',
+  'SOH',
+  'STX',
+  'ETX',
+  'EOT',
+  'ENQ',
+  'ACK',
+  'BEL',
+  'BS',
+  'TAB',
+  'LF',
+  'VT',
+  'FF',
+  'CR',
+  'SO',
+  'SI',
+  'DLE',
+  'DC1',
+  'DC2',
+  'DC3',
+  'DC4',
+  'NAK',
+  'SYN',
+  'ETB',
+  'CAN',
+  'EM',
+  'SUB',
+  'ESC',
+  'FS',
+  'GS',
+  'RS',
+  'US',
+  'SP',
+]
+export const hexByte = (value: number) => value.toString(16).padStart(2, '0')
+
+// Only label single-byte ASCII. Multi-byte UTF-8 needs the text decoder
+// applied to the whole buffer, rather than one isolated byte at a time.
+export const byteLabel = (value: number) =>
+  control[value] ?? (value === 127 ? 'DEL' : value < 127 ? String.fromCharCode(value) : '—')
+
+export function serialEvent(bytes: Byte[], index: number) {
+  const { cycle, byte } = bytes[index]
+  return {
+    cycle,
+    ms: cycle / 16000,
+    deltaUs: index ? (cycle - bytes[index - 1].cycle) / 16 : undefined,
+    byte,
+    hex: hexByte(byte),
+    label: byteLabel(byte),
+  }
+}
+
+// Index is absolute so that retaining the last 3–4 KiB never silently
+// changes the meaning of a selected row.
+export function serialNote(f: Frame, selected?: number) {
+  const i = selected == null ? f.serial.length - 1 : selected - f.serialDropped
+  if (!f.serial[i]) return
+  const e = serialEvent(f.serial, i)
+  const delta = e.deltaUs === undefined ? '' : ` · Δ ${e.deltaUs} µs`
+  const source = f.serialPort ? 'TX' : 'Teaching print'
+  return `[${e.ms} ms] ${source} #${f.serialDropped + i + 1} · 0x${e.hex} (${e.byte}) ${e.label}${delta}`
+}
+
+export function lineNote(f: Frame) {
+  const { serial } = f
+  let end = serial.length - 1
+  while (end >= 0 && serial[end].byte !== 10) end--
+  if (end < 0) return
+  let start = end
+  while (start > 0 && serial[start - 1].byte !== 10) start--
+  // Without the previous LF we cannot tell where a clipped first line began.
+  if (!start && f.serialDropped) return
+  const cr = end > start && serial[end - 1].byte === 13
+  const text = new TextDecoder().decode(
+    Uint8Array.from(serial.slice(start, end - Number(cr)), (b) => b.byte),
+  )
+  return `[${serial[end].cycle / 16000} ms] ${f.serialPort ? 'TX' : 'Teaching'} line · ${JSON.stringify(text)} · ${cr ? 'CRLF' : 'LF'}`
+}
+
+export function serialCsv(f: Frame) {
+  const lines = ['event,cycle,time_ms,delta_us,decimal,hex']
+  f.serial.forEach((_, i) => {
+    const e = serialEvent(f.serial, i)
+    lines.push([f.serialDropped + i + 1, e.cycle, e.ms, e.deltaUs, e.byte, `0x${e.hex}`].join(','))
+  })
+  return lines.join('\r\n') + '\r\n'
+}

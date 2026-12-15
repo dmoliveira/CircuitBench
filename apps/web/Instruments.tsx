@@ -12,17 +12,26 @@ import {
   NotebookPen,
   SquareTerminal,
   TriangleAlert,
-  Send,
   Clock3,
 } from 'lucide-react'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import type { Frame, Trigger } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
-import { channels, vcd, capture, windowAt, type Probe } from '../../packages/instruments'
+import {
+  channels,
+  vcd,
+  capture,
+  windowAt,
+  timeDivisions,
+  locateEvent,
+  type Probe,
+} from '../../packages/instruments'
+import { lineNote, serialNote } from '../../packages/instruments/serial'
 import { potential } from '../../packages/electrical'
 import { download } from './firmware'
 import { current } from './Guide'
 import { Meter, type MeterProps } from './Meter'
+import { initialMonitor, Serial, SerialDetails } from './Serial'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
@@ -78,10 +87,8 @@ export function Instruments({
   const [a, A] = useState(input),
     [b, B] = useState(output),
     [scale, S] = useState(preset?.msPerDiv ?? 100)
-  const [hex, H] = useState(false),
-    [line, L] = useState(''),
-    [newline, N] = useState('\n'),
-    [edge, Edge] = useState<Trigger['edge']>('rising')
+  const [monitor, Monitor] = useState(initialMonitor)
+  const [edge, Edge] = useState<Trigger['edge']>('rising')
   const [cursor, U] = useState<number[]>([]),
     [saved, V] = useState<Frame>(),
     [refs, Refs] = useState(preset?.probes?.map((p) => p[1]) ?? ['GND', 'GND']),
@@ -114,7 +121,6 @@ export function Instruments({
     c.parts.find((p) => p.kind !== 'dip') ??
     c.parts[0]
   const rgb = lamp?.kind === 'rgb' ? mix(lamp, f.reading) : undefined
-  const bytes = f.serial.map((u) => u.byte)
   const [logged, setLogged] = useState(0)
   useEffect(() => {
     if (!logged) return
@@ -122,10 +128,21 @@ export function Instruments({
     return () => clearTimeout(id)
   }, [logged])
   const { meter, paths } = multimeter
-  const loggable = tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+  const loggable = tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+  const serialReading =
+    tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
+  const timing = tab === 1 && monitor.view === 'Timing'
+  const byteIndex = monitor.selected == null ? f.serial.length - 1 : monitor.selected - f.serialDropped
+  const marker =
+    timing && f.paused && f.serial[byteIndex]
+      ? locateEvent(f.trace, f.cycle, f.serial[byteIndex].cycle, scale, preset?.anchored)
+      : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (tab === 3) {
+    if (tab === 1) {
+      if (!serialReading) return
+      logReading(serialReading)
+    } else if (tab === 3) {
       const { display, detail, branch } = readMeter(c, t, f, meter, paths)
       const source = branch ? `${branch.name} · ${detail}` : detail
       logReading(
@@ -160,9 +177,15 @@ export function Instruments({
             <button
               className="logReading"
               aria-label="Log reading"
-              title="Add reading to lab notes"
+              title={
+                tab === 1
+                  ? monitor.view === 'Text'
+                    ? 'Log last complete line (ending in LF)'
+                    : 'Log the selected transmit byte'
+                  : 'Add reading to lab notes'
+              }
               onClick={log}
-              disabled={noCurrent}
+              disabled={noCurrent || (tab === 1 && !serialReading)}
             >
               {logged ? <Check /> : <NotebookPen />}
               <span aria-live="polite">{logged ? 'Logged' : 'Log reading'}</span>
@@ -250,7 +273,7 @@ export function Instruments({
                       U([])
                     }}
                   >
-                    {[0.001, 0.01, 0.1, 0.5, 1, 5, 10, 20, 50, 100, 200, 500, 1000].map((n) => (
+                    {timeDivisions.map((n) => (
                       <option key={n} value={n}>
                         {n < 1 ? n * 1000 + ' µs' : n + ' ms'}/div
                       </option>
@@ -291,49 +314,22 @@ export function Instruments({
             </div>
           )}
           {tab === 1 && (
-            <div className="terminal">
-              <div className="terminalTop">
-                <span>
-                  {c.board === 'uno' ? `${f.baud || '—'} baud · byte events` : 'Teaching model · text'}
-                </span>
-                <button onClick={() => H(!hex)}>{hex ? 'Show text' : 'Show hex'}</button>
-              </div>
-              <pre
-                ref={(n) => {
-                  if (n) n.scrollTop = n.scrollHeight
-                }}
-              >
-                {hex
-                  ? bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')
-                  : new TextDecoder().decode(new Uint8Array(bytes)) || 'Waiting for serial output…'}
-              </pre>
-              {c.board === 'uno' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    send(line + newline)
-                    L('')
-                  }}
-                >
-                  <input
-                    maxLength={250}
-                    aria-label="Serial input"
-                    placeholder="Send to RX · try the Serial echo example"
-                    value={line}
-                    onChange={(e) => L(e.target.value)}
-                  />
-                  <select aria-label="Line ending" value={newline} onChange={(e) => N(e.target.value)}>
-                    <option value="">None</option>
-                    <option value={'\n'}>LF</option>
-                    <option value={'\r\n'}>CRLF</option>
-                  </select>
-                  <button disabled={!f.cycle}>
-                    <Send />
-                    Send
-                  </button>
-                </form>
-              )}
-            </div>
+            <Serial
+              f={f}
+              uno={c.board === 'uno'}
+              state={monitor}
+              change={Monitor}
+              send={send}
+              mark={
+                marker
+                  ? () => {
+                      S(marker.scale)
+                      U([marker.offset])
+                      show(0)
+                    }
+                  : undefined
+              }
+            />
           )}
           {tab === 3 && <Meter {...multimeter} {...{ f, c, t }} />}
           {tab === 4 && (
@@ -362,40 +358,44 @@ export function Instruments({
               </p>
             </div>
           )}
-          <div className="readouts">
-            <div className="eyebrow">
-              Live readings {f.gap && <span title="Older events outside display ring">· clipped</span>}
+          {timing || (tab === 1 && !c.parts.length) ? (
+            <SerialDetails f={f} index={byteIndex} />
+          ) : (
+            <div className="readouts">
+              <div className="eyebrow">
+                Live readings {f.gap && <span title="Older events outside display ring">· clipped</span>}
+              </div>
+              {probes.slice(0, 2).map((p, i) => (
+                <button key={i} onClick={() => select(p.pin)}>
+                  <i style={{ background: tones[i] }} />
+                  {probeName(p)}
+                  <strong>
+                    {value(p)} <small>V</small>
+                  </strong>
+                </button>
+              ))}
+              {lamp && (
+                <button onClick={() => select(lamp.id)} title={rgb && `Total current · ${rgb.name}`}>
+                  <i />
+                  {lamp.id}
+                  {rgb && ' ∑'}
+                  <strong>
+                    {f.cycle ? current(rgb?.sum ?? f.reading.amps[lamp.id]).split(' ')[0] : '—'}{' '}
+                    <small>mA</small>
+                  </strong>
+                </button>
+              )}
+              {(advanced || big) && (
+                <button
+                  className="compare"
+                  disabled={!f.cycle && !saved}
+                  onClick={() => V(saved ? undefined : f)}
+                >
+                  {saved ? 'Clear reference' : 'Pin reference trace'}
+                </button>
+              )}
             </div>
-            {probes.slice(0, 2).map((p, i) => (
-              <button key={i} onClick={() => select(p.pin)}>
-                <i style={{ background: tones[i] }} />
-                {probeName(p)}
-                <strong>
-                  {value(p)} <small>V</small>
-                </strong>
-              </button>
-            ))}
-            {lamp && (
-              <button onClick={() => select(lamp.id)} title={rgb && `Total current · ${rgb.name}`}>
-                <i />
-                {lamp.id}
-                {rgb && ' ∑'}
-                <strong>
-                  {f.cycle ? current(rgb?.sum ?? f.reading.amps[lamp.id]).split(' ')[0] : '—'}{' '}
-                  <small>mA</small>
-                </strong>
-              </button>
-            )}
-            {(advanced || big) && (
-              <button
-                className="compare"
-                disabled={!f.cycle && !saved}
-                onClick={() => V(saved ? undefined : f)}
-              >
-                {saved ? 'Clear reference' : 'Pin reference trace'}
-              </button>
-            )}
-          </div>
+          )}
         </div>
       )}
     </section>

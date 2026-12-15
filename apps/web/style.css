@@ -280,13 +280,43 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .readouts small{color:var(--muted)}
 .readouts .compare{color:var(--gold);font-size:11px}
 .terminal,.meter,.diagnostics{min-height:0;flex:1;padding:10px 22px;overflow:auto;min-width:0}
-.terminal{display:flex;flex-direction:column;gap:5px;font:500 12px var(--mono)}
-.terminalTop{font-size:11px;color:var(--muted)}
-.terminalTop button{padding:1px 4px;font-size:11px}
-.terminal pre{margin:0;color:var(--mint);white-space:pre-wrap;flex:1;overflow:auto}
-.terminal form{display:flex;gap:10px}
+.terminal{display:flex;flex-direction:column;gap:5px;font:500 12px var(--mono);padding:7px 18px 9px}
+.terminalTop{font-size:11px;color:var(--muted);justify-content:flex-start;gap:6px;white-space:nowrap}
+.terminalTop button{padding:5px 7px;font:600 11px 'Inter Variable',sans-serif}
+.terminalTop button[aria-pressed=true]{color:var(--mint);background:#263e3b}
+.terminalTop svg{width:15px;height:15px}
+.serialDetails>div:not(.eyebrow){display:flex;justify-content:space-between;color:var(--muted);font:500 11px/1.45 var(--mono)}
+.serialDetails strong{font-size:12px}
+.serialDetails small{margin-top:3px}
+.jumpToScope{color:var(--mint)}
+.serialViews{display:flex;margin-left:auto;gap:1px;background:#161c1e;border:1px solid var(--line);padding:1px;border-radius:7px}
+.serialViews button{border-radius:5px}
+.serialCount{border-left:1px solid #414a50;padding-left:10px;margin-left:6px}
+.terminal pre{margin:0;color:var(--mint);white-space:pre-wrap;overflow-wrap:anywhere;flex:1;overflow:auto;font:500 12px/1.55 var(--mono);padding-left:2px}
+.terminal form{display:flex;gap:8px;align-items:center}
 .terminal input{flex:1}
 .terminal form input,.terminal form select{font-size:12px;padding:5px}
+.pendingBytes,.serialGap{color:var(--gold);font-size:11px}
+.byteTable{flex:1;min-height:0;display:flex;flex-direction:column}
+.byteList{overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;overflow-anchor:none}
+.byteRow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.4fr) repeat(3,minmax(42px,.8fr));padding:0 9px;align-items:center;color:var(--mint);font-variant-numeric:tabular-nums;cursor:pointer}
+.byteRow>span{overflow:hidden;text-overflow:ellipsis}
+.byteRow>span:nth-child(2),.byteRow>span:nth-child(4){color:#b3c5c5}
+.byteRow>span:last-child{color:#faca83}
+.byteRow:hover{background:#263235}
+.byteRow[aria-selected=true]{background:#213d3a;box-shadow:inset 2px 0 var(--mint)}
+.byteHead{color:var(--muted);font-size:11px;padding-bottom:3px;border-bottom:1px solid var(--line);cursor:default;overflow:hidden;scrollbar-gutter:stable;flex-shrink:0}
+.byteHead>span:last-child{color:inherit}
+@media(max-width:999px){.jumpToScope span{display:none}}
+@media(max-width:375px){.portFormat{display:none}.terminalTop:has(.jumpToScope) .portStatus{max-width:85px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:560px){
+  .terminal{padding:6px 10px;gap:4px}
+  .terminalTop{gap:2px;font-size:10px}.terminalTop button{padding:5px}
+  .serialCount{display:none}.terminal form{gap:5px}.terminal form button{padding:5px;gap:4px}
+  .byteRow{padding:0 4px;font-size:11px;grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) 33px 35px 36px}
+  .byteHead{font-size:10px;padding-bottom:3px}
+  .pendingBytes,.serialGap{font-size:10px}
+}
 .probeTip{filter:drop-shadow(1px 2px 1.5px #0006);font:500 11px var(--mono)}
 .meter{container:meter/inline-size;display:grid;align-items:safe center;justify-items:center;padding:6px 12px}
 .meterFace{display:grid;grid-template-columns:minmax(210px,1fr) minmax(256px,1.1fr);align-items:center;gap:18px;width:min(100%,615px);padding:12px 17px 13px;border-radius:12px;background:linear-gradient(172deg,#eeeadd,#d5d1c5);box-shadow:inset 0 2px #fff9,inset 0 -3px #847f73,0 5px 10px #0004;color:#252e2d}

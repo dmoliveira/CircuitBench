@@ -7,6 +7,88 @@ async function download(page: Page, title: string) {
   return readFileSync(await (await file).path(), 'utf8')
 }
 
+test('a firmware print points to the simultaneous GPIO levels at the exact callback tick', async ({
+  page,
+}) => {
+  await page.goto('./?lab=1')
+  await page.getByLabel('Time per division').selectOption('0.001')
+  await page.getByTitle('Serial monitor').click()
+  await page.locator('.run').click()
+  const text = page.locator('.terminal pre')
+  await expect(text).toContainText('UP')
+  await page.keyboard.down('Space')
+  await expect(text).toContainText('DOWN')
+  await page.keyboard.up('Space')
+  await expect(text).toHaveText('READY UP DOWN UP')
+  await page.locator('.run').click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  await page.getByRole('button', { name: 'Timing' }).click()
+  const list = page.getByRole('listbox', { name: 'Transmit callbacks' })
+  await list.press('Home')
+  await list.getByRole('option', { name: /Byte 12, .*hex 44, decimal 68, D/ }).click()
+  await page.getByRole('button', { name: 'Mark selected byte on scope' }).click()
+  await expect(page.locator('.cursor')).toContainText('D2 0.000 V')
+  await expect(page.locator('.cursor')).toContainText('D8 4.928 V')
+  const trace = JSON.parse(await download(page, 'Export trace JSON'))
+  expect(trace.serial[11].byte).toBe(68)
+  expect(trace.scope.cursorPs).toEqual([String(trace.serial[11].cycle * 62500)])
+  expect(trace.signals.at(-1).bits.D8).toBe(0)
+})
+
+test.describe('touch serial monitor', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('Echo queues UTF-8 while paused, separates CR and LF and logs both line and byte time', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=13')
+    const send = page.getByRole('button', { name: 'Send', exact: true })
+    const log = page.getByRole('button', { name: 'Log reading' })
+    const input = page.getByLabel('Serial input')
+    await input.fill('héllo')
+    await page.getByLabel('Line ending').selectOption('\r\n')
+    await expect(send).toBeDisabled()
+    await page.getByTitle('Step 1 ms').tap()
+    await expect(page.locator('.portStatus')).toHaveText('9615 baud · 8N1')
+    await send.tap()
+    await expect(page.getByRole('status').filter({ hasText: '8 B queued' })).toBeVisible()
+    await expect(log).toBeDisabled()
+    await page.locator('.run').tap()
+    await expect(log).toBeEnabled()
+    await page.locator('.run').tap()
+    await expect(page.locator('.power')).toHaveText('Paused')
+    const output = page.locator('.terminal pre')
+    expect(await output.textContent()).toBe('héllo\r\n')
+    await log.tap()
+    await page.getByRole('button', { name: 'Hex', exact: true }).tap()
+    await expect(output).toHaveText('68 c3 a9 6c 6c 6f 0d 0a')
+    await page.getByRole('button', { name: 'Timing' }).tap()
+    const list = page.getByRole('listbox')
+    await list.press('ArrowUp')
+    await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName(
+      /Byte 7, .*hex 0d, decimal 13, CR/,
+    )
+    await log.tap()
+    const csv = (await download(page, 'Export serial CSV')).trim().split('\r\n')
+    const trace = JSON.parse(await download(page, 'Export trace JSON'))
+    expect(trace.serialMeta.portAtEnd).toMatchObject({ format: '8N1', frameCycles: 16640, pending: 0 })
+    expect(trace.serialMeta.dropped).toBe(0)
+    const bytes = Buffer.from('héllo\r\n')
+    expect(csv).toHaveLength(bytes.length + 1)
+    for (const [i, byte] of bytes.entries()) {
+      const { cycle } = trace.serial[i]
+      const delta = i ? (cycle - trace.serial[i - 1].cycle) / 16 : ''
+      expect(csv[i + 1]).toBe(
+        `${i + 1},${cycle},${cycle / 16000},${delta},${byte},0x${byte.toString(16).padStart(2, '0')}`,
+      )
+    }
+    await page.getByTitle('Lab notebook').tap()
+    const notes = await page.getByLabel('Lab notes').inputValue()
+    expect(notes).toContain(`[${trace.serial[7].cycle / 16000} ms] TX line · "héllo" · CRLF`)
+    expect(notes).toContain(`[${trace.serial[6].cycle / 16000} ms] TX #7 · 0x0d (13) CR · Δ`)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+})
+
 test('PWM readout marks complete cycles and high times on the same edges exported to JSON', async ({
   page,
 }) => {

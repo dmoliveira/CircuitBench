@@ -6,10 +6,28 @@ import type { Sample } from '../runtime'
 export type Probe = { pin: string; reference?: string }
 export type Point = { cycle: number; value: number | 'X' | 'Z'; bit: Level }
 export type Window = { start: number; span: number; end: number }
+export const timeDivisions = [0.001, 0.01, 0.1, 0.5, 1, 5, 10, 20, 50, 100, 200, 500, 1000]
 
 export function windowAt(cycle: number, span: number, anchored = false): Window {
   const start = anchored ? 0 : Math.max(0, cycle - span)
   return { start, span, end: Math.min(cycle, start + span) }
+}
+
+// Keep the current timebase if possible. A wider window may reveal a
+// retained event, but cannot recover a clipped part of the trace.
+export function locateEvent(
+  trace: Sample[],
+  end: number,
+  cycle: number,
+  scale: number,
+  anchored = false,
+) {
+  if (!trace.length || cycle < trace[0].cycle || cycle > end) return
+  for (const ms of timeDivisions) {
+    if (ms < scale) continue
+    const w = windowAt(end, ms * 160000, anchored)
+    if (cycle >= w.start && cycle <= w.end) return { scale: ms, offset: cycle - w.start }
+  }
 }
 
 // Keep one predecessor for a held level at the left edge. Skip observations

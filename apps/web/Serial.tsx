@@ -1,0 +1,337 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Activity, ArrowDownToLine, FileDown, Send } from 'lucide-react'
+import type { Frame } from '../../packages/runtime'
+import { rxLimit } from '../../packages/board-uno'
+import { hexByte, serialCsv, serialEvent } from '../../packages/instruments/serial'
+import { download } from './firmware'
+
+const views = ['Text', 'Hex', 'Timing'] as const
+export type Monitor = {
+  view: (typeof views)[number]
+  selected?: number
+  line: string
+  ending: string
+}
+export const initialMonitor: Monitor = { view: 'Text', line: '', ending: '\n' }
+
+type Props = {
+  f: Frame
+  uno: boolean
+  state: Monitor
+  change: (next: Monitor) => void
+  send: (text: string) => void
+  mark?: () => void
+}
+
+export function Serial({ f, uno, state, change, send, mark }: Props) {
+  const { view, selected, line, ending } = state
+  const { serial, serialDropped, serialPort: port } = f
+  const count = serial.length
+  const total = serialDropped + count
+  const packet = line + ending
+  const full = (port?.pending ?? 0) + new TextEncoder().encode(packet).length > rxLimit
+  const blocked = !port?.rx || !packet || full
+  const pre = useRef<HTMLPreElement>(null)
+  const [follow, Follow] = useState(true)
+  useLayoutEffect(() => {
+    if (follow && pre.current) pre.current.scrollTop = pre.current.scrollHeight
+  }, [follow, total, view])
+  const info = !uno ? (
+    'Teaching · TX only'
+  ) : f.baud ? (
+    <>
+      {f.baud} baud<span className="portFormat"> · {port?.format}</span>
+    </>
+  ) : f.cycle ? (
+    'Serial off'
+  ) : (
+    'Power off'
+  )
+  const waiting = !f.cycle
+    ? 'Run to start the serial monitor.'
+    : !uno
+      ? 'Waiting for a print statement…'
+      : port?.pending && f.paused
+        ? 'Press Run to deliver queued bytes.'
+        : !port?.tx
+          ? 'The sketch has not enabled TX.'
+          : 'Waiting for serial output…'
+  const latest = () => {
+    Follow(true)
+    change({ ...state, selected: undefined })
+    if (pre.current) pre.current.scrollTop = pre.current.scrollHeight
+  }
+  return (
+    <div className="terminal">
+      <div className="terminalTop">
+        <span
+          className="portStatus"
+          title={
+            port && f.baud
+              ? `USART · ${port.frameCycles} ticks per frame · ${port.frameCycles / 16} µs · timestamps at transmit callbacks`
+              : undefined
+          }
+        >
+          {info}
+        </span>
+        <span className="serialCount">{count} B</span>
+        <div className="serialViews" role="group" aria-label="Serial display">
+          {views.map((v) => (
+            <button
+              key={v}
+              aria-pressed={view === v}
+              onClick={() => {
+                Follow(true)
+                change({ ...state, view: v, selected: undefined })
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        {view === 'Timing' && (
+          <button
+            className="jumpToScope"
+            title={
+              !f.paused
+                ? 'Pause to mark a byte on the scope'
+                : !mark
+                  ? 'Outside the available scope trace'
+                  : 'Mark selected byte on scope'
+            }
+            aria-label="Mark selected byte on scope"
+            disabled={!mark}
+            onClick={mark}
+          >
+            <Activity />
+            <span>Show on scope</span>
+          </button>
+        )}
+        <button
+          title="Follow latest byte"
+          aria-pressed={view === 'Timing' ? selected === undefined : follow}
+          onClick={latest}
+        >
+          <ArrowDownToLine />
+        </button>
+        <button
+          title="Export serial CSV"
+          disabled={!count}
+          onClick={() => download('serial.csv', serialCsv(f), 'text/csv;charset=utf-8')}
+        >
+          <FileDown />
+        </button>
+      </div>
+      {serialDropped > 0 && (
+        <div className="serialGap">
+          {serialDropped} earlier bytes clipped
+          {selected != null && selected < serialDropped ? ' · selection expired' : ''}
+        </div>
+      )}
+      {view === 'Timing' && count ? (
+        <ByteTable f={f} selected={selected} select={(selected) => change({ ...state, selected })} />
+      ) : (
+        <pre
+          ref={pre}
+          aria-label="Serial output"
+          tabIndex={0}
+          onScroll={(e) => {
+            const el = e.currentTarget
+            Follow(el.scrollHeight - el.scrollTop - el.clientHeight < 3)
+          }}
+        >
+          {!count
+            ? waiting
+            : view === 'Hex'
+              ? serial.map((b) => hexByte(b.byte)).join(' ')
+              : new TextDecoder().decode(Uint8Array.from(serial, (b) => b.byte))}
+        </pre>
+      )}
+      {uno && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (blocked) return
+            send(packet)
+            change({ ...state, line: '' })
+          }}
+        >
+          <input
+            maxLength={250}
+            aria-label="Serial input"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={port?.rx ? 'Send to RX' : 'RX off'}
+            value={line}
+            onChange={(e) => change({ ...state, line: e.target.value })}
+          />
+          {(full || !!port?.pending) && (
+            <span className="pendingBytes" role="status">
+              {full ? 'RX full' : `${port?.pending} B queued`}
+            </span>
+          )}
+          <select
+            aria-label="Line ending"
+            value={ending}
+            onChange={(e) => change({ ...state, ending: e.target.value })}
+          >
+            <option value="">None</option>
+            <option value={'\n'}>LF</option>
+            <option value={'\r'}>CR</option>
+            <option value={'\r\n'}>CRLF</option>
+          </select>
+          <button
+            disabled={blocked}
+            title={f.paused ? 'Queue input until the next Run or Step' : 'Send to the receiver'}
+          >
+            <Send />
+            Send
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+export function SerialDetails({ f, index }: { f: Frame; index: number }) {
+  const port = f.serialPort
+  const byte = f.serial[index]
+  const e = byte && serialEvent(f.serial, index)
+  return (
+    <div className="readouts serialDetails">
+      <div className="eyebrow">
+        {e ? `${port ? 'TX byte' : 'Print byte'} #${f.serialDropped + index + 1}` : 'Serial monitor'}
+      </div>
+      {e && (
+        <>
+          <div>
+            Value
+            <strong>
+              0x{e.hex} · {e.label}
+            </strong>
+          </div>
+          <div>
+            Tick<strong>{e.cycle}</strong>
+          </div>
+          <div>
+            Δ<strong>{e.deltaUs == null ? '—' : `${e.deltaUs} µs`}</strong>
+          </div>
+        </>
+      )}
+      {port && f.baud > 0 && (
+        <div title={`${port.frameCycles} clocks per frame at the current USART setting`}>
+          Frame<strong>{port.frameCycles / 16} µs</strong>
+        </div>
+      )}
+      <small>
+        {!f.cycle ? 'Run the sketch to start.' : port ? 'TX callback times' : 'Synthetic print times'}
+      </small>
+    </div>
+  )
+}
+
+// Keep a long capture scrollable without mounting thousands of controls
+// for every display frame. Rows and selection use absolute event numbers.
+const rowHeight = 24
+function ByteTable({
+  f,
+  selected,
+  select,
+}: {
+  f: Frame
+  selected?: number
+  select: (n?: number) => void
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [start, setStart] = useState(0)
+  const bytes = f.serial
+  const first = f.serialDropped
+  const last = first + bytes.length - 1
+  const active = selected ?? last
+  const expired = active < first
+  const reveal = (n: number) => {
+    const el = box.current!
+    const y = (n - first) * rowHeight
+    if (y < el.scrollTop) el.scrollTop = y
+    if (y + rowHeight > el.scrollTop + el.clientHeight) el.scrollTop = y + rowHeight - el.clientHeight
+    setStart(Math.max(0, Math.floor(el.scrollTop / rowHeight) - 4))
+  }
+  useLayoutEffect(() => {
+    if (expired) return
+    reveal(active)
+    const observer = new ResizeObserver(() => reveal(active))
+    observer.observe(box.current!)
+    return () => observer.disconnect()
+  }, [active, first, expired])
+  return (
+    <div className="byteTable">
+      <div className="byteRow byteHead">
+        <span>Time (ms)</span>
+        <span>Δ (µs)</span>
+        <span>Hex</span>
+        <span>Dec</span>
+        <span>ASCII</span>
+      </div>
+      <div
+        ref={box}
+        className="byteList"
+        role="listbox"
+        aria-label={f.serialPort ? 'Transmit callbacks' : 'Teaching print events'}
+        tabIndex={0}
+        aria-activedescendant={
+          !expired && active - first >= start && active - first < start + 64 ? `tx-${active}` : undefined
+        }
+        onScroll={(e) => {
+          const el = e.currentTarget
+          setStart(Math.max(0, Math.floor(el.scrollTop / rowHeight) - 4))
+          if (selected == null && el.scrollTop + el.clientHeight < el.scrollHeight - 2)
+            select(first + Math.max(0, Math.floor((el.scrollTop + el.clientHeight) / rowHeight) - 1))
+        }}
+        onKeyDown={(e) => {
+          if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(e.key)) return
+          e.stopPropagation()
+          e.preventDefault()
+          const index =
+            e.key === 'Home'
+              ? first
+              : e.key === 'End' || e.key === 'Escape'
+                ? last
+                : Math.min(last, Math.max(first, active + (e.key === 'ArrowUp' ? -1 : 1)))
+          select(e.key === 'Escape' ? undefined : index)
+          reveal(index)
+        }}
+      >
+        <div style={{ height: bytes.length * rowHeight, paddingTop: start * rowHeight }}>
+          {bytes.slice(start, start + 64).map((_, i) => {
+            const n = first + start + i
+            const e = serialEvent(bytes, start + i)
+            return (
+              <div
+                key={n}
+                id={`tx-${n}`}
+                role="option"
+                aria-selected={n === active}
+                aria-posinset={start + i + 1}
+                aria-setsize={bytes.length}
+                aria-label={`Byte ${n + 1}, ${e.ms} ms, hex ${e.hex}, decimal ${e.byte}, ${e.label}${e.deltaUs !== undefined ? `, delta ${e.deltaUs} µs` : ''}`}
+                className="byteRow"
+                style={{ height: rowHeight }}
+                title={`#${n + 1} · ${e.cycle} ticks · ${e.ms} ms`}
+                onClick={() => {
+                  select(n)
+                  box.current?.focus({ preventScroll: true })
+                }}
+              >
+                <span>{e.ms}</span>
+                <span>{e.deltaUs ?? '—'}</span>
+                <span>{e.hex}</span>
+                <span>{e.byte}</span>
+                <span>{e.label}</span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
