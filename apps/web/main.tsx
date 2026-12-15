@@ -1,0 +1,297 @@
+import {lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {createRoot} from 'react-dom/client'
+import {BookOpen,Box,Cable,Check,ChevronDown,CodeXml,Cpu,FileCode2,FlaskConical,FolderOpen,Hand,Layers3,Minus,MousePointer2,Network,PanelLeftOpen,PanelRightOpen,Pause,Pipette,Play,Plus,Redo2,Rotate3D,RotateCcw,Scan,Settings2,StepForward,Undo2,X,Zap} from 'lucide-react'
+import {compile,catalogue,footprint,component,profiles,type Circuit,type Kind} from '../../packages/topology'
+import {example,examples,type Example} from '../../packages/topology/examples'
+import {lessons} from '../../packages/lessons'
+import {emptyFrame,type Frame} from '../../packages/runtime'
+import type {Command} from '../../packages/runtime/worker'
+import {parseHex} from '../../packages/board-uno/hex'
+import {TeachingC3} from '../../packages/board-c3'
+import Bench,{home,type Tool} from './Bench'
+import {Parts,type Choice} from './Parts'
+import {Guide,Palette} from './Guide'
+import {Instruments} from './Instruments'
+import Schematic from './Schematic'
+import Notebook from './Notebook'
+import {firmware,sha} from './firmware'
+import '@fontsource-variable/inter'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import './style.css'
+
+const Code=lazy(()=>import('./Code'))
+const tools=[['select','Select',MousePointer2],['pan','Pan',Hand],['wire','Wire',Cable],['probe','Probe',Pipette],['orbit','Orbit',Rotate3D]] as const
+const cameras={'Top view':home,'Precision':{...home,tilt:0},'Low angle':{...home,tilt:52,turn:-14,zoom:.87},'Oblique':{...home,tilt:34,turn:17,zoom:.93},'Board macro':{...home,tilt:24,zoom:1.73,dx:250},'Breadboard':{...home,zoom:1.68,dx:-266}}
+const narrow=()=>innerWidth<1000
+const initialUrl=new URL(location.href)
+const firstLab=Math.max(0,Math.min(lessons.length-1,Number(initialUrl.searchParams.get('lab'))-1||0))
+type Popup='notebook'|'project'|'settings'|'migration'|'connect'|'board'|'view'|'level'|null
+const repo='https://github.com/dmoliveira/CircuitBench'
+
+function Modal({close,title,children,wide}:{close:()=>void;title:string;children:ReactNode;wide?:boolean}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{dialog.current?.showModal()},[])
+  return <dialog ref={dialog} className={wide?'wide':''} onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
+    <div><div className="dialogTitle"><h2>{title}</h2><button onClick={close} title="Close"><X/></button></div>{children}</div>
+  </dialog>
+}
+function App(){
+  const [num,number]=useState(firstLab),[key,setKey]=useState<Example>(lessons[firstLab].key)
+  const [c,C]=useState(()=>example(key)),t=useMemo(()=>compile(c),[c])
+  const [program,Program]=useState(()=>firmware(key,c.board)),[draft,Draft]=useState(program.source)
+  const [f,F]=useState(emptyFrame),[running,Run]=useState(false),[speed,Speed]=useState(1)
+  const [undo,Undo]=useState<Circuit[]>([]),[redo,Redo]=useState<Circuit[]>([])
+  const [camera,move]=useState(home),[view,View]=useState('Bench'),[tool,Tool]=useState<Tool>('select')
+  const [side,Side]=useState(!narrow()),[right,Right]=useState(!narrow()),[inspect,Inspect]=useState(false)
+  const [popup,P]=useState<Popup>(initialUrl.hash==='#notebook'?'notebook':null)
+  const [level,Level]=useState('Guided'),[high,High]=useState(false),[nets,Nets]=useState(true)
+  const [selected,Select]=useState(''),[pending,Pending]=useState(''),[kind,Kind]=useState<Kind>()
+  const [angle,Angle]=useState(0),[colour,Colour]=useState('#ffac24'),[bends,Bends]=useState<number[][]>([])
+  const [hover,Hover]=useState(''),[tab,Tab]=useState(0),[big,Big]=useState(false),[probe,Probe]=useState('D2')
+  const [progress,Progress]=useState(0),[message,Message]=useState(''),[moving,Moving]=useState('')
+  const [entry,Entry]=useState(''),[dest,Dest]=useState('')
+  const [bounce,Bounce]=useState(key==='bounce'||key==='debounce')
+  const worker=useRef<Worker|null>(null),input=useRef<HTMLInputElement>(null),started=useRef(false)
+  const profile=profiles[c.board],advanced=level==='Advanced',stale=draft!==program.source
+  const [epoch,Epoch]=useState(0)
+  function post(cmd:Command){worker.current?.postMessage(cmd)}
+  useEffect(()=>{
+    const w=new Worker(new URL('../../packages/runtime/worker.ts',import.meta.url),{type:'module'})
+    worker.current=w
+    w.onmessage=({data:f}:MessageEvent<Frame>)=>{
+      if(!started.current)return
+      F(f);Run(!f.paused)
+      if(f.error){Message(f.error);started.current=false}
+      else if(f.cycle)Progress(n=>Math.max(n,Object.entries(f.reading.amps).some(([id,i])=>id.startsWith('LED')&&i>1e-6)?3:Object.keys(f.inputs).some(k=>k.startsWith('SW')&&f.inputs[k])?2:1))
+    }
+    w.onerror=e=>Message('Simulation worker failed: '+e.message)
+    return ()=>w.terminate()
+  },[])
+  useEffect(()=>{if(message){const h=setTimeout(()=>Message(''),4500);return()=>clearTimeout(h)}},[message])
+  useEffect(()=>{
+    const mq=matchMedia('(max-width:999px)')
+    const resize=()=>{Side(!mq.matches);Right(!mq.matches)}
+    mq.addEventListener('change',resize)
+    return()=>mq.removeEventListener('change',resize)
+  },[])
+  function reset(){
+    if(started.current)post({type:'pause'})
+    started.current=false;Run(false);F(emptyFrame);Progress(0);Epoch(x=>x+1)
+  }
+  function run(step=false){
+    if(running&&!step){post({type:'pause'});Run(false);return}
+    if(stale){Message('Source changed. Import a new HEX, apply the teaching sketch or restore the example.');View('Code');return}
+    if(!started.current){post({type:'load',c,firmware:program.image});started.current=true}
+    if(step)post({type:'step',cycles:advanced?1:16000})
+    else{post({type:'play'});Run(true)}
+  }
+  function set(id:string,value:number){
+    if(!started.current){
+      const p=c.parts.find(p=>p.id===id)
+      if(p&&p.kind!=='button')edit({...c,parts:c.parts.map(x=>x.id===id?{...x,setting:value}:x)})
+      else if(value)Message('Press Run to power the board first.')
+      return
+    }
+    post({type:'set',id,value,bounce:bounce&&c.parts.some(p=>p.id===id&&p.kind==='button')})
+  }
+  function press(id:string,on:boolean){set(id,Number(on))}
+  function select(s:string){
+    Select(s)
+    if(s){Inspect(true);Right(true);if(narrow())Side(false)}
+    else Inspect(false)
+  }
+  function mode(v:Tool){
+    Tool(v);Pending('');Kind(undefined);Angle(0);Moving('');Bends([])
+  }
+  function edit(next:Circuit,history=true){
+    try{compile(next)}catch(e){Message(String(e));return false}
+    if(history){Undo(x=>[...x.slice(-79),c]);Redo([])}
+    if(started.current){post({type:'edit',c:next});Run(false)}
+    C(next);mode('select')
+    return true
+  }
+  function history(back:boolean){
+    const stack=back?undo:redo
+    if(!stack.length)return
+    if(edit(stack.at(-1)!,false)){
+      ;(back?Undo:Redo)(stack.slice(0,-1));(back?Redo:Undo)(s=>[...s,c]);select('')
+    }
+  }
+  function remove(){
+    if(!c.parts.some(p=>p.id===selected)&&!c.wires.some(w=>w.id===selected))return
+    edit({...c,parts:c.parts.filter(p=>p.id!==selected),wires:c.wires.filter(w=>w.id!==selected)})
+    select('')
+  }
+  function place(id:Choice){
+    View('Bench');mode(id==='wire'?'wire':'select');select('')
+    if(id!=='wire')Kind(id)
+    if(narrow()){Side(false);Right(false)}
+  }
+  function connect(a:string,b:string){
+    let n=1
+    while(c.wires.some(w=>w.id==='W'+n))n++
+    return edit({...c,wires:[...c.wires,{id:'W'+n,pins:[a,b],colour,bends}]})
+  }
+  function socket(s:string,choice=kind){
+    if(!t.holes[s]){Message('Select a valid socket name.');return false}
+    if(choice){
+      if(!Object.hasOwn(catalogue,choice)||t.holes[s].header){Message('Choose a breadboard strip, a1 to j30.');return false}
+      const pins=footprint(s,choice,angle),old=c.parts.find(p=>p.id===moving)
+      const p=old?{...old,pins}:component(c,choice,pins)
+      if(edit({...c,parts:[...c.parts.filter(x=>x.id!==moving),p]})){select(p.id);return true}
+      return false
+    }
+    if(tool==='probe'){Probe(s);Tab(3);return true}
+    if(t.used.has(s)){
+      if(tool==='wire')Message(`${s} is occupied by ${t.used.get(s)}. Choose a free socket on its strip.`)
+      else select(t.used.get(s)!)
+      return false
+    }
+    if(pending)return connect(pending,s)
+    if(tool==='select')select(s)
+    Tool('wire');Pending(s)
+    return true
+  }
+  function load(k:Example,i=lessons.findIndex(l=>l.key===k),next=example(k)){
+    reset();mode('select');select('');P(null);setKey(k);C(next);Undo([]);Redo([]);number(Math.max(0,i))
+    const prog=firmware(k,next.board)
+    Program(prog);Draft(prog.source);Probe(profiles[next.board].input);move(home);View('Bench')
+    Tab(k==='serial'?1:k==='empty'?3:0);Bounce(k==='bounce'||k==='debounce')
+    if(narrow()){Side(false);Right(false)}
+    window.history.replaceState(null,'',`?lab=${Math.max(0,i)+1}`)
+  }
+  function migrate(){
+    const dest=c.board==='uno'?'c3':'uno'
+    const next=example('button')
+    next.board=dest
+    next.wires[0].pins[0]=profiles[dest].output;next.wires[2].pins[0]=profiles[dest].input
+    load('button',dest==='c3'?15:0,next)
+  }
+  async function importHex(file:File){
+    try{
+      if(file.size>150000)throw Error('Expected a small Intel HEX image.')
+      const image=await file.text();parseHex(image)
+      const hash=await sha(image)
+      reset();Program({name:`Imported ${file.name}`,image,source:'// Imported HEX · source association unverified.\n',hash})
+      Draft('// Imported HEX · source association unverified.\n')
+      Message(`Loaded ${file.name} · ${hash.slice(0,12)}`)
+    }catch(e){Message(String(e))}
+  }
+  useEffect(()=>{
+    const button=c.parts.find(p=>p.kind==='button')
+    function keys(e:KeyboardEvent){
+      if(popup||view==='Code'||(e.target as Element)?.closest('input,textarea,select,[contenteditable=true]'))return
+      if(e.code==='Space'&&button){
+        e.preventDefault();if(!e.repeat)press(button.id,e.type==='keydown')
+      }
+      if(e.type==='keyup'||e.repeat)return
+      if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();history(!e.shiftKey)}
+      else if(e.key==='Escape'){mode('select');select('')}
+      else if(e.code==='KeyR'&&kind)Angle(x=>(x+1)%4)
+      else if(e.key==='Delete'||e.key==='Backspace')remove()
+      else if(e.code==='KeyW')place('wire')
+      else if(e.code==='Home')move(home)
+    }
+    window.addEventListener('keydown',keys);window.addEventListener('keyup',keys)
+    return()=>{window.removeEventListener('keydown',keys);window.removeEventListener('keyup',keys)}
+  })
+  const close=()=>P(null)
+  const cameraName=Object.entries(cameras).find(([,x])=>x.tilt===camera.tilt&&x.turn===camera.turn)?.[0]??'Orbit'
+  const lesson=lessons[num]
+  const con=()=>{Entry(pending);Dest('');P('connect')}
+  const menu=(id:Popup,contents:ReactNode)=>popup===id&&<><div className="scrim" onClick={close}/><div className="menu">{contents}</div></>
+  return <main className={`${side?'hasParts':''} ${right?'hasGuide':''} ${tab<0?'collapsed':''} ${big?'expanded':''} ${high?'contrast':''}`}>
+    <header>
+      <div className="brand"><img src="./mark.svg" alt=""/>CircuitBench</div>
+      <div className="project">
+        <button onClick={()=>P('project')} title="Projects and examples"><FolderOpen/><span>{examples[key]}</span><ChevronDown/></button>
+      </div>
+      <div className="transport">
+        <button className={`run ${running?'pause':''}`} onClick={()=>run()}>{running?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}{running?'Pause':'Run'}</button>
+        <button title={advanced?'Step one instruction':'Step 1 ms'} onClick={()=>run(true)}><StepForward/></button>
+        <button title="Reset and power off" onClick={reset}><RotateCcw/></button>
+        <select aria-label="Simulation speed" value={speed} onChange={e=>{Speed(+e.target.value);post({type:'speed',speed:+e.target.value})}}>
+          {[.01,.1,.25,.5,1,2].map(n=><option key={n} value={n}>{n}×</option>)}
+        </select>
+        <span className="timer">{(f.cycle/16e6).toFixed(3).padStart(6,'0')} s</span>
+      </div>
+      <div className="rightControls">
+        <div className="dropdown"><button onClick={()=>P('level')} title="Learning complexity"><FlaskConical/>{level}<ChevronDown/></button>
+          {menu('level',['Guided','Explore','Advanced'].map(s=><button key={s} onClick={()=>{Level(s);Inspect(s!=='Guided');Right(!narrow()&&s!=='Explore');Side(!narrow());close()}}>{s}{level===s&&<Check/>}</button>))}</div>
+        <button title="Lab notebook" className="notebtn" onClick={()=>P('notebook')}><BookOpen/><span>Notebook</span></button>
+        <button title="Lab settings" onClick={()=>P('settings')}><Settings2/></button>
+      </div>
+    </header>
+    {side&&<Parts chosen={tool==='wire'?'wire':kind} onPick={place} close={()=>Side(false)}/>}
+    <section className="workspace">
+      <div className="viewRow">
+        <button className={'showSide '+(side?'mobileOnly':'')} title="Components" onClick={()=>{Side(!side);if(narrow())Right(false)}}><PanelLeftOpen/></button>
+        <nav>{[['Bench',Box],['Schematic',Network],['Code',CodeXml]].map(([name,Icon])=><button key={String(name)} className={view===name?'active':''} onClick={()=>View(String(name))}><Icon/>{String(name)}</button>)}</nav>
+        {view==='Bench'&&<div className="angles">
+          <div className="dropdown"><button title="Camera view" onClick={()=>P('view')}><Layers3/><span>{cameraName}</span><ChevronDown/></button>
+            {menu('view',Object.entries(cameras).map(([name,v])=><button key={name} onClick={()=>{move({...v,dx:v.dx*document.querySelector('.workspace')!.clientWidth/850});close()}}>{name}{name===cameraName&&<Check/>}</button>))}</div>
+        </div>}
+        <button className={'showGuide '+(right?'mobileOnly':'')} title="Lab guide and inspector" onClick={()=>{Right(!right);if(narrow())Side(false)}}><PanelRightOpen/></button>
+      </div>
+      {view==='Bench'?<>
+        <Bench {...{c,t,frame:f,camera,move,tool,select,press,socket,selected,pending,kind,angle,bends,colour,showNets:nets,setHover:Hover}} bend={p=>Bends(bs=>[...bs.slice(0,11),p])}/>
+        {kind||tool==='wire'||tool==='probe'?<div className="taskBar">
+          <span>{kind?`Place ${catalogue[kind][0]}`:tool==='probe'?'Select a probe point':pending?`${pending} → choose end`:'Select first socket'}</span>
+          {kind?<button onClick={()=>Angle(x=>(x+1)%4)}>Rotate {angle*90}°</button>:tool==='wire'?<Palette value={colour} pick={Colour}/>:null}
+          <button onClick={con}>By name</button><button title="Cancel" onClick={()=>mode('select')}><X/></button>
+        </div>:null}
+        <div className="viewportBase">
+          <div className="zoom"><button title="Zoom out" onClick={()=>move({...camera,zoom:Math.max(.48,camera.zoom/1.2)})}><Minus/></button><span>{Math.round(camera.zoom*100)}%</span><button title="Zoom in" onClick={()=>move({...camera,zoom:Math.min(5,camera.zoom*1.2)})}><Plus/></button><button title="Home view" onClick={()=>move(home)}><Scan/></button></div>
+          <div className="dock">{tools.map(([id,name,Icon])=><button key={id} title={name} className={tool===id&&!kind?'active':''} onClick={()=>mode(id)}><Icon/></button>)}<i/>
+            <button disabled={!undo.length} title="Undo" onClick={()=>history(true)}><Undo2/></button><button disabled={!redo.length} title="Redo" onClick={()=>history(false)}><Redo2/></button>
+          </div>
+        </div>
+      </>:view==='Schematic'?<Schematic c={c} t={t} f={f} pick={select}/>:<Suspense fallback={<p>Opening editor…</p>}><Code program={program} draft={draft} write={s=>{if(started.current)reset();Draft(s)}} c3={c.board==='c3'} load={()=>input.current?.click()} reset={()=>{reset();const orig=firmware(key,c.board);Program(orig);Draft(orig.source)}} apply={()=>{try{new TeachingC3(draft,()=>{});reset();Program({...program,image:draft,source:draft});Message('Teaching sketch applied.')}catch(e){Message(String(e))}}}/></Suspense>}
+    </section>
+    {right&&<Guide {...{c,t,f,select,selected,edit,lesson,num,inspect,press,progress,running,set,advanced,remove}} tab={Inspect} open={()=>P('notebook')} close={()=>Right(false)}
+      step={id=>{const p=c.parts.find(p=>p.id===id)!;place(p.kind);Moving(id)}} changeLab={()=>{const i=(num+1)%lessons.length;load(lessons[i].key,i)}}/>}
+    <Instruments key={`${key}${c.board}${epoch}`} {...{c,f,t,tab,probe,advanced,big,select}} hash={program.hash} show={n=>{Tab(n);if(n<0)Big(false)}} setProbe={Probe}
+      send={text=>post({type:'send',text})} trigger={pin=>post({type:'trigger',pin})} rc={key==='rc'} pwm={key==='pwm'} expand={()=>{if(tab<0)Tab(0);Big(!big)}}/>
+    <footer>
+      <div className="dropdown"><button onClick={()=>P('board')} title="Select board"><Cpu/>{profile.name}<ChevronDown/></button>
+        {menu('board',(['uno','c3'] as const).map(board=><button key={board} onClick={()=>board===c.board?close():P('migration')}>{profiles[board].name}{board==='c3'?' · Teaching':''}{board===c.board&&<Check/>}</button>))}</div>
+      <span className={'power '+(running?'on':'')}><i/>{running?'Running':f.cycle?'Paused':'Power off'}</span>
+      <span>{profile.engine}</span><button className="footCode" onClick={()=>View('Code')}><FileCode2/>{stale?'Edited · ':''}{program.name}{c.board==='uno'?'.hex':''}</button>
+      <span className="spacer"/><span>{hover||`${c.parts.length} parts · ${c.wires.length} wires`}</span>
+      {running&&<span>{f.rate.toFixed(2)}× actual</span>}
+      <a href={repo} target="_blank" rel="noreferrer">GitHub ↗</a>
+    </footer>
+    {(message||f.error)&&!popup&&<button className="toast" onClick={()=>{Message('');if(f.error)reset()}}>{message||f.error}<X/></button>}
+    {popup==='notebook'&&<Modal wide close={close} title="Lab notebook"><Notebook num={num} start={i=>load(lessons[i].key,i)}/></Modal>}
+    {popup==='project'&&<Modal title="Projects & examples" close={close}><div className="modalBody">
+      <div className="eyebrow">Load a circuit</div>
+      <div className="examples">{Object.entries(examples).map(([k,name])=><button key={k} onClick={()=>load(k as Example)}>{name}{key===k&&<Check/>}</button>)}</div>
+      <button className="action" onClick={()=>load('empty')}>Build it yourself · blank bench</button>
+    </div></Modal>}
+    {popup==='migration'&&<Modal title="Change board" close={close}><div className="modalBody">
+      <p>Open a fresh Button & LED circuit with this mapping:</p>
+      <div className="kv">Uno R3 · 5 V<strong>ESP32-C3 · 3.3 V</strong></div>
+      <div className="kv">D2 / PD2 · button<strong>IO5 / MTDI</strong></div>
+      <div className="kv">D8 / PB0 · lamp<strong>IO4 / MTMS</strong></div>
+      <p>The C3 uses a teaching interpreter with JTAG assumed inactive. No native GPIO, radios, boot straps or addressable RGB control. Uno HEX files cannot run on this target.</p>
+      <button className="run" onClick={migrate}>Load {c.board==='uno'?'C3 teaching model':'Uno firmware'}</button>
+    </div></Modal>}
+    {popup==='connect'&&<Modal title={kind?'Place component':tool==='probe'?'Probe socket':'Connect sockets'} close={close}><form className="modalBody" onSubmit={e=>{e.preventDefault();if(kind||tool==='probe'?socket(entry):connect(entry,dest))close()}}>
+      <datalist id="names">{Object.keys(t.holes).map(k=><option value={k} key={k}/>)}</datalist>
+      <label>Start socket<input list="names" placeholder="D8 or a10" required value={entry} onChange={e=>Entry(e.target.value)}/></label>
+      {!kind&&tool!=='probe'&&<label>End socket<input list="names" placeholder="c10" required value={dest} onChange={e=>Dest(e.target.value)}/></label>}
+      {message&&<p>{message}</p>}<button className="run">{kind?'Place':tool==='probe'?'Measure':'Connect'}</button>
+    </form></Modal>}
+    {popup==='settings'&&<Modal title="Lab settings" close={close}><div className="modalBody">
+      <label>Learning mode<select value={level} onChange={e=>Level(e.target.value)}>{['Guided','Explore','Advanced'].map(k=><option key={k}>{k}</option>)}</select></label>
+      <label><input type="checkbox" checked={bounce} onChange={e=>Bounce(e.target.checked)}/> Contact bounce · 6.36 ms</label>
+      <label><input type="checkbox" checked={nets} onChange={e=>Nets(e.target.checked)}/> Show connected sockets</label>
+      <label><input type="checkbox" checked={high} onChange={e=>High(e.target.checked)}/> Classroom contrast</label>
+      <p>W · wire, R · rotate part, Space · hold button, Home · fit, Esc · cancel. Drag to pan, right-drag to orbit. Edits pause the CPU and discharge capacitors.</p>
+      <button className="action" onClick={con}><Zap/>Connect by name</button>
+      <a href={repo+'/blob/main/capabilities.json'} target="_blank" rel="noreferrer">Model coverage and evidence ↗</a>
+    </div></Modal>}
+    <input hidden type="file" ref={input} accept=".hex" onChange={e=>{const file=e.target.files?.[0];if(file)void importHex(file);e.target.value=''}}/>
+  </main>
+}
+createRoot(document.getElementById('root')!).render(<App/>)

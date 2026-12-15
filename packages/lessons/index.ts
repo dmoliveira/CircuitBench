@@ -1,0 +1,164 @@
+import { type Example } from '../topology/examples'
+export type Lesson = {
+  key: Example
+  name: string
+  level: string
+  question: string
+  test: string
+  why: string
+  change: string
+}
+export const lessons: Lesson[] = [
+  {
+    key: 'button',
+    name: 'Button & LED',
+    level: 'Beginner',
+    question: 'Can you make the LED follow the button?',
+    test: 'Hold the pushbutton. Compare D2, D8 and the LED current, then release it.',
+    why: 'The input is active low: the internal pull-up holds D2 high until the closed button connects it to ground. The sketch then drives D8 high.',
+    change: 'Disconnect W2, run and hold the button again. Where can the current return?',
+  },
+  {
+    key: 'empty',
+    name: 'Hidden metal',
+    level: 'Beginner',
+    question: 'Which holes share a conductor?',
+    test: 'With power off, use the multimeter to compare a10 with e10, then f10. Compare T+2 with T+22.',
+    why: 'Five sockets share a spring clip. The centre trench separates clips; each supply rail also has a deliberate break after column 15.',
+    change: 'Fit a jumper from T+2 to T+22. Repeat the continuity test.',
+  },
+  {
+    key: 'first',
+    name: 'First light',
+    level: 'Beginner',
+    question: 'Which way does current flow?',
+    test: 'Run and select LED1. Record the anode and cathode voltages and current. Check R1 carries the same current.',
+    why: 'The model needs a forward voltage above 2 V. With 1 kΩ and a 10 Ω diode slope, I = (5 − 2) / 1010 A.',
+    change:
+      'Reverse LED1 and repeat. Then restore it and try a 2 kΩ resistor. Predict the ratio before measuring.',
+  },
+  {
+    key: 'open',
+    name: 'Find the fault',
+    level: 'Beginner',
+    question: 'Why is the LED dark when D8 is high?',
+    test: 'Run and hold the switch. Use the probe on a14 and compare it with ground. Check Diagnostics.',
+    why: 'A high voltage can exist without a closed path. The unreferenced cathode floats and current is zero.',
+    change:
+      'Connect GND to a14. Check that the LED now responds. Compare with the reversed LED example.',
+  },
+  {
+    key: 'divider',
+    name: 'Voltage divider',
+    level: 'Intermediate',
+    question: 'What happens at the midpoint?',
+    test: 'Read A0 with the multimeter. Compare the result with 5 × R2 / (R1 + R2). Check the ADC reading in Serial.',
+    why: 'Equal resistors split 5 V equally. The ideal voltage probe draws no current. The 10-bit ADC maps the midpoint to about 512.',
+    change:
+      'Add a 10 kΩ resistor between i14 and i20 or open Loaded divider. Explain the new value with parallel resistance.',
+  },
+  {
+    key: 'loaded',
+    name: 'Load the divider',
+    level: 'Intermediate',
+    question: 'Will a load change the reading?',
+    test: 'Measure A0. Inspect R1, R2 and R3 and sum the two branch currents.',
+    why: 'Two 10 kΩ paths to ground act like 5 kΩ. A0 falls to 5 / 3 V, and Kirchhoff’s current law still holds.',
+    change: 'Remove R3 and measure the source current again. How would a real meter change the reading?',
+  },
+  {
+    key: 'pot',
+    name: 'Analogue input',
+    level: 'Intermediate',
+    question: 'Can you predict the ADC code?',
+    test: 'Select RV1 and change the wiper. Compare A0 with the codes in the Serial monitor.',
+    why: 'The two track segments change in opposite directions. The Uno ADC uses a nominal 5 V reference and 1024 bins, limited to 1023.',
+    change: 'Wire 10 kΩ from g14 to g20. Observe the change in the response at 50%.',
+  },
+  {
+    key: 'bounce',
+    name: 'Contact bounce',
+    level: 'Intermediate',
+    question: 'Can one press become many?',
+    test: 'Arm a rising trigger on D8. Run, then hold the button. Inspect the edges at 1 ms/div and compare serial lines.',
+    why: 'The contact alternates six times over 6.36 ms. The sketch polls without debouncing. The UART can lag the actual signal.',
+    change: 'Load Debounced button and repeat with the same motion. Try a short pulse.',
+  },
+  {
+    key: 'debounce',
+    name: 'Debounced button',
+    level: 'Intermediate',
+    question: 'What does clean switching cost?',
+    test: 'Hold for longer than 30 ms, then release. Measure the delay between the last D2 transition and the D8 edge.',
+    why: 'The program waits for a stable level for 20 ms. A pulse shorter than that may disappear completely.',
+    change:
+      'Compare event counts for the clean and noisy contact. Change the debounce interval locally and rebuild.',
+  },
+  {
+    key: 'blink',
+    name: 'Time without delay',
+    level: 'Intermediate',
+    question: 'How long is one complete cycle?',
+    test: 'Run and use the scope cursors to measure the time between two rising D8 edges.',
+    why: 'The loop checks millis() without blocking. Each 400 ms interval changes the state, so one full cycle takes about 800 ms.',
+    change:
+      'Rewrite the interval and rebuild. How would you keep polling a second input in the same loop?',
+  },
+  {
+    key: 'pwm',
+    name: 'Pulse-width modulation',
+    level: 'Advanced',
+    question: 'Can you dim an LED without lowering the supply?',
+    test: 'Select RV1, vary the wiper, then pause. Measure D9 high time and period at 1 ms/div.',
+    why: 'Timer1 switches the output. Relative light follows integrated current, but the scope shows instantaneous voltage. Duty is high time divided by period.',
+    change: 'Test 0%, 25%, 50% and 100%. Compare the endpoints with midrange operation.',
+  },
+  {
+    key: 'rc',
+    name: 'RC time constant',
+    level: 'Advanced',
+    question: 'When will A0 reach 63.2%?',
+    test: 'Run the 1 kΩ / 1 µF network. Use the capture from t = 0 and read A0 at 1 ms.',
+    why: 'V(t) = 5(1 − exp(−t/RC)). At τ = RC = 1 ms, the closed form is 3.160603 V. Backward Euler with a 10 µs step underestimates it.',
+    change:
+      'Double C1, reset, then measure again. Compare V(τ) with the analytic solution and export your trace.',
+  },
+  {
+    key: 'serial',
+    name: 'Echo a packet',
+    level: 'Intermediate',
+    question: 'Which bytes actually arrived?',
+    test: 'Run and open the Serial monitor. Send hello and switch between text and hexadecimal.',
+    why: 'The actual Echo sketch reads the receive buffer and writes each byte back. The monitor timestamps byte callbacks, not wire edges.',
+    change: 'Compare LF with CRLF. At nominal 9600 baud, ten symbol times take about 1.042 ms.',
+  },
+  {
+    key: 'light',
+    name: 'Light sensor',
+    level: 'Intermediate',
+    question: 'What changes in bright light?',
+    test: 'Select LDR1 and adjust illuminance. Compare A0 and the serial ADC code.',
+    why: 'This generic photoresistor follows R = 10 kΩ × (lux / 10)⁻⁰·⁷. More light reduces the upper resistance and raises the output.',
+    change: 'Change the lower resistor. Where is the response most sensitive?',
+  },
+  {
+    key: 'heat',
+    name: 'Temperature sensor',
+    level: 'Advanced',
+    question: 'How linear is the thermometer?',
+    test: 'Select NTC1. Record readings at 0, 25 and 50 °C. Compare the equal temperature steps.',
+    why: 'R = R₂₅ exp[3950(1/T − 1/298.15)], with kelvin temperatures. This teaching model excludes self-heating and thermal lag.',
+    change:
+      'Infer R from A0. Invert the exponential and compare your estimate with the applied temperature.',
+  },
+  {
+    key: 'button',
+    name: 'Board migration',
+    level: 'Advanced',
+    question: 'What changes at 3.3 volts?',
+    test: 'Record a clean Uno press, then choose ESP32-C3 from the board selector. Review the new pin roles and repeat.',
+    why: 'The C3 teaching interpreter uses IO5 and IO4. The lower high level reduces forward current. This demonstrates a concept, not native GPIO timing.',
+    change:
+      'Calculate the resistance needed to restore the old LED current. Compare with the measured teaching result.',
+  },
+]
