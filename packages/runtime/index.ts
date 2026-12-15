@@ -269,13 +269,14 @@ export class Lab {
           if (this.cap && at > this.time) this.resolve(at, false, true)
           adc.settled()
         }
-        // A control change logged while paused follows the CPU boundary
-        // (including any sample already held there). Replay in that order.
+        // Paused changes follow the CPU boundary (including a sample already
+        // held there). Keep their individual electrical states in log order,
+        // even if several switches were flipped at the very same tick.
         while (this.events.length && this.events[0].cycle <= at) {
           const e = this.events.shift()!
           this.apply(e.id, e.value)
+          this.resolve()
         }
-        if (at >= edge) this.resolve()
         if (trigger && crossed(trigger.edge, before[trigger.pin], this.reading.logic[trigger.pin]))
           return true
         if (++changes > 50000)

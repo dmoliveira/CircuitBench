@@ -12,6 +12,7 @@ import {
   Minimize2,
   NotebookPen,
   SquareTerminal,
+  Waypoints,
   TriangleAlert,
   Clock3,
 } from 'lucide-react'
@@ -37,6 +38,7 @@ import { current } from './Guide'
 import { Meter, type MeterProps } from './Meter'
 import { initialMonitor, Serial, SerialDetails } from './Serial'
 import { Adc } from './Adc'
+import { Spi, useSpi } from './Spi'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
@@ -48,6 +50,7 @@ const tabs = [
   ['Multimeter', Gauge],
   ['Diagnostics', TriangleAlert],
   ['ADC samples', Cpu],
+  ['SPI decoder', Waypoints],
 ] as const
 type Props = {
   f: Frame
@@ -100,12 +103,14 @@ export function Instruments({
     [detail, setDetail] = useState<{ cycle: number; window: Window }>(),
     [saved, V] = useState<Frame>(),
     [refs, Refs] = useState(preset?.probes?.map((p) => p[1]) ?? ['GND', 'GND']),
-    [additional, Additional] = useState(() =>
-      t.headers
-        .map(({ id }) => id)
-        .filter((s) => /^(D\d|IO\d)/.test(s) && s !== input && s !== output)
-        .sort((x, y) => Number(t.used.has(y)) - Number(t.used.has(x)))
-        .slice(0, 6),
+    [additional, Additional] = useState(
+      () =>
+        preset?.logic ??
+        t.headers
+          .map(({ id }) => id)
+          .filter((s) => /^(D\d|IO\d)/.test(s) && s !== input && s !== output)
+          .sort((x, y) => Number(t.used.has(y)) - Number(t.used.has(x)))
+          .slice(0, 6),
     )
   const pins = channels(t)
   const digital = tab === 2
@@ -156,9 +161,38 @@ export function Instruments({
   }, [logged])
   const { meter, paths } = multimeter
   const adcTab = tab === 5
+  const spiTab = tab === 6
+  const spi = useSpi(f, spiTab)
+  const spiSamples = spi.word?.samples
+  const spiCursor =
+    f.paused && spiSamples
+      ? locateEvent(f.trace, f.cycle, spiSamples[preset?.anchored ? 7 : 0].cycle, 0.05, preset?.anchored)
+      : undefined
+  function markSpi() {
+    if (!spiSamples || !spiCursor) return
+    const { clock, select, mosi, miso } = spi.config
+    if (armed && b !== select) trigger()
+    A(clock)
+    B(select)
+    const rest = [...new Set([...additional, a, b, ...pins])].filter(
+      (pin) => ![clock, select, mosi, miso].includes(pin),
+    )
+    Additional([mosi, miso, ...rest.slice(0, 4)])
+    const view = windowAt(f.cycle, spiCursor.scale * 160000, preset?.anchored)
+    const word = cursorWindow(
+      view,
+      [spiSamples[0].cycle - view.start, spiSamples[7].cycle - view.start],
+      f.trace[0].cycle,
+    )
+    S(spiCursor.scale)
+    setDetail(word ? { cycle: f.cycle, window: word } : undefined)
+    setMarks([spiSamples[spi.bit].cycle - view.start])
+    show(2)
+  }
   const sample = adcTab ? conversion(f, adcIndex) : undefined
   const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
-  const loggable = adcTab || tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+  const loggable =
+    adcTab || spiTab || tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
   const serialReading =
     tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
   const timing = tab === 1 && monitor.view === 'Timing'
@@ -169,7 +203,10 @@ export function Instruments({
       : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (adcTab) {
+    if (spiTab) {
+      if (!spi.note) return
+      logReading(spi.note)
+    } else if (adcTab) {
       if (!sample) return
       logReading(adcNote(sample))
     } else if (tab === 1) {
@@ -191,7 +228,7 @@ export function Instruments({
       <div className="trayNav">
         <div className="trayTabs">
           {tabs.map(([name, Icon], i) =>
-            i === 5 && c.board !== 'uno' ? null : (
+            i >= 5 && c.board !== 'uno' ? null : (
               <button
                 key={name}
                 title={name}
@@ -201,7 +238,7 @@ export function Instruments({
                 className={tab === i ? 'active' : ''}
               >
                 <Icon />
-                <span>{i === 5 ? 'ADC' : name}</span>
+                <span>{i === 5 ? 'ADC' : i === 6 ? 'SPI' : name}</span>
                 {i === 4 && f.reading.faults.length > 0 && <em>{f.reading.faults.length}</em>}
               </button>
             ),
@@ -220,7 +257,12 @@ export function Instruments({
                   : 'Add reading to lab notes'
               }
               onClick={log}
-              disabled={noCurrent || (tab === 1 && !serialReading) || (adcTab && !sample)}
+              disabled={
+                noCurrent ||
+                (tab === 1 && !serialReading) ||
+                (adcTab && !sample) ||
+                (spiTab && !spi.note)
+              }
             >
               {logged ? <Check /> : <NotebookPen />}
               <span aria-live="polite">{logged ? 'Logged' : 'Log reading'}</span>
@@ -401,7 +443,9 @@ export function Instruments({
               </p>
             </div>
           )}
-          {adcTab ? (
+          {spiTab ? (
+            <Spi f={f} pins={pins} state={spi} mark={spiCursor ? markSpi : undefined} />
+          ) : adcTab ? (
             <Adc
               f={f}
               selected={adcIndex}

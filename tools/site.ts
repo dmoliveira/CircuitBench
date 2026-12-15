@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM filters, RC timing, a Wheatstone bridge and UART frames. Use a virtual meter, scope and serial monitor.">
+<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM filters, a Wheatstone bridge, UART frames and SPI decoding. Use a virtual meter and scope.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -252,6 +252,50 @@ if stats:
     print("Captured A1 to ground: mean %.6f V, Vpp %.6f V, RMS %.6f V" % stats)
 else:
     print("Pause lab 23, mark one period with T and export circuitbench.json beside this notebook.")`,
+  `import csv, itertools, pathlib
+
+# A shift register has no numeric bit-order setting. It moves one place
+# per sample edge. Only the controller assigns weights to those places.
+def shift(tx, lsb, preload=0x96):
+    register = preload
+    for byte in tx:
+        reply = 0
+        for i in range(8):
+            bit = i if lsb else 7-i
+            reply |= (register >> 7) << bit
+            register = ((register << 1) & 255) | ((byte >> bit) & 1)
+        yield reply
+
+for lsb in [False, True]:
+    print("LSB" if lsb else "MSB", "first:", *(f"{v:02X}" for v in shift([0xA6,0x3D,0], lsb)))
+
+def analyse_spi(rows):
+    for start, group in itertools.groupby(rows, key=lambda r:r["select_tick"]):
+        samples = list(group)
+        first = samples[0]
+        print("CS at tick", start, "mode", first["mode"], first["order"], "first")
+        problems = sorted({s["status"] for s in samples if s["status"] != "ok"})
+        if problems:
+            print(*problems)
+            continue
+        # Reassemble both directions from individual bits, ignoring hex columns.
+        def words(field):
+            return [sum(int(s[field]) << int(s["bit"]) for s in samples[i:i+8])
+                    for i in range(0,len(samples),8)]
+        tx, rx = words("mosi_bit"), words("miso_bit")
+        ticks = [int(s["sample_tick"]) for s in samples]
+        delays = [(b-a)/16 for a,b in zip(ticks, ticks[1:])]
+        print("MOSI/MISO", *(f"{a:02X}/{b:02X}" for a,b in zip(tx,rx)))
+        print("Matches CB8 with preload 96:", rx == list(shift(tx,first["order"]=="LSB")))
+        if delays:
+            print("Sample spacing (µs):", min(delays), "to", max(delays))
+
+path = pathlib.Path("spi.csv")
+if path.exists():
+    with path.open(newline="") as file:
+        analyse_spi(csv.DictReader(file))
+else:
+    print("Export lab 24 SPI CSV as spi.csv beside this notebook. Repeat with W4 removed.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

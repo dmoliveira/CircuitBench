@@ -11,9 +11,11 @@ export type Lesson = {
   change: string
   serial?: boolean
   adc?: boolean
+  spi?: boolean
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
     probes?: [[string, string], [string, string]]
+    logic?: string[]
     msPerDiv?: number
     anchored?: boolean
     channel?: 0 | 1
@@ -294,6 +296,27 @@ export const lessons: Lesson[] = [
       ],
       channel: 0,
       msPerDiv: 1,
+    },
+  },
+  {
+    key: 'shift',
+    name: 'SPI shift register',
+    level: 'Advanced',
+    spi: true,
+    question: 'Why does the reply arrive one byte late?',
+    predict: 'The Uno sends A6, 3D, 00 in hex. Which byte leaves the CB8 first if it starts with 96?',
+    test: 'In Guided mode, step 1 ms. In SPI, compare MOSI (out) with MISO (back). Select byte 2 and tap a bit. Log it, then Show on logic to see the sampled edge. Return to SPI and try mode 1 on the same recording.',
+    why: 'D10 selects the chip. On each sample edge the CB8 stores one incoming bit and the Uno reads one outgoing bit. After eight clocks the preload has left and the first sent byte is ready to come back.',
+    change:
+      'DS1.1 selects the second edge, DS1.2 makes the clock idle high. Close both, run, pause and choose Latest in mode 3. Close S1 and repeat with LSB first. Why does only 96 change?',
+    scope: {
+      probes: [
+        ['D13', 'GND'],
+        ['D10', 'GND'],
+      ],
+      logic: ['D11', 'D12', 'D2', 'D3', 'D4', 'e18'],
+      channel: 0,
+      msPerDiv: 0.1,
     },
   },
 ]

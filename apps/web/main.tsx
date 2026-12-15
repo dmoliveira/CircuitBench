@@ -136,6 +136,7 @@ function frameView(c: Circuit, name = 'Top view') {
 const narrow = () => innerWidth < 1000
 function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === key)
+  if (lesson?.spi && board === 'uno') return 6
   if (lesson?.adc && board === 'uno') return 5
   return lesson?.serial ? 1 : lesson?.meter ? 3 : 0
 }

@@ -3,11 +3,49 @@ import { readFileSync } from 'node:fs'
 import { compile, component } from '../packages/topology'
 import { example } from '../packages/topology/examples'
 import { Lab } from '../packages/runtime'
+import { pack, unpack } from '../packages/schema/project'
 import { resistance } from '../packages/electrical'
 import { decodeSpi, spiCsv, unoSpi } from '../packages/instruments/spi'
 
 const hex = readFileSync('fixtures/firmware/ShiftLab.hex', 'utf8')
 const line = (lab: Lab) => String.fromCharCode(...lab.serial.map(({ byte }) => byte))
+
+test('archived switch changes at one tick replay in order and the CB8 holds its mode until the next select', async () => {
+  const circuit = example('shift')
+  const original = new Lab(circuit, hex)
+  original.advance(4200)
+  const tick = original.cpu.cycles
+  expect(original.frame().registers?.U1.selected).toBe(true)
+  original.contact('DS1', 1)
+  original.contact('DS1', 2)
+  original.contact('S1', 1)
+  original.advance(500000)
+  expect(line(original)).toBe('Mode 0 MSB RX 96 A6 3D\r\nMode 3 LSB RX 69 A6 3D\r\n')
+  const saved = await pack({
+    schema: 2,
+    key: 'shift',
+    lesson: 23,
+    circuit,
+    image: hex,
+    source: readFileSync('fixtures/firmware/ShiftLab/ShiftLab.ino', 'utf8'),
+    end: original.cpu.cycles,
+    events: original.log,
+  })
+  const restored = await unpack(saved)
+  const replay = new Lab(restored.circuit, restored.image)
+  replay.events = restored.events.slice()
+  replay.advance(restored.end)
+  expect(
+    replay.trace.filter((t) => t.cycle === tick).map(({ bits }) => [bits.D2, bits.D3, bits.D4]),
+  ).toEqual([
+    [0, 1, 1],
+    [0, 0, 1],
+    [0, 0, 0],
+  ])
+  expect(replay.trace).toEqual(original.trace)
+  expect(replay.serial).toEqual(original.serial)
+  expect(replay.frame().registers).toEqual(original.frame().registers)
+})
 
 test('wire decoding reacts to the chosen sample edge and channel, independently of the sketch', () => {
   const lab = new Lab(example('shift'), hex)

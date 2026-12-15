@@ -329,6 +329,76 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .terminal input{flex:1}
 .terminal form input,.terminal form select{font-size:12px;padding:5px}
 .pendingBytes,.serialGap{color:var(--gold);font-size:11px}
+.spiInstrument{container:spi/inline-size;display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:6px;flex:1;min-width:0;overflow:auto;padding:8px 15px;color:var(--muted);font:500 11px/1.45 var(--mono)}
+.spiInstrument strong{font-weight:500;color:#f7f6e9}
+.spiBar,.spiStatus,.spiPanels{width:min(100%,1270px);flex-shrink:0}
+.spiBar,.spiStatus,.spiStamp,.spiWords,.spiWires label{display:flex;align-items:center;gap:6px}
+.spiInstrument button,.spiInstrument select{color:#e3eae7;font:500 11px 'Inter Variable',sans-serif;padding:5px 7px;gap:4px;border-radius:5px}
+.spiInstrument select{background:#252f32;border:1px solid #394549;min-width:0}
+.spiInstrument svg:not(.spiWave){width:15px;height:15px}
+.spiBar strong{font-size:13px;color:var(--gold);padding-right:5px}
+.spiBar button,.spiStamp button{background:#263e3b;color:var(--mint)}
+.spiMode{padding-left:6px}
+.spiPanels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(314px,1fr);gap:12px;min-height:128px;flex:1 0 128px;max-height:330px}
+.spiCapture,.spiData{display:grid;gap:5px;padding:5px 8px;background:#131b1d;border:1px solid #344649;border-radius:8px;min-width:0}
+.spiCapture{grid-template-columns:auto minmax(0,1fr)}
+.spiWires{display:grid;grid-template-rows:repeat(4,1fr)}
+.spiWires label{justify-content:space-between}
+.spiWires select{font-family:var(--mono);width:56px;background:#1b2729;height:24px;padding:1px 3px}
+.spiWave{width:100%;height:100%;min-height:0;cursor:crosshair;touch-action:manipulation}
+.spiEmpty{display:flex;justify-content:center;flex-direction:column;gap:6px;padding:0 12px;font:400 12px/1.45 'Inter Variable',sans-serif}
+.spiEmpty strong{font-size:13px}
+.spiData{grid-template-columns:100%;align-content:center}
+.spiWords{overflow-x:auto;padding:1px;gap:5px}
+.spiData b{font-weight:500}
+.spiData b:first-of-type{color:#8be6c1}
+.spiData b:last-of-type{color:#e798bc}
+.spiWords button,.spiBits button{font:500 13px/1.25 var(--mono);background:#1f2a2c;color:var(--muted);padding:3px 6px;flex:1}
+.spiWords button[aria-pressed=true],.spiBits button[aria-pressed=true]{background:#3e3629;box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+.spiWords button:hover,.spiBits button:hover{background:#303e41}
+.spiBits{display:grid;grid-template-columns:39px repeat(8,1fr);gap:3px}
+.spiBits>*{display:flex;flex-direction:column;justify-content:center;line-height:16px}
+.spiBits button{padding:2px;gap:0}
+.spiBits small{font-size:10px}
+.spiStamp,.spiStatus{justify-content:space-between;flex-wrap:wrap;gap:2px 5px}
+.spiStatus .fault{white-space:normal;font:inherit}
+.spiStamp{font-size:10.5px}
+main.expanded .spiBits button{padding-block:6px;gap:3px;font-size:15px}
+main.expanded .spiWords button{font-size:15px;padding-block:6px}
+main.expanded .spiData{gap:9px}
+@container spi (max-width:770px){
+  .spiMode{display:none}
+  .spiPanels{gap:6px}
+}
+@container spi (max-width:658px){
+  .spiPanels{grid-template-columns:100%;min-height:250px;grid-template-rows:1fr auto}
+  .spiBar{justify-content:space-between;flex-wrap:wrap;gap:4px}
+  .spiBar .spacer{display:none}
+  .spiStatus{font-size:10px}
+  .spiInstrument select,.spiInstrument button{padding-inline:4px}
+  .spiStamp{font-size:10px}
+  .spiEmpty{padding:4px 6px;font-size:11px}
+  .spiWires select{width:49px}
+}
+@container spi (max-width:478px){
+  .spiPanels{min-height:230px;gap:4px}
+  .spiCapture,.spiData{padding:3px 6px}
+  .spiBar strong{font-size:11px;padding:0}
+  .spiBar select[aria-label="SPI transfer"]{flex:1 0 70%}
+  .spiBar button{flex:1}
+  .spiStatus span:last-child:not(:only-child){display:none}
+  .spiBar select,.spiStamp button{font-size:10.5px}
+  .spiBits{gap:2px}
+}
+@media(min-height:601px){
+  main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(253px,30vh,335px)}
+  main.expanded:has(.spiInstrument){--b:max(320px,47vh)}
+  @media(max-width:690px){
+    main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(365px,46vh,420px)}
+    main.expanded:has(.spiInstrument){--b:max(457px,56vh)}
+    .spiInstrument{padding:5px 8px;gap:4px}
+  }
+}
 .adcInstrument{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 18px 10px;container:adc/inline-size;color:var(--muted);font:500 11px/1.4 var(--mono)}
 .adcInstrument:not(:has(.adcTransfer)){justify-content:safe center}
 .adcInstrument button{font:500 11px 'Inter Variable',sans-serif;padding:5px 7px;gap:4px}
@@ -614,6 +684,19 @@ dialog.wide{width:min(875px,96vw)}
 }
 @media(max-height:600px){main{--b:41px}.viewportBase{flex-direction:row}.zoom{position:static}.panelTabs{height:42px}.viewRow{top:6px}.viewportBase{bottom:6px}main.expanded{--b:48vh}}
 @media(max-height:600px){
+  main.expanded:has(.spiInstrument){--b:41px}
+  main.expanded:has(.spiInstrument) .workspace{visibility:hidden}
+  main.expanded .tray:has(.spiInstrument){grid-row:2 / 4}
+  .spiInstrument{padding:3px 6px;gap:3px}
+  @container spi (min-width:520px){
+    .spiPanels{grid-template-columns:minmax(0,1fr) minmax(273px,1fr);grid-template-rows:auto;min-height:115px}
+    .spiData,.spiCapture{padding:3px 5px;gap:2px}
+    .spiWires label{font-size:10px;gap:2px}
+    .spiWires select{width:48px;height:22px}
+    main.expanded .spiData{gap:2px}
+    main.expanded .spiBits button,main.expanded .spiWords button{padding-block:2px;gap:0;font-size:13px}
+    .spiStamp button{font-size:10px}
+  }
   main.expanded:has(.scope){--b:41px}
   main.expanded:has(.scope) .workspace{visibility:hidden}
   main.expanded .tray:has(.scope){grid-row:2 / 4}
