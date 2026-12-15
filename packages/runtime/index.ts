@@ -26,7 +26,7 @@ export type Frame = {
   paused?: boolean
   samples: Inputs
   log: Stimulus[]
-  replayable:boolean
+  replayable: boolean
 }
 export const emptyFrame: Frame = {
   cycle: 0,
@@ -41,8 +41,8 @@ export const emptyFrame: Frame = {
   rate: 0,
   gap: false,
   samples: {},
-  log:[],
-  replayable:true,
+  log: [],
+  replayable: true,
 }
 export const ps = (cycle: number) => String(BigInt(cycle) * 62500n)
 export class Lab {
@@ -56,8 +56,8 @@ export class Lab {
   trace: Sample[] = []
   serial: Byte[] = []
   events: Stimulus[] = []
-  log:Stimulus[]=[]
-  replayable=true
+  log: Stimulus[] = []
+  replayable = true
   gap = false
   cap = false
   deadline = Infinity
@@ -78,17 +78,27 @@ export class Lab {
     this.edit(c)
   }
   edit(c: Circuit) {
-    if(this.cpu.cycles)this.replayable=false
+    if (this.cpu.cycles) this.replayable = false
+    const previous = this.c
     this.c = c
     this.topology = compile(c)
     this.cap = c.parts.some((p) => p.kind === 'capacitor')
     this.deadline = this.cap ? this.cpu.cycles + 160 : Infinity
     // A topology change discharges stored energy; editing never rewinds the CPU.
     this.history = {}
-    this.inputs = Object.fromEntries(c.parts.filter(p=>p.setting!==undefined).map(p=>[p.id,p.setting!]))
+    // Moving a dial or a latched switch does not change its physical setting.
+    // Momentary contacts release when lifted and removed devices lose their state.
+    const inputs: Inputs = {}
+    for (const p of c.parts) {
+      const prior = previous.parts.find((x) => x.id === p.id && x.kind === p.kind)
+      if (p.kind !== 'button' && prior && prior.setting === p.setting && this.inputs[p.id] !== undefined)
+        inputs[p.id] = this.inputs[p.id]
+      else if (p.setting !== undefined) inputs[p.id] = p.setting
+    }
+    this.inputs = inputs
     this.events = []
     this.energy = {}
-    this.lastFrame=this.time=this.cpu.cycles
+    this.lastFrame = this.time = this.cpu.cycles
     this.resolve()
   }
   integrate(to: number) {
@@ -113,9 +123,12 @@ export class Lab {
     if (
       !last ||
       Object.keys(values).some((k) => {
-        const x=values[k], prior=last.values[k]
-        return r.logic[k]!==last.bits[k] || (typeof x==='number'&&typeof prior==='number'?
-          Math.abs(x-prior)>1e-9:x!==prior)
+        const x = values[k],
+          prior = last.values[k]
+        return (
+          r.logic[k] !== last.bits[k] ||
+          (typeof x === 'number' && typeof prior === 'number' ? Math.abs(x - prior) > 1e-9 : x !== prior)
+        )
       })
     ) {
       this.trace.push({ cycle: this.time, values, bits: r.logic })
@@ -127,18 +140,18 @@ export class Lab {
   }
   set(id: string, value: number, bounce = false) {
     this.events = this.events.filter((e) => e.id !== id)
-    if(this.cap&&this.cpu.cycles>this.time)this.resolve((this.cpu.cycles-this.time)/16e6)
-    this.apply(id,value)
+    if (this.cap && this.cpu.cycles > this.time) this.resolve((this.cpu.cycles - this.time) / 16e6)
+    this.apply(id, value)
     if (bounce)
       for (const [i, us] of [450, 960, 1830, 3400, 4720, 6360].entries())
         this.events.push({ id, value: i % 2 ? value : 1 - value, cycle: this.cpu.cycles + us * 16 })
     this.events.sort((a, b) => a.cycle - b.cycle)
     this.resolve()
   }
-  private apply(id:string,value:number){
-    this.inputs[id]=value
-    if(this.log.length<4096)this.log.push({cycle:this.cpu.cycles,id,value})
-    else this.replayable=false
+  private apply(id: string, value: number) {
+    this.inputs[id] = value
+    if (this.log.length < 4096) this.log.push({ cycle: this.cpu.cycles, id, value })
+    else this.replayable = false
   }
   advance(until: number, trigger?: string) {
     let changes = 0
@@ -149,20 +162,20 @@ export class Lab {
       const at = cpu.cycles
       if (cpu.dirty || at >= this.deadline || at >= edge) {
         const was = trigger && this.reading.logic[trigger]
-        if (this.cap&&at>this.time) {
+        if (this.cap && at > this.time) {
           // Integrate with the previous drives before applying the new edge.
           const dirty = cpu.dirty
           cpu.dirty = false
-          if(at>=this.deadline){
-            this.resolve((this.deadline-this.time)/16e6,this.deadline)
-            this.deadline+=160
+          if (at >= this.deadline) {
+            this.resolve((this.deadline - this.time) / 16e6, this.deadline)
+            this.deadline += 160
           }
-          if((dirty||at>=edge)&&at>this.time)this.resolve((at-this.time)/16e6)
+          if ((dirty || at >= edge) && at > this.time) this.resolve((at - this.time) / 16e6)
           cpu.dirty = dirty
         }
         while (this.events.length && this.events[0].cycle <= at) {
           const e = this.events.shift()!
-          this.apply(e.id,e.value)
+          this.apply(e.id, e.value)
         }
         if (cpu.dirty || at >= edge) this.resolve()
         if (trigger && was === 0 && this.reading.logic[trigger] === 1) return true
@@ -201,8 +214,8 @@ export class Lab {
       rate: 0,
       gap: this.gap,
       samples: this.cpu.samples,
-      log:this.log,
-      replayable:this.replayable,
+      log: this.log,
+      replayable: this.replayable,
     }
   }
   get output() {

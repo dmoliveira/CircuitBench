@@ -136,6 +136,47 @@ test('Shift brings both switch jumpers and the entire move undoes as one edit', 
   expect(await centre(p, ground)).toEqual(oldGround)
 })
 
+test('a dial keeps its full lead spacing, voltage and board placement across save and reopen', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=7')
+  const dial = 'circle[data-id=RV1]'
+  await p.locator(dial).click()
+  await p.locator('.run').click()
+  await p.getByLabel('Wiper').fill('75')
+  await expect(p.locator('.readouts')).toContainText('3.75')
+  const start = await grab(p, dial)
+  await p.mouse.move(start.x, start.y - 12, { steps: 3 })
+  await p.mouse.up()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await expect(p.locator('.inspector .kv span')).toHaveText(['1 · g8', 'W · g14', '3 · g20'])
+  // The moved dial covers the centre; grab the bare right side of the channel.
+  const board = await centre(p, '[data-board=breadboard]')
+  await p.mouse.move(board.x + 120, board.y)
+  await p.mouse.down()
+  await p.mouse.move(board.x + 190, board.y - 54, { steps: 4 })
+  await expect(p.locator('.carried')).toContainText('Wires stay connected')
+  await p.mouse.up()
+  await p.getByTitle('Home view').click()
+  const framed = await centre(p, '[data-board=breadboard]')
+  expect(framed.y).toBeLessThan(board.y - 15)
+  await p.getByTitle('Projects and examples').click()
+  await p.getByText('Save in browser', { exact: true }).click()
+  await expect(p.locator('.toast')).toContainText('Saved')
+  await p.reload()
+  await p.getByTitle('Projects and examples').click()
+  await p.getByText('Open saved bench', { exact: true }).click()
+  await expect(p.locator('.toast')).toContainText('Project opened')
+  expect(await centre(p, '[data-board=breadboard]')).toEqual(framed)
+  await p.getByTitle('Camera view').click()
+  await p.getByText('Breadboard', { exact: true }).click()
+  await p.locator(dial).click()
+  await expect(p.locator('.inspector .kv span')).toHaveText(['1 · g8', 'W · g14', '3 · g20'])
+  await expect(p.getByLabel('Wiper')).toHaveValue('75')
+  await p.locator('.run').click()
+  await expect(p.locator('.readouts')).toContainText('3.75')
+})
+
 test.describe('touch precision', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('pinch over a part changes the camera only; one finger shows both leads and seats the part', async ({

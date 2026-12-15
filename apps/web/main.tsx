@@ -44,6 +44,7 @@ import {
 } from '../../packages/topology'
 import { footprint, followPlugs } from '../../packages/topology/placement'
 import { centre } from '../../packages/scene/models'
+import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
 import { emptyFrame, type Frame } from '../../packages/runtime'
@@ -79,6 +80,31 @@ const cameras = {
   Oblique: { ...home, tilt: 34, turn: 17, zoom: 0.93 },
   'Board macro': { ...home, tilt: 24, zoom: 1.73, dx: 250 },
   Breadboard: { ...home, zoom: 1.68, dx: -266 },
+}
+function frameView(c: Circuit, name = 'Top view') {
+  const viewport = document.querySelector('.workspace')!
+  const w = viewport.clientWidth,
+    h = viewport.clientHeight
+  const v = cameras[name as keyof typeof cameras]
+  if (!c.layout) return { ...v, dx: (v.dx * w) / 850 }
+  const [tx, ty] = c.layout.controller ?? [0, 0]
+  const [bx, by] = c.layout.breadboard ?? [0, 0]
+  const controller = name === 'Board macro',
+    bread = name === 'Breadboard'
+  const left = Math.min(tx - (c.board === 'uno' ? 86 : 59), bx + 3)
+  const right = Math.max(tx - (c.board === 'uno' ? 11 : 30), bx + 89)
+  const focusX = controller ? tx - 46 : bread ? bx + 46 : (left + right) / 2
+  const focusY = controller ? ty : bread ? by : (ty + by) / 2
+  // Home should recover a saved layout even if the boards were rearranged
+  // while zoomed out. Macro presets track their respective boards.
+  const scale = project(w, h, home).scale
+  const zoom =
+    controller || bread
+      ? v.zoom
+      : Math.min(v.zoom, w / (scale * (right - left + 18)), h / (scale * (Math.abs(ty - by) + 104)))
+  const next = { ...v, zoom, dx: 0, dy: 0 }
+  const pixel = project(w, h, next).xy([focusX, focusY, 5])
+  return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
 const initialUrl = new URL(location.href)
@@ -166,7 +192,7 @@ function App() {
   const [hover, Hover] = useState(''),
     [tab, Tab] = useState(0),
     [big, Big] = useState(false),
-    [probe, Probe] = useState('D2')
+    [probe, Probe] = useState(t.used.has('A0') ? 'A0' : profiles[c.board].input)
   const [progress, Progress] = useState(0),
     [message, Message] = useState(''),
     [moving, Moving] = useState('')
@@ -439,8 +465,8 @@ function App() {
     const prog = firmware(k, next.board)
     Program(prog)
     Draft(prog.source)
-    Probe(profiles[next.board].input)
-    move(home)
+    Probe(next.wires.some((w) => w.pins.includes('A0')) ? 'A0' : profiles[next.board].input)
+    move(frameView(next))
     View('Bench')
     Tab(k === 'serial' ? 1 : k === 'empty' ? 3 : 0)
     Bounce(k === 'bounce' || k === 'debounce')
@@ -490,7 +516,16 @@ function App() {
         schema: 1,
         key,
         lesson: num,
-        circuit: c,
+        circuit: capture
+          ? c
+          : {
+              ...c,
+              parts: c.parts.map((p) =>
+                p.kind !== 'button' && f.inputs[p.id] !== undefined
+                  ? { ...p, setting: f.inputs[p.id] }
+                  : p,
+              ),
+            },
         image: program.image,
         source: draft,
         end: capture?.end ?? 0,
@@ -578,7 +613,7 @@ function App() {
         )
       } else if (e.key === 'Delete' || e.key === 'Backspace') remove()
       else if (e.code === 'KeyW') place('wire')
-      else if (e.code === 'Home') move(home)
+      else if (e.code === 'Home') move(frameView(c))
     }
     window.addEventListener('keydown', keys)
     window.addEventListener('keyup', keys)
@@ -589,6 +624,9 @@ function App() {
   })
   const close = () => P(null)
   const cameraName =
+    Object.entries(cameras).find(
+      ([, x]) => x.tilt === camera.tilt && x.turn === camera.turn && x.zoom === camera.zoom,
+    )?.[0] ??
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
   const lesson = lessons[num]
@@ -736,14 +774,11 @@ function App() {
                 </button>
                 {menu(
                   'view',
-                  Object.entries(cameras).map(([name, v]) => (
+                  Object.keys(cameras).map((name) => (
                     <button
                       key={name}
                       onClick={() => {
-                        move({
-                          ...v,
-                          dx: (v.dx * document.querySelector('.workspace')!.clientWidth) / 850,
-                        })
+                        move(frameView(c, name))
                         close()
                       }}
                     >
@@ -834,7 +869,7 @@ function App() {
                 >
                   <Plus />
                 </button>
-                <button title="Home view" onClick={() => move(home)}>
+                <button title="Home view" onClick={() => move(frameView(c))}>
                   <Scan />
                 </button>
               </div>

@@ -8,11 +8,11 @@ import { example } from '../packages/topology/examples'
 import manifest from '../fixtures/firmware/manifest.json'
 const image = (s = 'ButtonLamp') => read(`fixtures/firmware/${s}.hex`, 'utf8')
 const text = (lab: Lab) => String.fromCharCode(...lab.serial.map((b) => b.byte))
-test('the running ReadA0 image preserves the fixed RC sample grid and the first time constant',()=>{
-  const lab=new Lab(example('rc'),image('ReadA0'))
+test('the running ReadA0 image preserves the fixed RC sample grid and the first time constant', () => {
+  const lab = new Lab(example('rc'), image('ReadA0'))
   lab.advance(16000)
   expect(lab.time).toBe(16000)
-  expect(lab.reading.volts.A0).toBeCloseTo(3.151444,5)
+  expect(lab.reading.volts.A0).toBeCloseTo(3.151444, 5)
   lab.advance(800000)
   expect(lab.trace.length).toBeLessThan(2048)
   expect(lab.trace[0].cycle).toBe(0)
@@ -82,4 +82,16 @@ test('ADC ramp and PWM edges are supplied by the Dial sketch', () => {
   const rise = lab.trace.filter((s, i, a) => s.bits.D9 === 1 && a[i - 1]?.bits.D9 === 0)
   expect(rise.length).toBeGreaterThan(20)
   expect(Math.abs(rise[3].cycle - rise[2].cycle - 32640)).toBeLessThan(10)
+})
+test('reseating a live potentiometer on equivalent clips preserves its wiper voltage', () => {
+  const c = example('pot')
+  const lab = new Lab(c, image('ReadA0'))
+  lab.advance(32000)
+  lab.set('RV1', 75)
+  expect(lab.reading.volts.A0).toBeCloseTo(3.75, 4)
+  lab.edit({ ...c, parts: [{ ...c.parts[0], pins: ['g8', 'g14', 'g20'] }] })
+  expect(lab.reading.volts.A0).toBeCloseTo(3.75, 4)
+  lab.edit({ ...c, parts: [] })
+  lab.edit(c)
+  expect(lab.reading.volts.A0).toBeCloseTo(2.5, 4)
 })
