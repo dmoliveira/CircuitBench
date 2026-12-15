@@ -1,0 +1,30 @@
+import { test, expect } from 'vitest'
+import { begin, commit, travel, maxEdits } from '../packages/topology/history'
+import { example } from '../packages/topology/examples'
+
+test('only the last 500 committed moves survive, round-trip in order and branch after an edit', () => {
+  const c = example('button')
+  let state = begin(c)
+  for (let i = 1; i <= 520; i++) state = commit(state, { ...c, layout: { breadboard: [i / 10, 0] } })
+  expect(state.undo).toHaveLength(500)
+  // A local save halfway through a session keeps both stacks and structural sharing.
+  for (let i = 519; i >= 20; i--) {
+    if (i === 271) state = structuredClone(state)
+    state = travel(state, true)
+    expect(state.current.layout?.breadboard).toEqual([i / 10, 0])
+  }
+  expect(travel(state, true)).toBe(state)
+  expect(state.redo).toHaveLength(maxEdits)
+  for (let i = 21; i <= 520; i++) {
+    const previous = state.current
+    state = travel(state, false)
+    expect(state.current.parts).toBe(previous.parts)
+    expect(state.current.wires).toBe(previous.wires)
+    expect(state.current.layout?.breadboard).toEqual([i / 10, 0])
+  }
+  expect(travel(state, false)).toBe(state)
+  state = travel(state, true)
+  const branch = commit(state, example('open'))
+  expect(branch.redo).toHaveLength(0)
+  expect(travel(branch, true).current).toBe(state.current)
+})

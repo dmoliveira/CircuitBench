@@ -304,6 +304,7 @@ export default function Bench(props: Props) {
           'Backspace',
           'KeyW',
           'KeyZ',
+          'KeyY',
           'ArrowLeft',
           'ArrowRight',
           'ArrowUp',

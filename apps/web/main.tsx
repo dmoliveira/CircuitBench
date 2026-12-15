@@ -43,6 +43,7 @@ import {
   type Part,
 } from '../../packages/topology'
 import { footprint, followPlugs } from '../../packages/topology/placement'
+import { begin, commit, travel, type Timeline } from '../../packages/topology/history'
 import { centre } from '../../packages/scene/models'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
@@ -164,15 +165,14 @@ function Modal({
 function App() {
   const [num, number] = useState(firstLab),
     [key, setKey] = useState<Example>(lessons[firstLab].key)
-  const [c, C] = useState(() => example(key)),
-    t = useMemo(() => compile(c), [c])
+  const [timeline, Timeline] = useState(() => begin(example(key)))
+  const { current: c, undo, redo } = timeline
+  const t = useMemo(() => compile(c), [c])
   const [program, Program] = useState(() => firmware(key, c.board)),
     [draft, Draft] = useState(program.source)
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
     [speed, Speed] = useState(1)
-  const [undo, Undo] = useState<Circuit[]>([]),
-    [redo, Redo] = useState<Circuit[]>([])
   const [camera, move] = useState(home),
     [view, View] = useState('Bench'),
     [tool, Tool] = useState<Tool>('select')
@@ -326,16 +326,17 @@ function App() {
     Moving('')
     Bends([])
   }
-  function edit(next: Circuit, history = true) {
+  function edit(next: Circuit) {
+    if (next === c || JSON.stringify(next) === JSON.stringify(c)) return true
+    return applyTimeline(commit(timeline, next))
+  }
+  function applyTimeline(state: Timeline) {
+    const next = state.current
     try {
       compile(next)
     } catch (e) {
       Message(String(e))
       return false
-    }
-    if (history) {
-      Undo((x) => [...x.slice(-79), c])
-      Redo([])
     }
     // A board translation is purely mechanical. Do not reset a running
     // experiment, discharge its capacitors or invalidate replay.
@@ -346,18 +347,13 @@ function App() {
       }
       Record(undefined)
     }
-    C(next)
+    Timeline(state)
     mode('select')
     return true
   }
   function history(back: boolean) {
-    const stack = back ? undo : redo
-    if (!stack.length) return
-    if (edit(stack.at(-1)!, false)) {
-      ;(back ? Undo : Redo)(stack.slice(0, -1))
-      ;(back ? Redo : Undo)((s) => [...s, c])
-      select('')
-    }
+    const next = travel(timeline, back)
+    if (next !== timeline && applyTimeline(next)) select('')
   }
   function remove() {
     if (!c.parts.some((p) => p.id === selected) && !c.wires.some((w) => w.id === selected)) return
@@ -457,9 +453,7 @@ function App() {
     select('')
     P(null)
     setKey(k)
-    C(next)
-    Undo([])
-    Redo([])
+    Timeline(begin(next))
     number(Math.max(0, i))
     Record(undefined)
     const prog = firmware(k, next.board)
@@ -594,11 +588,12 @@ function App() {
         e.preventDefault()
         if (!e.repeat) press(button.id, e.type === 'keydown')
       }
-      if (e.type === 'keyup' || e.repeat) return
-      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
+      if (e.type === 'keyup') return
+      if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyZ' || e.code === 'KeyY')) {
         e.preventDefault()
-        history(!e.shiftKey)
-      } else if (e.key === 'Escape') {
+        history(e.code === 'KeyZ' && !e.shiftKey)
+      } else if (e.repeat) return
+      else if (e.key === 'Escape') {
         mode('select')
         select('')
       } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) {
@@ -886,11 +881,27 @@ function App() {
                   </button>
                 ))}
                 <i />
-                <button disabled={!undo.length} title="Undo" onClick={() => history(true)}>
+                <button
+                  disabled={!undo.length}
+                  title="Undo"
+                  aria-label="Undo"
+                  aria-keyshortcuts="Control+z Meta+z"
+                  aria-description={`${undo.length} edits available`}
+                  onClick={() => history(true)}
+                >
                   <Undo2 />
+                  {undo.length > 0 && <small aria-hidden>{undo.length}</small>}
                 </button>
-                <button disabled={!redo.length} title="Redo" onClick={() => history(false)}>
+                <button
+                  disabled={!redo.length}
+                  title="Redo"
+                  aria-label="Redo"
+                  aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z"
+                  aria-description={`${redo.length} edits available`}
+                  onClick={() => history(false)}
+                >
                   <Redo2 />
+                  {redo.length > 0 && <small aria-hidden>{redo.length}</small>}
                 </button>
               </div>
             </div>
@@ -1212,7 +1223,8 @@ function App() {
             </p>
             <p>
               Arrows · nudge selection, W · wire, R · rotate part, Space · hold button, Home · fit, Esc ·
-              cancel. Circuit edits pause the CPU and discharge capacitors.
+              cancel. Ctrl/⌘ Z · undo, Ctrl/⌘ Shift Z · redo (500 edits). Circuit edits pause the CPU and
+              discharge capacitors.
             </p>
             <button className="action" onClick={con}>
               <Zap />

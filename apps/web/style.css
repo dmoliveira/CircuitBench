@@ -114,6 +114,8 @@ polyline.pick:hover{fill:none;stroke:#f8b65333}
 .dock{gap:3px;padding:5px 6px;box-shadow:0 6px 16px #11181a4d}
 .dock button{height:35px;width:36px;color:#c4cccc}
 .dock button svg{width:18px;height:18px}
+.dock button{position:relative}
+.dock button small{position:absolute;bottom:-2px;right:0;background:#243537;border-radius:4px;color:var(--mint);font:600 10px/13px var(--mono);min-width:12px;padding:0 2px}
 .dock i{height:22px;border-right:1px solid #3b4548;margin:0 4px}
 .zoom{position:absolute;left:0;gap:0;font:500 11px var(--mono);padding:2px 3px;color:#d0d8d9}
 .zoom span{min-width:36px;text-align:center}
