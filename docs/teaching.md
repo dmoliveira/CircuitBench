@@ -71,6 +71,8 @@ See the [measurement rules and limits](models.md#button-and-led-check). This sho
 
 **Modify.** Test an edited sketch with **Code**, rebuild locally or import an application HEX, then **Replays → Use my circuit and HEX**. Fit one pushbutton on D2 and measure D8. Try to reject case 03 while detecting both presses in 04. Check both the event count and the response time. For 05, propose a counterexample to the claim “20 counts always means 20 ms.”
 
+**Check the implementation.** Tap **Check** in Debounce. Aim for one D8 response per sustained change, 18.4–21 ms after the final reversal, and no light during the short tap. **Replay here** runs a specific case on your wiring. For a design comparison, change both `millis()` calls to `micros()` and the threshold to `20000UL`. Rebuild, rerun the check and compare the spread of the eight delays. Does the new sketch still pass? [Why this window?](models.md#debounce-check)
+
 <details>
 <summary>Instructor key · both edges count</summary>
 
@@ -85,6 +87,8 @@ See the [measurement rules and limits](models.md#button-and-led-check). This sho
 Case 02: #7 is at tick 821,761. D8 follows **133 ticks (8.3125 µs)** later in lab 08 and **326,815 ticks (20.4259375 ms)** later in lab 09. From the first contact the latter delay is about 26.79 ms. With 0, 0.5, 1 and 2 ms ideal holds, the prediction changes 14, 10, 6 and 2 times. A 50 ms hold misses the entire press.
 
 Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` values span 20 and 19 counts respectively. The loop changes D8 after 19.237 ms on the first press and leaves it low on the second. The continuous filter accepts both at 19.5 ms and neither at 20 ms. Recompiling can change polling phase; compare your own capture with the [two-emulator record](../evidence/README.md#cycle-23--contact-timing).
+
+**Check results.** The raw lab 08 sketch passes 0/4; the supplied lab 09 sketch passes 4/4. With the return removed, lab 09 passes only the dark short tap. In a build using `micros()` all four pass, with delays of 20.00925–20.014125 ms. The supplied `millis()` build spans 19.04475–20.4259375 ms. The different implementations can meet the same observable requirement.
 
 ![Timing plot of two equal pulses with millis readings 28 to 48 and 89 to 108](images/debounce.webp)
 

@@ -71,6 +71,8 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 2. [Lab 09 · Run the same switch with debounce](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook). D8 changes just **twice**. Select #7 and tap **Logic** to measure the cost.
 3. Try **05 Phase test**. Both presses last 19.5 ms. The Arduino sketch responds to one. Change **Ideal hold** from 20 to 19.5 ms. Can any fixed hold reproduce both decisions?
 
+**Try your own debounce algorithm.** Import an Uno HEX in either lab and tap **Check**. Four fresh runs test the timing and the current through your LED. **Replay here** opens a case on your bench. Export **Check JSON** to compare the delay from first contact with the delay after the switch settles.
+
 [Test your own HEX](docs/projects.md#share-a-switch-timing-experiment) · [Instructor practical](docs/teaching.md#switch-timing-practical) · [Compare AVR8js with simavr](evidence/#cycle-23--contact-timing)
 
 ## ⏱️ Can three clockwise clicks look like one backwards?

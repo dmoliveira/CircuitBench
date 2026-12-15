@@ -141,7 +141,7 @@ else:
     print("Low-going changes during a single noisy press (µs):", offsets[::2])
     print("For the hold sweep, export Debounce → CSV from 02 Bounce beside this notebook.")`,
   `# Lab 09 · Compare the measured output and the continuous-time prediction.
-import csv, pathlib
+import csv, json, pathlib
 
 def contact_delays(rows):
     widths = {}
@@ -173,7 +173,32 @@ if path.exists():
         contact_delays(rows)
 else:
     print("For 05 Phase test, export Debounce → CSV beside this notebook.")
-    print("A 19.5 ms pulse spans", round(19.5*16000), "ticks. How often does millis() change?")`,
+    print("A 19.5 ms pulse spans", round(19.5*16000), "ticks. How often does millis() change?")
+
+# Debounce → Check → Check JSON. A noisy press has two time origins:
+# first contact (what the user feels) and final contact (the filter delay).
+report = pathlib.Path("CircuitBench-debounce-check.json")
+if report.exists():
+    result = json.loads(report.read_text())
+    if result.get("schema") != "circuitbench.debounce-check/1":
+        raise ValueError("Choose the debounce check report from lab 08 or 09.")
+    per_ms = result["clockHz"]/1000
+    print("HEX SHA-256:", result["hexSha256"])
+    print("Window (ms):", result["delayWindow"])
+    for run in result["attempts"]:
+        print(run["name"], "·", len(run["contacts"]), "contact changes tested ·", run.get("issue","passed"))
+        if "unexpected" in run:
+            e = run["unexpected"]
+            print("  Unexpected D8", e["output"], "at", e["tick"], "ticks; LED current (A):", e["amps"])
+        for e in run["changes"]:
+            if "response" in e:
+                total = (e["response"]-e["applied"])/per_ms
+                delay = (e["response"]-e["settled"])/per_ms
+                print(f'  {e["ms"]} ms: {total:.5f} ms total, {delay:.5f} ms after settling, {e["amps"]*1000:.3f} mA')
+        if run["goal"] == "reject" and "issue" not in run:
+            print(f'  Lamp stayed dark through {run["end"]/per_ms:g} ms.')
+else:
+    print("Optional: put CircuitBench-debounce-check.json here to compare first and final contact delays.")`,
   'print("Expected frequency (Hz):", 1/.8)',
   `# Phase-correct PWM: Timer1 counts up to 255, then down again at F_CPU/64.
 period_ms = 1000 * 510 * 64 / 16e6

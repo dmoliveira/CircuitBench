@@ -387,6 +387,14 @@ node_modules/.bin/tsx tools/contacts.ts
 node tools/contacts-chart.mjs
 ```
 
+### Testing other debounce algorithms
+
+The [four-pattern worker](../packages/lessons/checkLamp.ts) shares deadlines with 01–04. Its [tests](../tests/checkLamp.test.ts) compare every applied input, measured D8 change, LED current at that edge and end tick against the independent classroom replay path. The original fast-response check returned byte-identical reports over 18 matched cold boots: `button`, `open` and `reverse` with `ButtonLamp`, `Debounce` and the timer-only control.
+
+For a sensitivity check, copy [Debounce.ino](../fixtures/firmware/Debounce/Debounce.ino) into a matching sketch folder for each threshold. Change only `>= 20`. Build for `arduino:avr:uno` with the [pinned toolchain](../tools/firmware.py), then import the application HEX into [lab 09](https://dmoliveira.github.io/CircuitBench/?lab=9) and tap **Check**. The 20-count rebuild was byte-identical to the shipped image. Passes for thresholds **5, 17, 19, 20, 21, 23 and 40** were respectively **0, 1, 3, 4, 3, 1 and 1** out of four patterns. Case 04 caught the 19-count build at 18.02125 ms; the 21-count build missed the 21 ms deadline in case 02.
+
+Changing both calls to `micros()` and the threshold to `20000UL` passed 4/4, with eight delays spanning 20.00925–20.014125 ms. In a separate negative control, inserting `if (millis() == 148) {digitalWrite(8, HIGH); digitalWrite(8, LOW);}` after the input read introduced extra edges. Cases 01, 02 and 04 failed at ticks 2,377,424, 2,377,394 and 2,377,445. Case 03 ended before the injected disturbance. These finite observations do not guarantee behaviour outside the tested windows.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

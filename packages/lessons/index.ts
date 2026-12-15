@@ -124,7 +124,7 @@ export const lessons: Lesson[] = [
         '02 Bounce: D2 falls four times during one press. Including release, D8 changes 14 times in lab 08 but only twice in lab 09.',
     },
     change:
-      'Change Ideal hold from 0 to 0.5, 1 and 2 ms. Does D8 change? Run 02 in lab 09 to test a different sketch on the same contacts.',
+      'Change Ideal hold from 0 to 0.5, 1 and 2 ms. Does D8 change? Tap Check to test your sketch on four patterns. Compare with lab 09.',
     scope: { msPerDiv: 1, channel: 0 },
   },
   {
@@ -143,7 +143,7 @@ export const lessons: Lesson[] = [
         '05 Phase test: the sketch records 28 → 48 and 89 → 108. Both presses last 19.5 ms, but only the first spans 20 counts. D8 rises after 19.237 ms.',
     },
     change:
-      'In 05, compare #1 and #3. Change Ideal hold to 19.5 ms and back to 20 ms. Is there any one fixed hold time that reproduces both decisions?',
+      'In 05, compare #1 and #3 with Ideal hold at 19.5 and 20 ms. Can a fixed hold reproduce both decisions? Tap Check to test your own sketch on cases 01–04.',
     scope: { msPerDiv: 5 },
   },
   {

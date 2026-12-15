@@ -21,6 +21,8 @@ Open [Lab 09](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook) and rep
 
 By default each classroom replay opens a fresh example. To keep your own wiring and application in lab 08 or 09, open **Replays**, select **Use my circuit and HEX**, then choose a pattern. It starts the current application from reset with the sole pushbutton released, preserving your undo/redo history and replacing the previous recording. Save the old recording first if you need both.
 
+**Check** runs cases 01–04 on separate copies. Close the result to resume with the original recording, or choose **Replay here** to replace it with a specific run. **Log check** appends the tested HEX fingerprint, measurements and feedback to this worksheet. **Check JSON** saves `CircuitBench-debounce-check.json`. Place it beside the [Python workbook](CircuitBench.ipynb) and run lab 09 to compare the full response time with the delay after the last contact change. [Report fields](models.md#debounce-check).
+
 ### Share a missed click
 
 Start [04 Alias](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook). In **Interrupts**, choose the third change and **Log reading**. Export `.cbench` before rewiring. On a second device import it and choose **Replay from reset · 12 events**. It runs the three clicks for 60 ms, including the switch setting and the initial angle. Compare `P -4 I 12` with the two lamps. The six notebook cases work offline after the app is cached.
