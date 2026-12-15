@@ -18,6 +18,7 @@ export const examples = {
   serial: 'Serial echo',
   mixer: 'RGB colour mixer',
   switches: 'Switch divider',
+  driver: 'Measure a GPIO driver',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -28,7 +29,7 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
-  if (key === 'mixer') {
+  if (key === 'mixer' || key === 'driver') {
     c.parts = [
       part('DS1', 'dip', 0.1, 'e4', 'f4', 'e7', 'f7'),
       part('S1', 'toggle', 0.1, 'e12', 'f12'),

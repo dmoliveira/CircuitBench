@@ -74,6 +74,29 @@ test('a falling contact and a rising firmware output each stop once, and all eig
   await expect(page.locator('.trigger')).toContainText('D8 trigger')
 })
 
+test('the GPIO driver lesson recovers the unrounded output resistance from two differential probes', async ({
+  page,
+}) => {
+  await page.goto('./?lab=19')
+  await page.locator('.run').click()
+  await page.getByRole('switch', { name: 'DS1 switch 1 on bench' }).click()
+  await expect(page.locator('.readouts')).toContainText('2.899')
+  await page.locator('.run').click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  await page.locator('.scopeGrid').press('End')
+  await expect(page.locator('.cursor')).toContainText('b15−b21 2.899 V')
+  await expect(page.locator('.cursor')).toContainText('5V−D8 0.072 V')
+  const trace = JSON.parse(await download(page, 'Export trace JSON'))
+  const values = trace.signals.at(-1).values
+  const [v1, v2] = trace.scope.probes.map(
+    (p: { pin: string; reference: string }) => values[p.pin] - values[p.reference],
+  )
+  expect((1000 * v2) / v1).toBeCloseTo(25, 9)
+  await page.getByLabel('Channel 1', { exact: true }).selectOption('b21')
+  await page.getByLabel('Channel 1 reference').selectOption('b15')
+  await expect(page.locator('.cursor')).toContainText('b21−b15 -2.899 V')
+})
+
 test.describe('touch oscilloscope', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test('a 1 ms RC step has a readable endpoint and no invented future voltage', async ({ page }) => {

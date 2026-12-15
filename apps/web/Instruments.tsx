@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import type { Frame, Trigger } from '../../packages/runtime'
+import type { Lesson } from '../../packages/lessons'
 import { channels, vcd, capture, windowAt, type Probe } from '../../packages/instruments'
 import { potential } from '../../packages/electrical'
 import { download } from './firmware'
@@ -44,8 +45,7 @@ type Props = {
   advanced: boolean
   big: boolean
   expand: () => void
-  rc: boolean
-  pwm: boolean
+  preset?: Lesson['scope']
   select: (p: string) => void
 }
 
@@ -64,25 +64,24 @@ export function Instruments({
   advanced,
   big,
   expand,
-  rc,
-  pwm,
+  preset,
   select,
 }: Props) {
   const profile = profiles[c.board],
     analogue = c.board === 'uno' && t.used.has('A0')
-  const input = analogue ? 'A0' : profile.input,
-    output = pwm ? 'D9' : analogue ? '5V' : profile.output
+  const input = preset?.probes?.[0][0] ?? (analogue ? 'A0' : profile.input),
+    output = preset?.probes?.[1][0] ?? (analogue ? '5V' : profile.output)
   const [a, A] = useState(input),
     [b, B] = useState(output),
     [ref, R] = useState('GND'),
-    [scale, S] = useState(rc ? 0.5 : pwm ? 1 : 100)
+    [scale, S] = useState(preset?.msPerDiv ?? 100)
   const [hex, H] = useState(false),
     [line, L] = useState(''),
     [newline, N] = useState('\n'),
     [edge, Edge] = useState<Trigger['edge']>('rising')
   const [cursor, U] = useState<number[]>([]),
     [saved, V] = useState<Frame>(),
-    [refs, Refs] = useState(['GND', 'GND']),
+    [refs, Refs] = useState(preset?.probes?.map((p) => p[1]) ?? ['GND', 'GND']),
     [additional, Additional] = useState(() =>
       t.headers
         .map(({ id }) => id)
@@ -92,7 +91,7 @@ export function Instruments({
     )
   const pins = channels(t)
   const digital = tab === 2
-  const window = windowAt(f.cycle, scale * 160000, rc)
+  const window = windowAt(f.cycle, scale * 160000, preset?.anchored)
   const traces = [a, b, ...additional]
   const probes: Probe[] = digital
     ? traces.map((pin) => ({ pin }))
@@ -165,7 +164,9 @@ export function Instruments({
         <div className="trayBody">
           {(tab === 0 || digital) && (
             <div className="scope">
-              <div className={`channelControls${digital && big ? ' eight' : ''}`}>
+              <div
+                className={`channelControls${digital && big ? ' eight' : ''}${withRefs ? ' differential' : ''}`}
+              >
                 {traces.slice(0, digital && big ? 8 : 2).map((pin, i) => (
                   <div className="scopeChannel" key={i} style={{ color: tones[i] }}>
                     <b>CH{i + 1}</b>
@@ -247,9 +248,9 @@ export function Instruments({
               </div>
               <Scope
                 {...{ f, probes, window, saved }}
-                anchored={rc}
+                anchored={!!preset?.anchored}
                 supply={profile.logic}
-                initialChannel={analogue && !pwm ? 0 : 1}
+                initialChannel={preset?.channel ?? (analogue ? 0 : 1)}
                 cursors={cursor}
                 setCursors={U}
               />

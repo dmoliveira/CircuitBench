@@ -243,7 +243,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
  background-size:10% 25%,10% 25%,2% 6.25%,2% 6.25%}
 .scopeGrid svg,.uncaptured{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .scopeGrid:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.uncaptured{width:auto;background:repeating-linear-gradient(135deg,#8299a012 0 1px,#0d121540 1px 6px);border-left:1px solid #8b9d9f60}
+.uncaptured{width:auto;background:repeating-linear-gradient(135deg,#8299a012 0 1px,#0d121540 1px 6px);border-left:1px solid #8b9d9f60;display:grid;place-items:center;color:var(--muted);font:500 10px var(--mono)}
 .axis,.timeAxis,.cursorTag{font:500 10px var(--mono);color:#a6b6b9;white-space:nowrap}
 .axis{position:absolute;right:calc(100% + 6px);transform:translateY(-50%)}
 .cursorTag{position:absolute;top:-3px;color:#1d282e;background:#edf0ee;border-radius:3px;transform:translateX(-50%);padding:0 3px;pointer-events:none}
@@ -264,8 +264,8 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 @container (max-width:480px){
   .measurements,.cursor{font-size:10px;gap:8px;margin-left:-30px}
   .measurements select,.measurements button,.cursor button{padding:2px 4px;gap:3px}
-  .timeAxis span:not(:first-child,:last-child){display:none}
-  .timeAxis span:nth-child(4):not(:first-child){display:block}
+  .timeAxis span:not(:first-child,:last-child,:nth-child(4)){display:none}
+  .timeAxis span:nth-child(4){display:block}
 }
 @container (max-width:320px){
   .measurements,.cursor{font-size:9px;gap:5px}
@@ -384,6 +384,7 @@ dialog.wide{width:min(875px,96vw)}
 }
 @media(max-width:560px){
   main{--b:215px;grid-template-rows:55px minmax(0,1fr) var(--b) 30px}
+  @media(min-height:601px){main:not(.expanded):not(.collapsed):has(.differential){--b:260px}}
   .parts,.guide{top:55px;bottom:30px;width:min(305px,90vw)}
   .transport select{display:none}.transport button{width:33px}.transport button.run{min-width:78px}
   .rightControls{gap:2px}.rightControls>button{padding:6px}
@@ -397,7 +398,7 @@ dialog.wide{width:min(875px,96vw)}
   .scope{flex-direction:column;gap:10px;padding:9px 12px}
   .channelControls{flex-direction:row;justify-content:flex-start;gap:5px;overflow-x:auto;flex-shrink:0}
   .channelControls label,.scopeChannel{font-size:10px;height:27px;padding:0 5px}.channelControls select{font-size:10px;min-width:42px}.channelControls svg{display:none}
-  main.expanded .channelControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  main.expanded .channelControls,.channelControls.differential{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   main.expanded .channelControls.eight{grid-template-columns:repeat(4,minmax(0,1fr))}
   .channelControls.eight .trigger,.channelControls.eight label{grid-column:span 2}
   .channelControls .scopeChannel{gap:4px}

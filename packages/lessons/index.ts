@@ -7,6 +7,12 @@ export type Lesson = {
   test: string
   why: string
   change: string
+  scope?: {
+    probes?: [[string, string], [string, string]]
+    msPerDiv?: number
+    anchored?: boolean
+    channel?: 0 | 1
+  }
 }
 export const lessons: Lesson[] = [
   {
@@ -80,48 +86,60 @@ export const lessons: Lesson[] = [
     name: 'Contact bounce',
     level: 'Intermediate',
     question: 'Can one press become many?',
-    test: 'Arm a rising trigger on D8. Run, then hold the button. Inspect the edges at 1 ms/div and compare serial lines.',
+    test: 'Expand the scope and arm ↑ D8. Run and hold Space. When the trigger stops the CPU, keep holding Space and step 1 ms seven times. Compare the D2 edges with the serial lines.',
     why: 'The contact alternates six times over 6.36 ms. The sketch polls without debouncing. The UART can lag the actual signal.',
     change: 'Load Debounced button and repeat with the same motion. Try a short pulse.',
+    scope: { msPerDiv: 1, channel: 0 },
   },
   {
     key: 'debounce',
     name: 'Debounced button',
     level: 'Intermediate',
     question: 'What does clean switching cost?',
-    test: 'Hold for longer than 30 ms, then release. Measure the delay between the last D2 transition and the D8 edge.',
+    test: 'Expand the scope and arm ↑ D8. Run and hold the button until the trigger stops the CPU. Measure the delay between the last D2 fall and the D8 rise.',
     why: 'The program waits for a stable level for 20 ms. A pulse shorter than that may disappear completely.',
     change:
       'Compare event counts for the clean and noisy contact. Change the debounce interval locally and rebuild.',
+    scope: { msPerDiv: 5 },
   },
   {
     key: 'blink',
     name: 'Time without delay',
     level: 'Intermediate',
     question: 'How long is one complete cycle?',
-    test: 'Run and use the scope cursors to measure the time between two rising D8 edges.',
+    test: 'Run for two seconds. Pause and tap T below the scope to mark two rising D8 edges. Compare the period with High.',
     why: 'The loop checks millis() without blocking. Each 400 ms interval changes the state, so one full cycle takes about 800 ms.',
     change:
       'Rewrite the interval and rebuild. How would you keep polling a second input in the same loop?',
+    scope: { msPerDiv: 200 },
   },
   {
     key: 'pwm',
     name: 'Pulse-width modulation',
     level: 'Advanced',
     question: 'Can you dim an LED without lowering the supply?',
-    test: 'Run and drag the white centre of RV1 to change brightness. Pause and measure D9 high time and period at 1 ms/div.',
+    test: 'Run at 50%. Pause and tap High below the scope. Clear the cursors with × and tap T for one period. Divide the two times, then turn RV1 and repeat.',
     why: 'Timer1 switches the output. Relative light follows integrated current, but the scope shows instantaneous voltage. Duty is high time divided by period.',
     change: 'Test 0%, 25%, 50% and 100%. Compare the endpoints with midrange operation.',
+    scope: {
+      probes: [
+        ['A0', 'GND'],
+        ['D9', 'GND'],
+      ],
+      msPerDiv: 1,
+      channel: 1,
+    },
   },
   {
     key: 'rc',
     name: 'RC time constant',
     level: 'Advanced',
     question: 'When will A0 reach 63.2%?',
-    test: 'Run the 1 kΩ / 1 µF network. Use the capture from t = 0 and read A0 at 1 ms.',
+    test: 'Step 1 ms on the 1 kΩ / 1 µF network. Tap the end of the amber trace, or focus the grid and press End. Record A0. Run to see the rest of the curve.',
     why: 'V(t) = 5(1 − exp(−t/RC)). At τ = RC = 1 ms, the closed form is 3.160603 V. Backward Euler with a 10 µs step underestimates it.',
     change:
       'Double C1, reset, then measure again. Compare V(τ) with the analytic solution and export your trace.',
+    scope: { msPerDiv: 0.5, anchored: true },
   },
   {
     key: 'serial',
@@ -180,5 +198,23 @@ export const lessons: Lesson[] = [
     why: 'R3 pulls A0 down. The switches add 20 kΩ and 10 kΩ paths to 5 V in parallel. For upper conductance G, V = 5G / (G + 1/R3). A 0.1 Ω contact puts the second switch just below half scale: code 511 even though the display rounds to 2.50 V.',
     change:
       'Set R1 to 10 kΩ. Which two switch positions now give the same code? Restore R1 and estimate the narrowest noise margin between adjacent levels.',
+  },
+  {
+    key: 'driver',
+    name: 'Measure a GPIO driver',
+    level: 'Advanced',
+    question: 'Why does a high output fall short of 5 V?',
+    test: 'Run, close DS1.1 and pause when the LED turns red. Tap the right end of the scope traces. CH1 measures across R1 (b15 − b21); CH2 measures 5V − D8. Estimate the output resistance.',
+    why: 'The red current is CH1 / 1 kΩ. That same current flows through the output driver, so its resistance is 1 kΩ × CH2 / CH1. The rounded readings 2.899 V and 0.072 V give 24.84 Ω. The unrounded trace gives 25 Ω.',
+    change:
+      'Set R1 to 2 kΩ and run again. How does the smaller voltage drop affect the estimate? Swap the two CH1 probes to check the sign.',
+    scope: {
+      probes: [
+        ['b15', 'b21'],
+        ['5V', 'D8'],
+      ],
+      channel: 0,
+      msPerDiv: 10,
+    },
   },
 ]

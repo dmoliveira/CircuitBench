@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Learn breadboard wiring, Ohm’s law, RGB LEDs, active-low inputs, ADC, PWM and RC timing through ${lessons.length} guided Arduino electronics experiments.">
+<meta name="description" content="Learn breadboard wiring, Ohm’s law, RGB LEDs and Arduino GPIO. Measure ADC, PWM and RC timing with a virtual oscilloscope in ${lessons.length} guided labs.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -49,7 +49,15 @@ const computations = [
   'edges_us = [0,450,960,1830,3400,4720,6360]\nprint("Raw closing edges:",len(edges_us[::2]))',
   'print("Earliest stable decision (ms):", 6.36 + 20)',
   'print("Expected frequency (Hz):", 1/.8)',
-  'print("Nominal PWM frequency (Hz):", 16e6/(64*510))',
+  `# Phase-correct PWM: Timer1 counts up to 255, then down again at F_CPU/64.
+period_ms = 1000 * 510 * 64 / 16e6
+for w in (0,25,50,75,100):
+    adc = min(1023, int(1024*w/100))
+    compare = adc // 4
+    if compare in (0,255):
+        print(w, "% wiper: steady", "high" if compare else "low")
+    else:
+        print(f"{w}% wiper: {1000/period_ms:.1f} Hz, T {period_ms:.3f} ms, High {period_ms*compare/255:.3f} ms, Duty {100*compare/255:.1f}%")`,
   'import math\nfor n in (50,100,200):\n    v=0\n    for step in range(n): v=(v+5/n)/(1+1/n)\n    print("steps",n,"V(tau)",v,"error mV",1000*(5*(1-math.exp(-1))-v))',
   'print("8N1 frame (ms):", 1000*10/9600)',
   'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
@@ -70,6 +78,13 @@ for switches in range(8):
     print("Minimum separation:",min(b-a for a,b in zip(sorted(codes),sorted(codes)[1:])), "counts")
 switch_codes()
 switch_codes(r1=10000)`,
+  `# Measure the output resistance using two voltage drops, then repeat
+# with the precision of the scope cursor display.
+for r1 in (1000,2000):
+    amps = (5-2)/(r1+25+10)
+    ch1, ch2 = amps*r1, amps*25
+    print(f"R1 {r1} Ω: CH1 {ch1:.3f} V, CH2 {ch2:.3f} V")
+    print(f"Driver: {r1*ch2/ch1:.2f} Ω full precision, {r1*round(ch2,3)/round(ch1,3):.2f} Ω rounded")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -87,12 +102,30 @@ lessons.forEach((l, i) =>
   ),
 )
 cells.push(
-  md('## Analyse a trace\n\nExport trace JSON from the scope. Put the file beside this notebook.'),
+  md(
+    '## Analyse a trace\n\nPause the scope, place a cursor and export trace JSON. Put the file beside this notebook. The following cell uses event times in picoseconds. Each probe reads its last recorded value at or before the cursor, within the capture. Try lab 19 with DS1.1 closed.',
+  ),
   code(`import json, pathlib
 trace=pathlib.Path("circuitbench.json")
 if trace.exists():
-    for row in json.loads(trace.read_text())["signals"][:25]:
-        print(int(row["tPs"])/1e9, "ms", row["values"].get("D8"),"V",row["values"].get("LED1"),"A")`),
+    data = json.loads(trace.read_text())
+    scope = data.get("scope", {})
+    rows = data["signals"]
+    if not scope.get("cursorPs"):
+        for row in rows[:25]:
+            print(int(row["tPs"])/1e9, "ms", row["values"].get("D8"), "V", row["values"].get("LED1"), "A")
+    for stamp in map(int,scope.get("cursorPs",[])):
+        row = next((r for r in reversed(rows) if int(r["tPs"])<=stamp),None)
+        print("Cursor at",stamp/1e9,"ms")
+        if row is None or stamp>int(scope["endPs"]):
+            print("Outside recorded interval")
+            continue
+        for probe in scope["probes"]:
+            pos, neg = probe["pin"], probe["reference"]
+            a, b = row["values"].get(pos), row["values"].get(neg)
+            print(pos,"−",neg,"=", "Z" if a is None or b is None else f"{a-b:.9f} V")
+else:
+    print("Save a scope export as circuitbench.json beside this notebook to inspect it.")`),
 )
 const notebook =
   JSON.stringify(

@@ -132,6 +132,7 @@ function frameView(c: Circuit, name = 'Top view') {
   return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
+const lessonTab = (key: Example) => (key === 'serial' ? 1 : key === 'empty' ? 3 : 0)
 const initialUrl = new URL(location.href)
 const firstLab = Math.max(
   0,
@@ -217,7 +218,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [colour, Colour] = useState('#ffac24'),
     [bends, Bends] = useState<number[][]>([])
   const [hover, Hover] = useState(''),
-    [tab, Tab] = useState(0),
+    [tab, Tab] = useState(lessonTab(key)),
     [big, Big] = useState(false),
     [probe, Probe] = useState(t.used.has('A0') ? 'A0' : profiles[c.board].input)
   const [progress, Progress] = useState(0),
@@ -522,7 +523,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Probe(next.wires.some((w) => w.pins.includes('A0')) ? 'A0' : profiles[next.board].input)
     move(frameView(next))
     View('Bench')
-    Tab(k === 'serial' ? 1 : k === 'empty' ? 3 : 0)
+    Tab(lessonTab(k))
     Bounce(k === 'bounce' || k === 'debounce')
     if (narrow()) {
       Side(false)
@@ -1029,6 +1030,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       </section>
       {right && (
         <Guide
+          key={num}
           {...{
             c,
             t,
@@ -1076,8 +1078,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           Arm(request)
           post({ type: 'trigger', request })
         }}
-        rc={key === 'rc'}
-        pwm={key === 'pwm'}
+        preset={lesson.key === key ? lesson.scope : undefined}
         expand={() => {
           if (tab < 0) Tab(0)
           Big(!big)

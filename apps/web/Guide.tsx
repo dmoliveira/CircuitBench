@@ -78,7 +78,8 @@ export function Guide(props: Props) {
   const button = c.parts.find((p) => p.kind === 'button')
   const profile = profiles[c.board]
   const lamp = c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb')
-  const steps = button
+  const first = button && num === 0
+  const steps = first
     ? [
         ['Run the simulation', 'Power up the board with Run.'],
         ['Press the button', `Hold ${button.id} or the space bar.`],
@@ -143,10 +144,13 @@ export function Guide(props: Props) {
               <strong>{mix(lamp, f.reading).name}</strong>
             </button>
           )}
-          <div className="stepsLabel">Lab steps {button && <span>{progress} / 3</span>}</div>
+          <div className="stepsLabel">Lab steps {first && <span>{progress} / 3</span>}</div>
           {steps.map(([title, sub], i) => (
-            <div key={title} className={`step ${i < progress ? 'done' : i === progress ? 'next' : ''}`}>
-              <span>{i < progress ? <Check /> : i + 1}</span>
+            <div
+              key={title}
+              className={`step ${first && i < progress ? 'done' : i === (first ? progress : 1) ? 'next' : ''}`}
+            >
+              <span>{first && i < progress ? <Check /> : i + 1}</span>
               <div>
                 <b>{title}</b>
                 <p>{sub}</p>
@@ -174,13 +178,21 @@ export function Guide(props: Props) {
             </button>
           )}
           {fault && <div className="fault">{fault}</div>}
-          {(progress > 1 || advanced) && <p className="why">{l.why}</p>}
-          {hint && <p className="why">{l.change}</p>}
+          {((first && progress > 1) || advanced || (!first && hint)) && <p className="why">{l.why}</p>}
+          {first && hint && <p className="why">{l.change}</p>}
           <div className="hintLinks">
-            <button onClick={() => H(!hint)}>
-              <Lightbulb />
-              {hint ? 'Hide challenge' : 'Try a challenge'}
-            </button>
+            {(first || !advanced) && (
+              <button onClick={() => H(!hint)} aria-expanded={hint}>
+                <Lightbulb />
+                {first
+                  ? hint
+                    ? 'Hide challenge'
+                    : 'Try a challenge'
+                  : hint
+                    ? 'Hide explanation'
+                    : 'Explain the result'}
+              </button>
+            )}
             <button title="Next lesson" onClick={props.changeLab}>
               Next
               <ChevronRight />
