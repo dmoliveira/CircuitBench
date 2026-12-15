@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Check, Download, FlaskConical } from 'lucide-react'
+import { BookOpen, Check, Download, FlaskConical, Play } from 'lucide-react'
 import type { Attempt, Change, LampCheck as Result } from '../../packages/lessons/checkLamp'
+import { debounceWindow } from '../../packages/lessons/contacts'
 import type { CheckRequest } from '../../packages/lessons/checkLamp.worker'
 import type { Circuit } from '../../packages/topology'
 import { download, type Program } from './firmware'
@@ -8,12 +9,21 @@ import { format } from './multimeter'
 import { appendReading } from './notes'
 
 function delay(e: Change) {
-  return e.response == null ? '—' : `${(e.response - e.applied) / 16} µs`
+  if (e.response == null) return '—'
+  const ticks = e.response - (e.settled ?? e.applied)
+  return ticks < 16000 ? `${ticks / 16} µs` : `${(ticks / 16000).toFixed(4)} ms`
 }
 function path(a: Attempt) {
+  if (a.goal === 'reject') return 'D8 stayed low · lamp off'
   return ['D8', ...a.through, 'GND'].join(' → ')
 }
-function Pattern({ attempt: a, led }: { attempt: Attempt; led: string }) {
+function unexpected(a: Attempt, led: string) {
+  const e = a.unexpected
+  return e
+    ? `Unexpected D8 ${e.output} · ${led} ${e.amps == null ? 'unknown' : format(e.amps, 'A')}`
+    : ''
+}
+function Pattern({ attempt: a, led, replay }: { attempt: Attempt; led: string; replay?: () => void }) {
   return (
     <section className="pattern">
       <h3>
@@ -40,7 +50,11 @@ function Pattern({ attempt: a, led }: { attempt: Attempt; led: string }) {
                 <td>{e.input}</td>
                 <td>{e.output}</td>
                 <td>{format(e.amps, 'A')}</td>
-                <td title={e.response == null ? undefined : `${e.applied} → ${e.response} ticks`}>
+                <td
+                  title={
+                    e.response == null ? undefined : `${e.settled ?? e.applied} → ${e.response} ticks`
+                  }
+                >
                   {delay(e)}
                 </td>
               </tr>
@@ -49,6 +63,17 @@ function Pattern({ attempt: a, led }: { attempt: Attempt; led: string }) {
         </table>
       )}
       {a.issue ? <p className="retry">{a.issue}</p> : <p className="checkPath">{path(a)}</p>}
+      {a.unexpected && <p className="retry">{unexpected(a, led)}</p>}
+      {replay && (
+        <div className="checkReplay">
+          <span>
+            {a.contacts?.length} contact {a.contacts?.length === 1 ? 'change' : 'changes'} tested
+          </span>
+          <button aria-label={`Replay ${a.name} on my bench`} onClick={replay}>
+            <Play /> Replay here
+          </button>
+        </div>
+      )}
     </section>
   )
 }
@@ -57,10 +82,12 @@ function Results({
   result,
   program,
   lesson,
+  replay,
 }: {
   result: Exclude<Result, { unavailable: string }>
   program: Program
   lesson: number
+  replay?: (i: number) => void
 }) {
   const [logged, setLogged] = useState('')
   const { attempts, button, led } = result
@@ -68,13 +95,14 @@ function Results({
   const summary = `${passed}/${attempts.length} patterns passed`
   const log = () => {
     const note = [
-      `Button & LED check · ${summary} · Uno R3 · 16 MHz`,
+      `${replay ? 'Debounce' : 'Button & LED'} check · ${summary} · Uno R3 · 16 MHz`,
       `HEX SHA-256: ${program.hash}`,
       ...attempts.flatMap((a) => [
         `${a.name}: ${a.issue ?? path(a)}`,
+        ...(a.unexpected ? [unexpected(a, led)] : []),
         ...a.changes.map(
           (e) =>
-            `${e.ms} ms · ${button} ${e.down ? 'press' : 'release'} at ${e.applied} · D2 ${e.input} · D8 ${e.output}${e.response == null ? '' : ` at ${e.response}`} · ${led} ${format(e.amps, 'A')} · delay ${delay(e)}`,
+            `${e.ms} ms · ${button} ${e.down ? 'press' : 'release'} at ${e.applied}${e.settled == null ? '' : `, settled at ${e.settled}`} · D2 ${e.input} · D8 ${e.output}${e.response == null ? '' : ` at ${e.response}`} · ${led} ${format(e.amps, 'A')} · delay ${delay(e)}`,
         ),
       ]),
     ].join('\n')
@@ -85,15 +113,17 @@ function Results({
     )
   }
   function save() {
+    const kind = replay ? 'debounce-check' : 'lamp-check'
     const report = {
-      schema: 'circuitbench.lamp-check/1',
+      schema: `circuitbench.${kind}/1`,
+      delayWindow: replay ? debounceWindow : undefined,
       board: 'uno',
       clockHz: 16000000,
       hexSha256: program.hash,
       passed,
       ...result,
     }
-    download('CircuitBench-lamp-check.json', JSON.stringify(report, null, 2), 'application/json')
+    download(`CircuitBench-${kind}.json`, JSON.stringify(report, null, 2), 'application/json')
   }
   return (
     <>
@@ -106,26 +136,45 @@ function Results({
           Uno R3 · {program.name} · HEX {program.hash.slice(0, 12)}
         </span>
       </div>
-      <p>
-        Two fresh starts with {button} released. A press should pull D2 low, then D8 should rise and
-        light {led}. On release the light should go out.
-      </p>
+      {replay ? (
+        <p>
+          Aim for one D8 edge {debounceWindow.minMs}–{debounceWindow.maxMs} ms after each sustained
+          change on D2. Ignore the short tap. Delay starts at the last contact change. <b>Replay here</b>{' '}
+          restarts your circuit and replaces its recording.
+        </p>
+      ) : (
+        <p>
+          Two fresh starts with {button} released. A press should pull D2 low, then D8 should rise and
+          light {led}. On release the light should go out.
+        </p>
+      )}
       <div className="patterns">
-        {attempts.map((a) => (
-          <Pattern key={a.name} attempt={a} led={led} />
+        {attempts.map((a, i) => (
+          <Pattern key={a.name} attempt={a} led={led} replay={replay && (() => replay(i))} />
         ))}
       </div>
       <details>
         <summary>Timing, current limits and executable</summary>
         <p>
-          Input times are requests from reset. Delay runs from the applied contact change to the measured
-          D8 edge. At 16 MHz, 16 ticks equal 1 µs. A dash means no qualifying edge.
+          Input times are requests from reset. At 16 MHz, 16 ticks equal 1 µs. A dash means no measured
+          response in the test window.
         </p>
+        {replay && (
+          <p>
+            Each pattern starts with {button} released. We check every reversal and watch until 100 ms
+            after the last release request. A failed pattern stops at the first problem. The timing
+            window allows for the Uno clock and polling. The two 19.5 ms presses in 05 depend on clock
+            phase and are for exploration.
+          </p>
+        )}
         <p>
-          D8 must be low by 20 ms and follow each clean contact change within 2 ms, without extra edges.
-          Each press must drive over 1 µA through the LED with a resistor in its path, within the 20 mA
-          teaching range. A separate solve with D8 disconnected must leave the LED dark (≤1 nA), as must
-          a release. The table shows one conducting path per pass.
+          D8 must be low by 20 ms.{' '}
+          {replay
+            ? 'Extra output edges fail the pattern.'
+            : 'It must follow each clean contact change within 2 ms, without extra edges. Delay starts at the applied contact change.'}{' '}
+          Each accepted press must drive over 1 µA through the LED with a resistor in its path, within
+          the 20 mA teaching range. A separate solve with D8 disconnected must leave the LED dark (≤1
+          nA), as must a release. A passing light test shows one conducting path.
         </p>
         <p>
           AVR8js · SHA-256 of the tested HEX: <code>{program.hash}</code>. The check tests the
@@ -154,13 +203,16 @@ export function LampCheck({
   program,
   lesson,
   stale,
+  replay,
 }: {
   circuit: Circuit
   program: Program
   lesson: number
   stale: boolean
+  replay?: (i: number) => void
 }) {
   const [result, setResult] = useState<Result>()
+  const mode = replay ? 'debounce' : 'immediate'
   useEffect(() => {
     if (stale) return
     setResult(undefined)
@@ -182,9 +234,14 @@ export function LampCheck({
     worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data)
     worker.onerror = () =>
       finish({ unavailable: 'Could not load the check. Reconnect and reload the bench.' })
-    worker.postMessage({ circuit, image: program.image, hash: program.hash } satisfies CheckRequest)
+    worker.postMessage({
+      circuit,
+      image: program.image,
+      hash: program.hash,
+      mode,
+    } satisfies CheckRequest)
     return stop
-  }, [circuit, program, stale])
+  }, [circuit, program, stale, mode])
   return (
     <div className="checkSheet">
       {stale ? (
@@ -192,11 +249,13 @@ export function LampCheck({
           Source changed. In Code, rebuild, import a new HEX or restore the example before checking.
         </p>
       ) : !result ? (
-        <p role="status">Running two press patterns on separate copies of your circuit…</p>
+        <p role="status">
+          Running {replay ? 'four' : 'two'} press patterns on separate copies of your circuit…
+        </p>
       ) : 'unavailable' in result ? (
         <p role="status">Check unavailable. {result.unavailable}</p>
       ) : (
-        <Results {...{ result, program, lesson }} />
+        <Results {...{ result, program, lesson, replay }} />
       )}
     </div>
   )

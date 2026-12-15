@@ -508,6 +508,8 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .contactInstrument .spiStatus{font:500 12px/1.4 'Inter Variable',sans-serif;flex-wrap:nowrap}
 .contactInstrument .spiStatus .fault{background:none;margin:0;padding:0}
 .contactInstrument .spiStatus time{color:#d9e1dc}
+.contactInstrument .spiStatus>span{flex:1}
+.contactInstrument .spiStatus button{flex:none}
 .contactRow{display:grid;align-items:center;grid-template-columns:1fr 1.4fr 1fr;gap:4px;font-size:12px}
 .contactRow span:last-child,.contactRow button{justify-self:end}
 .contactRow span:first-of-type{text-align:center;color:#eff1e9}
@@ -800,6 +802,9 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .pattern th span,.pattern thead th{color:var(--muted);font:500 11px var(--mono)}
 .pattern p{margin-top:10px;font-size:12px}
 .pattern .checkPath{font:500 12px/1.5 var(--mono);color:var(--mint)}
+.pattern .checkReplay{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--muted);font:500 11px var(--mono);margin-top:11px}
+.pattern .checkReplay button{background:#263e3b;color:var(--mint);font-size:12px;padding:7px 10px}
+.checkReplay svg{width:13px;height:13px}
 .checkSheet .retry,.pattern h3 .retry{color:#ffca7a}
 .checkSheet summary{font-size:12px;color:#d1dcde}
 .checkSheet details p{font-size:12px;margin-top:6px}

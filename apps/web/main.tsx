@@ -69,7 +69,7 @@ import { centre } from '../../packages/scene/models'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
-import type { Experiment } from '../../packages/lessons/classroom'
+import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { LampTrial } from '../../packages/lessons/lamp'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime'
 import type { Command, WorkerFrame } from '../../packages/runtime/worker'
@@ -855,10 +855,12 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
   const lesson = lessons[num]
+  const checkingContacts = key === 'bounce' || key === 'debounce'
   const checkCircuit =
     c.board === 'uno' &&
     (!trial || trial.choice) &&
-    (key === 'button' ||
+    (checkingContacts ||
+      key === 'button' ||
       key === 'open' ||
       key === 'reverse' ||
       (key === 'empty' && c.parts.some((p) => p.kind === 'button')))
@@ -1413,8 +1415,14 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         </Modal>
       )}
       {popup === 'check' && (
-        <Modal wide close={close} title="Button & LED check">
-          <LampCheck circuit={c} program={program} lesson={num} stale={stale} />
+        <Modal wide close={close} title={checkingContacts ? 'Debounce check' : 'Button & LED check'}>
+          <LampCheck
+            circuit={c}
+            program={program}
+            lesson={num}
+            stale={stale}
+            replay={checkingContacts ? (i) => testContacts(contactClass.experiments[i]) : undefined}
+          />
         </Modal>
       )}
       {popup === 'native' && (

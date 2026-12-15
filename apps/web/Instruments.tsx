@@ -609,6 +609,7 @@ export function Instruments({
               f={f}
               state={contact}
               replays={replays}
+              check={checkCircuit}
               mark={
                 contactCursor
                   ? () => markEdges(['D2', 'D8'], [event.cycle, event.response!], contactCursor.scale)

@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Binary, BookOpen, ChevronLeft, ChevronRight, FileDown, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  Binary,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  FileDown,
+  FlaskConical,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import {
   contactCsv,
   contactNote,
@@ -91,11 +100,13 @@ export function Debounce({
   f,
   state,
   mark,
+  check,
   replays,
 }: {
   f: Frame
   state: ReturnType<typeof useDebounce>
   mark?: () => void
+  check?: () => void
   replays: () => void
 }) {
   const { result, tick, choose, index, edge, zoom, magnify, hold, setHold } = state
@@ -233,7 +244,7 @@ export function Debounce({
       <div className="spiStatus">
         <span className={warning ? 'fault' : ''}>
           {n > 0 && <time>{span / 16000} ms view · </time>}
-          {warning || 'Edge counts · Ideal hold changes only the prediction.'}
+          {warning || 'Ideal hold changes only the prediction.'}
         </span>
         {n > 0 && (
           <button
@@ -242,6 +253,15 @@ export function Debounce({
           >
             {zoom ? <ZoomOut /> : <ZoomIn />}
             {zoom ? 'Fit' : '10 ms'}
+          </button>
+        )}
+        {check && (
+          <button
+            aria-label="Check debounce"
+            title="Check this circuit against four press patterns"
+            onClick={check}
+          >
+            <FlaskConical /> Check
           </button>
         )}
       </div>
