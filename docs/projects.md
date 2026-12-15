@@ -19,7 +19,7 @@ The lab notebook stores one note and a **Reviewed** mark per lesson in this brow
 
 **Undo** (`Ctrl/⌘ Z`) and **Redo** (`Ctrl/⌘ Shift Z` or `Ctrl Y`) move through the most recent 500 circuit edits. The counters on the toolbar show how many are available. Dropping a part with its jumpers counts as one edit. With power off, one slider sweep or one switch flip also counts as one edit. A new edit after Undo starts a branch and clears Redo. Local snapshots and autosaves retain both stacks. The source editor handles its own text undo.
 
-Live control changes are timestamped inputs. A normal **Run** after opening a project uses the last dial, sensor and latching switch settings. Momentary buttons start released. **Replay from reset** uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or sending host serial data during a run invalidates that run's replay. CPU registers, capacitor charge and instrument displays are not restored as a running process.
+Live control changes are timestamped inputs. **Reset and power off** stops the processor, releases momentary buttons and retains the final dial, sensor and latching switch settings. A normal **Run** starts from those positions, including after reopening the project. **Replay from reset** instead uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or sending host serial data during a run invalidates that run's replay. CPU registers, capacitor charge and instrument displays are not restored as a running process.
 
 ## Portable `.cbench` format
 

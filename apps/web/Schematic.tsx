@@ -13,7 +13,7 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
     const net=t.net(k)
     return t.groups[net].find(s=>t.holes[s].header)??net
   }
-  const branches=c.parts.flatMap(p=>paths(p,f.inputs[p.id]).map((path,i)=>({...path,p,i})))
+  const branches=c.parts.flatMap(p=>paths(p,setting(p,f)).map((path,i)=>({...path,p,i})))
   return <div className="schematic">
     <h2>Electrical schematic</h2>
     <p>Matching labels share a conductor. Select a branch or terminal to inspect it.</p>

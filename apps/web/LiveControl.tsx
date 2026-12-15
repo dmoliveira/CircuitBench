@@ -1,5 +1,5 @@
 import { potential } from '../../packages/electrical'
-import type { Frame } from '../../packages/runtime'
+import { inputSetting, type Frame } from '../../packages/runtime'
 import { centre } from '../../packages/scene/models'
 import type { Projection } from '../../packages/scene/view'
 import type { Kind, Part, Topology } from '../../packages/topology'
@@ -32,7 +32,7 @@ const fraction = (r: Range, value: number) =>
   r.logarithmic ? Math.log(value / r.min) / Math.log(r.max / r.min) : (value - r.min) / (r.max - r.min)
 
 export function setting(p: Part, frame: Frame) {
-  return frame.inputs[p.id] ?? p.setting ?? ranges[p.kind]?.initial ?? 0
+  return inputSetting(p, frame) ?? ranges[p.kind]?.initial ?? 0
 }
 
 // Lock the first deliberate direction. A finger can drift across the other

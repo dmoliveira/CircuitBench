@@ -1,5 +1,37 @@
 import { test, expect } from '@playwright/test'
 
+test('powering down keeps the actual DIP contact, the two probe sockets and the replay', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./?lab=18')
+  await page.getByTitle('Multimeter').click()
+  const lcd = page.locator('.lcd')
+  await page.getByLabel('Positive probe').selectOption('e9')
+  await page.getByLabel('Negative probe').selectOption('f9')
+  await expect(lcd).toHaveText('Open')
+  await page.locator('.run').click()
+  await expect(lcd).toHaveText('5.000 V')
+  const pole = page.getByRole('switch', { name: 'DS1.1', exact: true })
+  await pole.click()
+  await expect(lcd).toHaveText('16.667 µV')
+  await page.getByTitle('Swap probes').click()
+  await expect(lcd).toHaveText('-16.667 µV')
+  await page.getByTitle('Reset and power off').click()
+  await expect(page.locator('.power')).toHaveText('Power off')
+  await expect(pole).toBeChecked()
+  await expect(lcd).toHaveText('0.100 Ω')
+  await expect(page.getByTitle('Undo')).toBeDisabled()
+  await expect(page.locator('.saveState')).toHaveText('Saved locally')
+  await page.reload()
+  await expect(pole).toBeChecked()
+  await page.getByTitle('Projects and examples').click()
+  await page.getByRole('button', { name: /Replay from reset · 1 event/ }).click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  await expect(pole).toBeChecked()
+  await expect(page.locator('.readouts')).toContainText('1.67')
+})
+
 test('a power-off check follows physical holes and a jumper across the split rail', async ({ page }) => {
   await page.goto('./?lab=2')
   const lcd = page.locator('.lcd')

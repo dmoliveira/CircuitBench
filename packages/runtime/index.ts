@@ -1,6 +1,6 @@
 import { Uno } from '../board-uno'
 import { TeachingC3 } from '../board-c3'
-import { type Circuit, compile, profiles, switchSetting } from '../topology'
+import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import {
   blank,
   solve,
@@ -58,6 +58,9 @@ export const emptyFrame: Frame = {
   replayable: true,
 }
 export const ps = (cycle: number) => String(BigInt(cycle) * 62500n)
+// During replay the recovered draft can already contain a control's final
+// setting. Only the worker knows its position at the displayed instant.
+export const inputSetting = (p: Part, f: Frame) => (f.cycle ? f.inputs[p.id] : p.setting)
 export class Lab {
   cpu: Uno | TeachingC3
   c: Circuit

@@ -12,7 +12,7 @@ import {
   type Layout,
 } from '../topology'
 import { breadSkin, pcbSkin, label, glowTexture } from './textures'
-import type { Frame } from '../runtime'
+import { inputSetting, type Frame } from '../runtime'
 
 const silver = '#b7c2c3',
   black = '#1b2024',
@@ -509,7 +509,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
     const slot = k.box(x, y, 13.04, 4.2, 0.62, 0.12, black)
     const dot = k.disk(x, y, 13.06, 0.43, 0.12, '#b32e13')
     update.push((f) => {
-      const a = bearing(f.inputs[p.id] ?? p.setting ?? 50)
+      const a = bearing(inputSetting(p, f) ?? 50)
       slot.rotation.z = a
       dot.position.set(x + 2.67 * Math.cos(a), -y + 2.67 * Math.sin(a), 13.06)
     })
@@ -534,7 +534,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
           slider.add(grip)
         }
         update.push((f) => {
-          const closed = (f.inputs[p.id] ?? p.setting ?? 0) & (1 << i)
+          const closed = (inputSetting(p, f) ?? 0) & (1 << i)
           const [sx, sy] = deck.at(closed ? 1.39 : -1.39, lane, 0)
           slider.position.set(sx, -sy, 10.31)
         })
@@ -549,7 +549,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       const lever = k.disk(x, y, 12.1, 0.79, 4.65, silver)
       const cap = k.mesh(new T.SphereGeometry(1.42, 24, 16), '#dde5eb', x, y, 14.15)
       update.push((f) => {
-        const dx = (f.inputs[p.id] ?? p.setting ?? 0) ? 2.55 : -2.55
+        const dx = inputSetting(p, f) ? 2.55 : -2.55
         const [sx, sy] = deck.at(dx, 0, 0)
         cap.position.set(sx, -sy, 14.15)
         lever.position.set((x + sx) / 2, -(y + sy) / 2, 12.22)

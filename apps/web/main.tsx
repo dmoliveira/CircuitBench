@@ -62,7 +62,7 @@ import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime'
-import type { Command } from '../../packages/runtime/worker'
+import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
 import { TeachingC3 } from '../../packages/board-c3'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
@@ -154,6 +154,11 @@ type Popup =
   | null
 const repo = 'https://github.com/dmoliveira/CircuitBench'
 
+function recording(f: Frame, initial?: Circuit): Recording | undefined {
+  if (initial && f.cycle && f.replayable && f.cycle <= 16e6 * 1800)
+    return { end: f.cycle, events: f.log, initial }
+}
+
 function Modal({
   close,
   title,
@@ -237,6 +242,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const [bounce, Bounce] = useState(key === 'bounce' || key === 'debounce')
   const [follow, Follow] = useState(false)
   const worker = useRef<Worker | null>(null),
+    runId = useRef(0),
     input = useRef<HTMLInputElement>(null),
     started = useRef(false)
   const profile = profiles[c.board],
@@ -264,8 +270,17 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       type: 'module',
     })
     worker.current = w
-    w.onmessage = ({ data: f }: MessageEvent<Frame>) => {
-      if (!started.current) return
+    w.onmessage = ({ data: f }: MessageEvent<WorkerFrame>) => {
+      if (!started.current || f.runId !== runId.current) return
+      if (f.poweredOff) {
+        // Final contact positions belong to this run, including any changes
+        // still queued in the worker when the reset button was pressed.
+        Record(recording(f, origin.current))
+        SetTimeline((state) => ({ ...state, current: withSettings(state.current, f.inputs) }))
+        started.current = false
+        reset()
+        return
+      }
       F(f)
       Run(!f.paused)
       if (f.triggered || f.error) Arm(undefined)
@@ -328,7 +343,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     if (!started.current) {
       origin.current = c
       Record(undefined)
-      post({ type: 'load', c, firmware: program.image })
+      post({ type: 'load', c, firmware: program.image, runId: ++runId.current })
       started.current = true
     }
     if (step) post({ type: 'step', cycles: advanced ? 1 : 16000 })
@@ -572,12 +587,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       Message(String(e))
     }
   }
-  const capture: Recording | undefined =
-    f.cycle && origin.current && f.replayable && f.cycle <= 16e6 * 1800
-      ? { end: f.cycle, events: f.log, initial: origin.current }
-      : f.cycle
-        ? undefined
-        : record
+  const capture = f.cycle ? recording(f, origin.current) : record
   const title = name.trim() || examples[key]
   function snapshot(): Work {
     return {
@@ -656,7 +666,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Record(capture)
     started.current = true
     origin.current = capture.initial
-    post({ type: 'load', c: capture.initial, firmware: program.image })
+    post({ type: 'load', c: capture.initial, firmware: program.image, runId: ++runId.current })
     post({ type: 'replay', events: capture.events, end: capture.end })
   }
   useEffect(() => {
@@ -752,7 +762,10 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           <button title={advanced ? 'Step one instruction' : 'Step 1 ms'} onClick={() => run(true)}>
             <StepForward />
           </button>
-          <button title="Reset and power off" onClick={reset}>
+          <button
+            title="Reset and power off"
+            onClick={() => (started.current ? post({ type: 'powerOff' }) : reset())}
+          >
             <RotateCcw />
           </button>
           <select

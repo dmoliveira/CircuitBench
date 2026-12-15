@@ -1,8 +1,8 @@
-import { Lab, emptyFrame, crossed, type Stimulus, type Trigger } from './index'
+import { Lab, emptyFrame, crossed, type Frame, type Stimulus, type Trigger } from './index'
 import type { Circuit } from '../topology'
 
 export type Command =
-  | { type: 'load'; c: Circuit; firmware: string }
+  | { type: 'load'; c: Circuit; firmware: string; runId: number }
   | { type: 'edit'; c: Circuit }
   | { type: 'set'; id: string; value: number; bounce?: boolean }
   | { type: 'contact'; id: string; bit: number; closed?: boolean }
@@ -11,9 +11,11 @@ export type Command =
   | { type: 'trigger'; request?: Trigger }
   | { type: 'step'; cycles: number }
   | { type: 'replay'; events: Stimulus[]; end: number }
-  | { type: 'play' | 'pause' }
+  | { type: 'play' | 'pause' | 'powerOff' }
 
+export type WorkerFrame = Frame & { runId: number; poweredOff?: boolean }
 let lab: Lab,
+  runId = 0,
   run = false,
   speed = 1,
   trigger: Trigger | undefined,
@@ -22,11 +24,11 @@ let lab: Lab,
   origin = 0,
   rate = 0
 let replayEnd = Infinity
-function publish(error?: string, triggered?: Trigger) {
+function publish(error?: string, triggered?: Trigger, poweredOff = false) {
   if (error) {
     run = false
     trigger = undefined
-    postMessage({ ...emptyFrame, error, paused: true })
+    postMessage({ ...emptyFrame, runId, error, paused: true } satisfies WorkerFrame)
     return
   }
   const frame = lab.frame()
@@ -35,7 +37,7 @@ function publish(error?: string, triggered?: Trigger) {
     frame.trace = frame.trace.slice(-2048)
     frame.gap = true
   }
-  postMessage({ ...frame, paused: !run, rate, triggered })
+  postMessage({ ...frame, runId, paused: !run, rate, triggered, poweredOff } satisfies WorkerFrame)
 }
 function stopOnEdge() {
   const fired = trigger
@@ -79,6 +81,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
   try {
     switch (cmd.type) {
       case 'load':
+        runId = cmd.runId
         run = false
         rate = 0
         replayEnd = Infinity
@@ -97,6 +100,10 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
       case 'pause':
         run = false
         break
+      case 'powerOff':
+        run = false
+        trigger = undefined
+        return publish(undefined, undefined, true)
       case 'step':
         run = false
         if (lab.advance(lab.cpu.cycles + cmd.cycles, trigger)) return stopOnEdge()
