@@ -320,6 +320,7 @@ export function Instruments({
               state={monitor}
               change={Monitor}
               send={send}
+              expanded={big}
               mark={
                 marker
                   ? () => {
@@ -359,7 +360,7 @@ export function Instruments({
             </div>
           )}
           {timing || (tab === 1 && !c.parts.length) ? (
-            <SerialDetails f={f} index={byteIndex} />
+            <SerialDetails f={f} index={byteIndex} expand={timing && !big ? expand : undefined} />
           ) : (
             <div className="readouts">
               <div className="eyebrow">

@@ -46,7 +46,9 @@ export class Uno {
     this.adc = new AVRADC(cpu, adcConfig)
     this.uart = new AVRUSART(cpu, usart0Config, 16000000)
     preserveUsartFlags(cpu)
-    this.uart.onByteTransmit = (b) => serial(cpu.cycles, b)
+    this.uart.onByteTransmit = (b) => {
+      if (this.uart.txEnable) serial(cpu.cycles, b)
+    }
     this.uart.onRxComplete = () => this.feed()
     this.uart.onConfigurationChange = () => this.feed()
   }
@@ -64,16 +66,25 @@ export class Uno {
     const parity = !u.parityEnabled ? 'N' : u.parityOdd ? 'O' : 'E'
     // Use UBRR0 and U2X0 directly. baudRate is rounded down, so inverting
     // it would give a fractional clock count for a whole asynchronous bit.
-    const { UBRRH, UBRRL, UCSRA } = usart0Config
+    const { UBRRH, UBRRL, UCSRA, UCSRC, UCSRB } = usart0Config
     const registers = this.cpu.data
     const divisor = (registers[UBRRH] << 8) | registers[UBRRL]
     const bitCycles = (divisor + 1) * (registers[UCSRA] & 2 ? 8 : 16)
+    // Reconstruct only asynchronous 5–8 bit frames. The byte callback
+    // cannot carry a ninth data bit. Parity mode 01 is reserved.
+    const supported =
+      !(registers[UCSRC] & 0xc0) &&
+      !(registers[UCSRB] & 4) &&
+      (registers[UCSRC] & 0x30) !== 0x10 &&
+      divisor <= 4095
     return {
       rx: u.rxEnable,
       tx: u.txEnable,
       pending: this.rx.length + Number(u.rxBusy),
-      format: `${u.bitsPerChar}${parity}${u.stopBits}`,
-      frameCycles: bitCycles * (1 + u.bitsPerChar + Number(u.parityEnabled) + u.stopBits),
+      format: supported ? `${u.bitsPerChar}${parity}${u.stopBits}` : 'unsupported',
+      frameCycles: supported
+        ? bitCycles * (1 + u.bitsPerChar + Number(u.parityEnabled) + u.stopBits)
+        : 0,
     }
   }
   send(s: string) {

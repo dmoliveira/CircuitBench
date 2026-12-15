@@ -297,7 +297,21 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .terminal input{flex:1}
 .terminal form input,.terminal form select{font-size:12px;padding:5px}
 .pendingBytes,.serialGap{color:var(--gold);font-size:11px}
-.byteTable{flex:1;min-height:0;display:flex;flex-direction:column}
+@media(min-height:601px){
+  main:not(.expanded):not(.collapsed):has(.jumpToScope){--b:clamp(250px,30vh,310px)}
+  main.expanded:has(.jumpToScope){--b:max(332px,46vh)}
+}
+.uartFrame{border-radius:6px;border:1px solid #344649;flex-shrink:0;overflow:hidden;background:#131b1d;color:var(--muted);font:500 11px/1.4 var(--mono)}
+.uartFrame>div:not(.uartBits){display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:3px 8px}
+.uartFrame b{color:var(--mint);font-weight:500}
+.uartFrame>div:last-child{color:#faca83;background:#212929}
+.uartBits{display:flex;position:relative}
+.uartBits svg{position:absolute;inset:0;width:100%;height:36px;color:var(--mint);pointer-events:none}
+.uartBits button{position:relative;flex:1;min-width:0;padding:0 0 2px;border-radius:0;flex-direction:column;gap:0;font:500 10px var(--mono);outline-offset:-2px}
+.uartBits button+button{border-left:1px dashed #485457}
+.uartBits button[aria-pressed=true]{color:#ffcd7b;background:#e5b96920}
+.uartBits button b{font:500 12px/36px var(--mono);color:#e6f1eb}
+.byteTable{flex:1;min-height:66px;display:flex;flex-direction:column}
 .byteList{overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;overflow-anchor:none}
 .byteRow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.4fr) repeat(3,minmax(42px,.8fr));padding:0 9px;align-items:center;color:var(--mint);font-variant-numeric:tabular-nums;cursor:pointer}
 .byteRow>span{overflow:hidden;text-overflow:ellipsis}
@@ -310,6 +324,8 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 @media(max-width:999px){.jumpToScope span{display:none}}
 @media(max-width:375px){.portFormat{display:none}.terminalTop:has(.jumpToScope) .portStatus{max-width:85px;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:560px){
+  .uartFrame{font-size:10px}.uartBits button{font-size:9px}
+  .uartFrame>div:not(.uartBits){padding:3px 5px;gap:0 3px}
   .terminal{padding:6px 10px;gap:4px}
   .terminalTop{gap:2px;font-size:10px}.terminalTop button{padding:5px}
   .serialCount{display:none}.terminal form{gap:5px}.terminal form button{padding:5px;gap:4px}
@@ -480,6 +496,19 @@ dialog.wide{width:min(875px,96vw)}
   .scopeChannel select{min-width:0}
 }
 @media(max-height:600px){main{--b:41px}.viewportBase{flex-direction:row}.zoom{position:static}.panelTabs{height:42px}.viewRow{top:6px}.viewportBase{bottom:6px}main.expanded{--b:48vh}}
+@media(max-height:600px){
+  main.expanded:has(.terminal){--b:312px}
+  .terminal:has(.uartFrame) .byteTable{min-height:44px}
+  .terminal:has(.uartFrame){padding-block:3px;gap:3px}
+  .terminal:has(.uartFrame) .uartFrame>div:not(.uartBits){padding-block:0;font-size:10px}
+  .terminal:has(.uartFrame) .terminalTop button{padding-block:3px}
+  .terminal:has(.uartFrame) form button{padding-block:4px}
+}
+@media(max-height:490px){
+  main.expanded:has(.terminal){--b:41px}
+  main.expanded:has(.terminal) .workspace{visibility:hidden}
+  main.expanded .tray:has(.terminal){grid-row:2 / 4}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary{display:none!important}

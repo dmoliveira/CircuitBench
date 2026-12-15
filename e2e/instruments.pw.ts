@@ -67,6 +67,14 @@ test.describe('touch serial monitor', () => {
     await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName(
       /Byte 7, .*hex 0d, decimal 13, CR/,
     )
+    await page.getByTitle('Expand instruments').tap()
+    const frame = page.getByRole('group', { name: 'Reconstructed 8N1 frame for 0x0d' })
+    await expect(frame).toContainText('104 µs/bit · 1040 µs')
+    await frame.getByRole('button', { name: /D0 1,/ }).tap()
+    await expect(frame).toContainText('Data 0 · weight 1 · HIGH')
+    await page.keyboard.press('ArrowRight')
+    await expect(frame).toContainText('Data 1 · weight 2 · LOW')
+    await expect(frame).toContainText('+208 → +312 µs')
     await log.tap()
     const csv = (await download(page, 'Export serial CSV')).trim().split('\r\n')
     const trace = JSON.parse(await download(page, 'Export trace JSON'))

@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { usart0Config } from 'avr8js'
+import { Uno } from '../packages/board-uno'
 import { capture, locateEvent, measure, readAt, series, signal, windowAt } from '../packages/instruments'
-import { lineNote, serialCsv, serialNote } from '../packages/instruments/serial'
+import { lineNote, reconstruct, serialCsv, serialNote } from '../packages/instruments/serial'
 import { type Sample, Lab, emptyFrame } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 
@@ -32,6 +34,45 @@ test('serial notes ignore clipped and unfinished lines and cannot relabel an evi
   expect(serialNote(f, 1024)).toBe('[1 ms] Teaching print #1025 · 0x74 (116) t')
   expect(serialNote(f, 1033)).toContain('0x0a (10) LF · Δ 100 µs')
   expect(serialCsv(f).split('\r\n')[1]).toBe('1025,16000,1,,116,0x74')
+  expect(reconstruct(f, 0)).toBeUndefined()
+})
+
+test('frame reconstruction uses each write’s register settings, not the final baud or C3 print times', () => {
+  const lab = new Lab(example('serial'), readFileSync('fixtures/firmware/Echo.hex', 'utf8'))
+  if (!(lab.cpu instanceof Uno)) throw Error('Expected Uno')
+  const { cpu } = lab.cpu
+  const { UCSRC, UBRRL, UDR } = usart0Config
+  // Echo has selected double speed, UBRR0=207, 8N1.
+  lab.advance(16000)
+  lab.send('h')
+  lab.advance(64000)
+  cpu.writeData(UBRRL, 103)
+  cpu.writeData(UCSRC, 0x2c) // 7E2
+  cpu.writeData(UDR, 0x7f)
+  lab.advance(80000)
+  cpu.writeData(UCSRC, 0x34) // 7O1
+  cpu.writeData(UDR, 0x7f)
+  lab.advance(96000)
+  cpu.writeData(UCSRC, 0x46) // synchronous mode
+  cpu.writeData(UDR, 65)
+  const f = lab.frame()
+  const first = reconstruct(f, 0)!
+  expect(first).toMatchObject({ format: '8N1', hex: '68', bitUs: 104, frameUs: 1040 })
+  expect(first.symbols.map((s) => s.value)).toEqual([0, 0, 0, 0, 1, 0, 1, 1, 0, 1])
+  const even = reconstruct(f, 1)!
+  expect(even).toMatchObject({ format: '7E2', bitUs: 52, frameUs: 572 })
+  expect(even.symbols.slice(-3)).toEqual([
+    { label: 'Even', value: 1 },
+    { label: 'Stop', value: 1 },
+    { label: 'Stop', value: 1 },
+  ])
+  expect(reconstruct(f, 2)?.symbols.at(-2)).toEqual({ label: 'Odd', value: 0 })
+  expect(reconstruct(f, 3)).toBeUndefined()
+  expect(JSON.parse(capture(f, 'uno', 'echo')).serialMeta.formats[1]).toEqual({
+    firstEvent: 2,
+    format: '7E2',
+    frameCycles: 9152,
+  })
 })
 
 test('a legacy D8 diode cannot overwrite the Uno D8 driver current or the pad voltage', () => {

@@ -54,6 +54,36 @@ export function serialEvent(bytes: Byte[], index: number) {
   }
 }
 
+// This is a model of one frame relative to its own start bit. A transmit
+// callback only gives the time of a register write, not the start edge.
+export function reconstruct(f: Frame, index: number) {
+  const event = f.serial[index]
+  if (!event) return
+  for (let i = f.serialFormats.length - 1; i >= 0; i--) {
+    const { firstEvent, format, frameCycles } = f.serialFormats[i]
+    if (firstEvent > f.serialDropped + index + 1) continue
+    if (!frameCycles) return
+    const [width, parity, stops] = format
+    const symbols = [{ label: 'Start', value: 0 }]
+    let odd = 0
+    for (let j = 0; j < Number(width); j++) {
+      const value = (event.byte >> j) & 1
+      odd ^= value
+      symbols.push({ label: `D${j}`, value })
+    }
+    if (parity !== 'N')
+      symbols.push({ label: parity === 'E' ? 'Even' : 'Odd', value: odd ^ Number(parity === 'O') })
+    for (let j = 0; j < Number(stops); j++) symbols.push({ label: 'Stop', value: 1 })
+    return {
+      format,
+      frameUs: frameCycles / 16,
+      bitUs: frameCycles / 16 / symbols.length,
+      symbols,
+      hex: hexByte(event.byte),
+    }
+  }
+}
+
 // Index is absolute so that retaining the last 3–4 KiB never silently
 // changes the meaning of a selected row.
 export function serialNote(f: Frame, selected?: number) {

@@ -17,6 +17,9 @@ export type Sample = {
   bits: Record<string, 0 | 1 | 'X' | 'Z'>
 }
 export type Byte = { cycle: number; byte: number }
+// The first event number is one-based, matching the UI and CSV. Runs of
+// identically configured bytes share one entry in the worker message.
+export type SerialFormat = { firstEvent: number; format: string; frameCycles: number }
 export type Stimulus = { cycle: number; id: string; value: number }
 export type Trigger = { pin: string; edge: 'rising' | 'falling' }
 export function crossed(edge: Trigger['edge'], before: Level, after: Level) {
@@ -27,6 +30,7 @@ export type Frame = {
   reading: Reading
   serial: Byte[]
   serialDropped: number
+  serialFormats: SerialFormat[]
   serialPort?: Uno['serialPort']
   trace: Sample[]
   drive: Record<string, Driver>
@@ -48,6 +52,7 @@ export const emptyFrame: Frame = {
   reading: blank,
   serial: [],
   serialDropped: 0,
+  serialFormats: [],
   trace: [],
   drive: {},
   inputs: {},
@@ -75,6 +80,7 @@ export class Lab {
   trace: Sample[] = []
   serial: Byte[] = []
   serialDropped = 0
+  serialFormats: SerialFormat[] = []
   events: Stimulus[] = []
   log: Stimulus[] = []
   replayable = true
@@ -89,9 +95,20 @@ export class Lab {
     this.topology = compile(c)
     const tx = (cycle: number, byte: number) => {
       this.serial.push({ cycle, byte })
+      const formats = this.serialFormats
+      if (this.cpu instanceof Uno) {
+        const { format, frameCycles } = this.cpu.serialPort
+        const last = formats.at(-1)
+        if (last?.format !== format || last.frameCycles !== frameCycles)
+          formats.push({ firstEvent: this.serialDropped + this.serial.length, format, frameCycles })
+      }
       if (this.serial.length > 4096) {
         this.serial.splice(0, 1024)
         this.serialDropped += 1024
+        // Retain the setting in effect at the first surviving byte.
+        let obsolete = 0
+        while (formats[obsolete + 1]?.firstEvent <= this.serialDropped + 1) obsolete++
+        if (obsolete) formats.splice(0, obsolete)
       }
     }
     this.cpu = c.board === 'uno' ? new Uno(firmware, tx) : new TeachingC3(firmware, tx)
@@ -244,6 +261,7 @@ export class Lab {
       baud: this.cpu.baud,
       serial: this.serial,
       serialDropped: this.serialDropped,
+      serialFormats: this.serialFormats,
       serialPort: this.cpu instanceof Uno ? this.cpu.serialPort : undefined,
       trace: this.trace,
       rate: 0,

@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Activity, ArrowDownToLine, FileDown, Send } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import { rxLimit } from '../../packages/board-uno'
-import { hexByte, serialCsv, serialEvent } from '../../packages/instruments/serial'
+import { hexByte, reconstruct, serialCsv, serialEvent } from '../../packages/instruments/serial'
 import { download } from './firmware'
+import { UartFrame } from './UartFrame'
 
 const views = ['Text', 'Hex', 'Timing'] as const
 export type Monitor = {
@@ -21,13 +22,18 @@ type Props = {
   change: (next: Monitor) => void
   send: (text: string) => void
   mark?: () => void
+  expanded: boolean
 }
 
-export function Serial({ f, uno, state, change, send, mark }: Props) {
+export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
   const { view, selected, line, ending } = state
   const { serial, serialDropped, serialPort: port } = f
   const count = serial.length
   const total = serialDropped + count
+  const frame =
+    expanded &&
+    view === 'Timing' &&
+    reconstruct(f, selected === undefined ? count - 1 : selected - serialDropped)
   const packet = line + ending
   const full = (port?.pending ?? 0) + new TextEncoder().encode(packet).length > rxLimit
   const blocked = !port?.rx || !packet || full
@@ -38,6 +44,8 @@ export function Serial({ f, uno, state, change, send, mark }: Props) {
   }, [follow, total, view])
   const info = !uno ? (
     'Teaching · TX only'
+  ) : f.baud && !port?.frameCycles ? (
+    'Raw USART'
   ) : f.baud ? (
     <>
       {f.baud} baud<span className="portFormat"> · {port?.format}</span>
@@ -67,7 +75,7 @@ export function Serial({ f, uno, state, change, send, mark }: Props) {
         <span
           className="portStatus"
           title={
-            port && f.baud
+            port?.frameCycles && f.baud
               ? `USART · ${port.frameCycles} ticks per frame · ${port.frameCycles / 16} µs · timestamps at transmit callbacks`
               : undefined
           }
@@ -128,6 +136,7 @@ export function Serial({ f, uno, state, change, send, mark }: Props) {
           {selected != null && selected < serialDropped ? ' · selection expired' : ''}
         </div>
       )}
+      {frame && <UartFrame packet={frame} />}
       {view === 'Timing' && count ? (
         <ByteTable f={f} selected={selected} select={(selected) => change({ ...state, selected })} />
       ) : (
@@ -193,10 +202,11 @@ export function Serial({ f, uno, state, change, send, mark }: Props) {
   )
 }
 
-export function SerialDetails({ f, index }: { f: Frame; index: number }) {
+export function SerialDetails({ f, index, expand }: { f: Frame; index: number; expand?: () => void }) {
   const port = f.serialPort
   const byte = f.serial[index]
   const e = byte && serialEvent(f.serial, index)
+  const frame = reconstruct(f, index)
   return (
     <div className="readouts serialDetails">
       <div className="eyebrow">
@@ -218,14 +228,19 @@ export function SerialDetails({ f, index }: { f: Frame; index: number }) {
           </div>
         </>
       )}
-      {port && f.baud > 0 && (
-        <div title={`${port.frameCycles} clocks per frame at the current USART setting`}>
-          Frame<strong>{port.frameCycles / 16} µs</strong>
+      {frame && (
+        <div title={`${frame.frameUs * 16} clocks per frame at the time of this write`}>
+          {frame.format} frame<strong>{frame.frameUs} µs</strong>
         </div>
       )}
       <small>
         {!f.cycle ? 'Run the sketch to start.' : port ? 'TX callback times' : 'Synthetic print times'}
       </small>
+      {expand && frame && (
+        <button className="compare" onClick={expand}>
+          Explore frame bits
+        </button>
+      )}
     </div>
   )
 }
@@ -244,6 +259,8 @@ function ByteTable({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [start, setStart] = useState(0)
+  const [height, setHeight] = useState(0)
+  const end = start + Math.ceil(height / rowHeight) + 8
   const bytes = f.serial
   const first = f.serialDropped
   const last = first + bytes.length - 1
@@ -257,12 +274,13 @@ function ByteTable({
     setStart(Math.max(0, Math.floor(el.scrollTop / rowHeight) - 4))
   }
   useLayoutEffect(() => {
-    if (expired) return
-    reveal(active)
-    const observer = new ResizeObserver(() => reveal(active))
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height))
     observer.observe(box.current!)
     return () => observer.disconnect()
-  }, [active, first, expired])
+  }, [])
+  useLayoutEffect(() => {
+    if (!expired) reveal(active)
+  }, [active, first, expired, height])
   return (
     <div className="byteTable">
       <div className="byteRow byteHead">
@@ -279,7 +297,7 @@ function ByteTable({
         aria-label={f.serialPort ? 'Transmit callbacks' : 'Teaching print events'}
         tabIndex={0}
         aria-activedescendant={
-          !expired && active - first >= start && active - first < start + 64 ? `tx-${active}` : undefined
+          !expired && active - first >= start && active - first < end ? `tx-${active}` : undefined
         }
         onScroll={(e) => {
           const el = e.currentTarget
@@ -302,7 +320,7 @@ function ByteTable({
         }}
       >
         <div style={{ height: bytes.length * rowHeight, paddingTop: start * rowHeight }}>
-          {bytes.slice(start, start + 64).map((_, i) => {
+          {bytes.slice(start, end).map((_, i) => {
             const n = first + start + i
             const e = serialEvent(bytes, start + i)
             return (

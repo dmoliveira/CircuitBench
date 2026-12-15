@@ -62,6 +62,7 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
       timeUnit: 'cycle',
       source: board === 'uno' ? 'USART transmit callback' : 'teaching print',
       dropped: frame.serialDropped,
+      formats: frame.serialFormats,
       portAtEnd: frame.serialPort && { ...frame.serialPort, baud: frame.baud },
     },
   })
