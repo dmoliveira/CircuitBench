@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
   Binary,
@@ -13,6 +13,7 @@ import {
   NotebookPen,
   SquareTerminal,
   Waypoints,
+  Cable,
   TriangleAlert,
   Clock3,
 } from 'lucide-react'
@@ -39,6 +40,7 @@ import { Meter, type MeterProps } from './Meter'
 import { initialMonitor, Serial, SerialDetails } from './Serial'
 import { Adc } from './Adc'
 import { Spi, useSpi } from './Spi'
+import { I2c, useI2c } from './I2c'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
@@ -51,6 +53,7 @@ const tabs = [
   ['Diagnostics', TriangleAlert],
   ['ADC samples', Cpu],
   ['SPI decoder', Waypoints],
+  ['I²C decoder', Cable],
 ] as const
 type Props = {
   f: Frame
@@ -162,37 +165,49 @@ export function Instruments({
   const { meter, paths } = multimeter
   const adcTab = tab === 5
   const spiTab = tab === 6
+  const i2cTab = tab === 7
   const spi = useSpi(f, spiTab)
-  const spiSamples = spi.word?.samples
-  const spiCursor =
-    f.paused && spiSamples
-      ? locateEvent(f.trace, f.cycle, spiSamples[preset?.anchored ? 7 : 0].cycle, 0.05, preset?.anchored)
+  const i2c = useI2c(
+    f,
+    i2cTab,
+    c.parts.some((p) => p.kind === 'cbt'),
+  )
+  const bus = i2cTab ? i2c : spi
+  const samples = bus.word?.samples
+  const busCursor =
+    f.paused && samples
+      ? locateEvent(
+          f.trace,
+          f.cycle,
+          samples[preset?.anchored ? samples.length - 1 : 0].cycle,
+          0.05,
+          preset?.anchored,
+        )
       : undefined
-  function markSpi() {
-    if (!spiSamples || !spiCursor) return
-    const { clock, select, mosi, miso } = spi.config
-    if (armed && b !== select) trigger()
-    A(clock)
-    B(select)
-    const rest = [...new Set([...additional, a, b, ...pins])].filter(
-      (pin) => ![clock, select, mosi, miso].includes(pin),
-    )
-    Additional([mosi, miso, ...rest.slice(0, 4)])
-    const view = windowAt(f.cycle, spiCursor.scale * 160000, preset?.anchored)
+  function markBus() {
+    if (!samples || !busCursor) return
+    const required = i2cTab
+      ? [i2c.config.scl, i2c.config.sda]
+      : [spi.config.clock, spi.config.select, spi.config.mosi, spi.config.miso]
+    if (armed && b !== required[1]) trigger()
+    A(required[0])
+    B(required[1])
+    Additional([...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8))
+    const view = windowAt(f.cycle, busCursor.scale * 160000, preset?.anchored)
     const word = cursorWindow(
       view,
-      [spiSamples[0].cycle - view.start, spiSamples[7].cycle - view.start],
+      [samples[0].cycle - view.start, samples[samples.length - 1].cycle - view.start],
       f.trace[0].cycle,
     )
-    S(spiCursor.scale)
+    S(busCursor.scale)
     setDetail(word ? { cycle: f.cycle, window: word } : undefined)
-    setMarks([spiSamples[spi.bit].cycle - view.start])
+    setMarks([samples[bus.bit].cycle - view.start])
     show(2)
   }
   const sample = adcTab ? conversion(f, adcIndex) : undefined
   const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
   const loggable =
-    adcTab || spiTab || tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+    adcTab || spiTab || i2cTab || tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
   const serialReading =
     tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
   const timing = tab === 1 && monitor.view === 'Timing'
@@ -203,9 +218,9 @@ export function Instruments({
       : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (spiTab) {
-      if (!spi.note) return
-      logReading(spi.note)
+    if (spiTab || i2cTab) {
+      if (!bus.note) return
+      logReading(bus.note)
     } else if (adcTab) {
       if (!sample) return
       logReading(adcNote(sample))
@@ -223,10 +238,22 @@ export function Instruments({
     } else logReading(cursorNote(f, window, probes, cursor))
     setLogged((n) => n + 1)
   }
+  const tabStrip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Keep the active instrument visible on narrow touch displays, including
+    // when a lesson opens the rightmost tab or a decoder jumps back to Logic.
+    const strip = tabStrip.current
+    const active = strip?.querySelector<HTMLButtonElement>('.active')
+    if (!strip || !active) return
+    const x = active.getBoundingClientRect().left - strip.getBoundingClientRect().left
+    if (x < 0) strip.scrollLeft += x
+    else if (x + active.offsetWidth > strip.clientWidth)
+      strip.scrollLeft += x + active.offsetWidth - strip.clientWidth
+  }, [tab, loggable])
   return (
     <section className="tray">
       <div className="trayNav">
-        <div className="trayTabs">
+        <div className="trayTabs" ref={tabStrip}>
           {tabs.map(([name, Icon], i) =>
             i >= 5 && c.board !== 'uno' ? null : (
               <button
@@ -238,7 +265,7 @@ export function Instruments({
                 className={tab === i ? 'active' : ''}
               >
                 <Icon />
-                <span>{i === 5 ? 'ADC' : i === 6 ? 'SPI' : name}</span>
+                <span>{i >= 5 ? name.split(' ')[0] : name}</span>
                 {i === 4 && f.reading.faults.length > 0 && <em>{f.reading.faults.length}</em>}
               </button>
             ),
@@ -261,7 +288,7 @@ export function Instruments({
                 noCurrent ||
                 (tab === 1 && !serialReading) ||
                 (adcTab && !sample) ||
-                (spiTab && !spi.note)
+                ((spiTab || i2cTab) && !bus.note)
               }
             >
               {logged ? <Check /> : <NotebookPen />}
@@ -443,8 +470,10 @@ export function Instruments({
               </p>
             </div>
           )}
-          {spiTab ? (
-            <Spi f={f} pins={pins} state={spi} mark={spiCursor ? markSpi : undefined} />
+          {i2cTab ? (
+            <I2c f={f} pins={pins} state={i2c} mark={busCursor ? markBus : undefined} />
+          ) : spiTab ? (
+            <Spi f={f} pins={pins} state={spi} mark={busCursor ? markBus : undefined} />
           ) : adcTab ? (
             <Adc
               f={f}

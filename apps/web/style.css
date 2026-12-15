@@ -207,6 +207,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .inspector input,.modalBody input{color:white}
 .kv,button.kv{width:100%;font-size:12px;color:#b7c5c8;padding:8px 0;border-radius:0;border-bottom:1px solid var(--line)}
 .kv strong{font:500 12px var(--mono);color:var(--mint)}
+.kv strong:has(svg){display:inline-flex;align-items:center;gap:4px}
 .tagList,.palette{gap:7px;flex-wrap:wrap}
 .tagList button{font:500 12px var(--mono);background:var(--raised);border:1px solid var(--line)}
 .inputRange .tagList{margin-top:7px;gap:4px}
@@ -346,6 +347,9 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .spiWires label{justify-content:space-between}
 .spiWires select{font-family:var(--mono);width:56px;background:#1b2729;height:24px;padding:1px 3px}
 .spiWave{width:100%;height:100%;min-height:0;cursor:crosshair;touch-action:manipulation}
+.busGraph{position:relative;min-width:0;min-height:0;overflow:clip}
+.busGraph .spiWave{position:absolute;inset:0}
+.busGraph span{position:absolute;top:50%;transform:translate(-50%,-50%);background:#1f3931;color:var(--mint);border-radius:3px;font:500 10px/14px var(--mono);padding:0 2px}
 .spiEmpty{display:flex;justify-content:center;flex-direction:column;gap:6px;padding:0 12px;font:400 12px/1.45 'Inter Variable',sans-serif}
 .spiEmpty strong{font-size:13px}
 .spiData{grid-template-columns:100%;align-content:center}
@@ -363,6 +367,19 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .spiStamp,.spiStatus{justify-content:space-between;flex-wrap:wrap;gap:2px 5px}
 .spiStatus .fault{white-space:normal;font:inherit}
 .spiStamp{font-size:10.5px}
+.i2cInstrument .spiWires{grid-template-rows:repeat(2,1fr)}
+.i2cReply{color:var(--mint);font-size:12px;padding:0 3px;white-space:nowrap}
+.i2cInstrument .spiStatus .fault{margin:0;padding:0;background:none}
+.i2cInstrument .spiBits{grid-template-columns:repeat(8,1fr) 1.35fr}
+.i2cInstrument .spiBits button:last-child{margin-left:4px}
+.i2cInstrument .spiWords button{flex-direction:column;gap:0;padding-inline:4px}
+.i2cInstrument .spiWords b,.i2cInstrument .spiBits b{color:#e9f3f3}
+.i2cInstrument .spiBits button:last-child b,.i2cInstrument .ack{color:var(--mint)}
+.i2cInstrument .endRead{color:#78cbff}
+.i2cInstrument .noReply{color:#ff977f}
+.i2cInstrument .spiStatus{font:500 12px/1.4 'Inter Variable',sans-serif}
+.i2cInstrument .spiStatus span+span{font:500 10px var(--mono)}
+.i2cInstrument .spiStamp{font-size:10px}
 main.expanded .spiBits button{padding-block:6px;gap:3px;font-size:15px}
 main.expanded .spiWords button{font-size:15px;padding-block:6px}
 main.expanded .spiData{gap:9px}
@@ -379,6 +396,10 @@ main.expanded .spiData{gap:9px}
   .spiStamp{font-size:10px}
   .spiEmpty{padding:4px 6px;font-size:11px}
   .spiWires select{width:49px}
+  .i2cInstrument .spiStatus span+span{display:none}
+  .i2cInstrument .spiBar{flex-wrap:nowrap}
+  .i2cInstrument .spiPanels{min-height:194px}
+  .i2cInstrument .spiBar select[aria-label="I²C transfer"]{flex:1}
 }
 @container spi (max-width:478px){
   .spiPanels{min-height:230px;gap:4px}
@@ -389,12 +410,18 @@ main.expanded .spiData{gap:9px}
   .spiStatus span:last-child:not(:only-child){display:none}
   .spiBar select,.spiStamp button{font-size:10.5px}
   .spiBits{gap:2px}
+  .i2cInstrument .spiBar select:first-of-type{flex:none}
+  .i2cReply{font-size:10.5px;padding:0}
+  .i2cInstrument .spiBar button{flex:0 0 auto}
+  .i2cInstrument .spiWords button{font-size:12px}
+  .i2cInstrument .spiStatus{font-size:11px}
 }
 @media(min-height:601px){
   main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(253px,30vh,335px)}
   main.expanded:has(.spiInstrument){--b:max(320px,47vh)}
   @media(max-width:690px){
     main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(365px,46vh,420px)}
+    main:not(.expanded):not(.collapsed):has(.i2cInstrument){--b:clamp(321px,44vh,392px)}
     main.expanded:has(.spiInstrument){--b:max(457px,56vh)}
     .spiInstrument{padding:5px 8px;gap:4px}
   }
@@ -689,7 +716,7 @@ dialog.wide{width:min(875px,96vw)}
   main.expanded .tray:has(.spiInstrument){grid-row:2 / 4}
   .spiInstrument{padding:3px 6px;gap:3px}
   @container spi (min-width:520px){
-    .spiPanels{grid-template-columns:minmax(0,1fr) minmax(273px,1fr);grid-template-rows:auto;min-height:115px}
+    .spiPanels,.i2cInstrument .spiPanels{grid-template-columns:minmax(0,1fr) minmax(273px,1fr);grid-template-rows:auto;min-height:115px}
     .spiData,.spiCapture{padding:3px 5px;gap:2px}
     .spiWires label{font-size:10px;gap:2px}
     .spiWires select{width:48px;height:22px}

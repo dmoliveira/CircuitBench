@@ -12,6 +12,7 @@ export type Lesson = {
   serial?: boolean
   adc?: boolean
   spi?: boolean
+  i2c?: boolean
   meter?: { pins: [string, string]; branch?: string }
   scope?: {
     probes?: [[string, string], [string, string]]
@@ -317,6 +318,28 @@ export const lessons: Lesson[] = [
       logic: ['D11', 'D12', 'D2', 'D3', 'D4', 'e18'],
       channel: 0,
       msPerDiv: 0.1,
+    },
+  },
+  {
+    key: 'thermometer',
+    name: 'I²C thermometer',
+    level: 'Advanced',
+    i2c: true,
+    question: 'When is a NACK good news?',
+    predict:
+      'On clock nine the sender lets go of SDA. If nobody pulls it low, what voltage will you see?',
+    test: 'In Guided mode, step 1 ms twice. In I²C, compare the first ACK with the last NACK. Tap Show on logic to see clock nine. Run for 40 ms or more and check Serial for 25 °C.',
+    why: 'The Uno writes register 00 at address 0x48. A repeated START changes direction. The CB-T returns 80 hex while waiting for its first 10 ms conversion. The Uno ends a one-byte read with NACK. A NACK on the address instead means nobody answered.',
+    change:
+      'Close S1 to move the sensor to 0x49. Run and select Latest. Close DS1.1 so the Uno follows. Then close DS1.2 to read the ID instead. What changes on SDA?',
+    scope: {
+      probes: [
+        ['SCL', 'GND'],
+        ['SDA', 'GND'],
+      ],
+      logic: ['D2', 'D3', 'f16', 'e18', 'e19', '5V'],
+      channel: 0,
+      msPerDiv: 0.2,
     },
   },
 ]

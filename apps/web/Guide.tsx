@@ -85,6 +85,7 @@ export function Guide(props: Props) {
   const button = c.parts.find((p) => p.kind === 'button')
   const profile = profiles[c.board]
   const lamp = c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb')
+  const sensor = c.parts.find((p) => p.kind === 'cbt')
   const first = button && num === 0
   const steps = first
     ? [
@@ -159,6 +160,14 @@ export function Guide(props: Props) {
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {sensor && (
+            <button className="kv" onClick={() => props.select(sensor.id)}>
+              {sensor.id} · Set ambient{' '}
+              <strong>
+                {setting(sensor, f)} °C <ChevronRight />
+              </strong>
+            </button>
+          )}
           {lamp?.kind === 'rgb' && (
             <button className="kv" onClick={() => props.select(lamp.id)}>
               {lamp.id}

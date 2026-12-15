@@ -1,0 +1,151 @@
+import { useState } from 'react'
+import { FileDown } from 'lucide-react'
+import type { Frame } from '../../packages/runtime'
+import { series, signal } from '../../packages/instruments'
+import { download } from './firmware'
+import { tones } from './Scope'
+
+type Pick = { start: number; byte: number; bit: number }
+type Transfer = { start: number; end: number; words: { samples: { cycle: number }[] }[]; fault?: string }
+
+// Absolute ticks survive eviction of earlier transactions. Only Latest may
+// follow a new transaction when the trace ring advances.
+export function useTransfer<T extends Transfer>(transfers: T[], defaultBit: number) {
+  const [pick, choose] = useState<Pick>()
+  const transfer = pick ? transfers.find((t) => t.start === pick.start) : transfers.at(-1)
+  return { pick, choose, transfer, index: pick?.byte ?? 0, bit: pick?.bit ?? defaultBit }
+}
+
+export function TransferPicker({
+  label,
+  transfers,
+  pick,
+  choose,
+  clipped,
+  save,
+  defaultBit,
+}: {
+  label: string
+  transfers: Transfer[]
+  pick?: Pick
+  choose: (value?: Pick) => void
+  clipped: boolean
+  save: () => string
+  defaultBit: number
+}) {
+  return (
+    <>
+      <select
+        aria-label={`${label} transfer`}
+        value={pick?.start ?? ''}
+        onChange={(e) =>
+          choose(
+            e.target.value ? { start: Number(e.target.value), byte: 0, bit: defaultBit } : undefined,
+          )
+        }
+      >
+        <option value="">
+          Latest · {transfers.length}
+          {clipped ? ' retained' : ''}
+        </option>
+        {pick && !transfers.some((t) => t.start === pick.start) && (
+          <option value={pick.start}>Unavailable</option>
+        )}
+        {transfers.map((t) => (
+          <option value={t.start} key={t.start}>
+            {(t.start / 16000).toFixed(5)} ms · {t.fault ? '!' : `${t.words.length} B`}
+          </option>
+        ))}
+      </select>
+      <button
+        disabled={!transfers.length}
+        onClick={() => download(label === 'SPI' ? 'spi.csv' : 'i2c.csv', save(), 'text/csv')}
+        title={`Export ${label} CSV`}
+      >
+        <FileDown /> CSV
+      </button>
+    </>
+  )
+}
+
+export function BusWave({
+  f,
+  label,
+  pins,
+  transfer,
+  index,
+  bit,
+  choose,
+  conditions,
+}: {
+  f: Frame
+  label: string
+  pins: string[]
+  transfer: Transfer
+  index: number
+  bit: number
+  choose: (p: Pick) => void
+  conditions?: { tick: number; name: string }[]
+}) {
+  const { start, end, words } = transfer
+  const pad = Math.max(1, Math.round((end - start) / 36))
+  const w = { start: start - pad, span: end - start + 2 * pad, end: Math.min(f.cycle, end + pad) }
+  const x = (tick: number) => (1000 * (tick - w.start)) / w.span
+  const points = words.flatMap((word, byte) => word.samples.map(({ cycle }, n) => ({ cycle, byte, n })))
+  const lane = 100 / pins.length
+  return (
+    <div className="busGraph">
+      <svg
+        className="spiWave"
+        viewBox="0 0 1000 100"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`Measured ${label} signals, ${points.length} samples. Use the byte and bit buttons to select an edge.`}
+        onClick={(e) => {
+          if (!points.length) return
+          const rect = e.currentTarget.getBoundingClientRect()
+          const tick = w.start + (w.span * (e.clientX - rect.left)) / rect.width
+          const best = points.reduce((a, b) =>
+            Math.abs(b.cycle - tick) < Math.abs(a.cycle - tick) ? b : a,
+          )
+          choose({ start, byte: best.byte, bit: best.n })
+        }}
+      >
+        {pins.slice(1).map((_, i) => (
+          <path key={i} d={`M0 ${lane * (i + 1)}h1000`} stroke="#243335" />
+        ))}
+        {conditions?.map(({ tick }) => (
+          <path key={tick} d={`M${x(tick)} 0v100`} stroke="#5ab197" vectorEffect="non-scaling-stroke" />
+        ))}
+        {points.map(({ cycle, byte, n }) => {
+          const selected = byte === index && bit === n
+          return (
+            <path
+              key={cycle}
+              d={`M${x(cycle)} 0v100`}
+              vectorEffect="non-scaling-stroke"
+              stroke={selected ? '#fff4bd' : byte === index ? '#6d827e' : '#344a49'}
+              strokeWidth={selected ? 2 : 1}
+              strokeDasharray={selected ? '' : '2 2'}
+            />
+          )
+        })}
+        {pins.map((pin, i) => (
+          <path
+            key={i}
+            d={signal(series(f.trace, w, { pin }), w, (i + 0.8) * lane, 0.6 * lane)}
+            stroke={tones[i]}
+            vectorEffect="non-scaling-stroke"
+            strokeWidth="1.6"
+            fill="none"
+          />
+        ))}
+      </svg>
+      {conditions?.map(({ tick, name }) => (
+        <span key={tick} title={`${name} · tick ${tick}`} style={{ left: `${x(tick) / 10}%` }}>
+          {name}
+        </span>
+      ))}
+    </div>
+  )
+}

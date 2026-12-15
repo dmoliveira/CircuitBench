@@ -2,7 +2,7 @@ import type { Sample } from '../runtime'
 
 export type I2cConfig = { scl: string; sda: string }
 export const unoI2c: I2cConfig = { scl: 'SCL', sda: 'SDA' }
-type Bit = { cycle: number; data: 0 | 1 }
+type Bit = { cycle: number; data: 0 | 1; volts: number | null }
 export type I2cWord = {
   // Only address bytes carry the tick of their preceding START or repeated START.
   start?: number
@@ -77,7 +77,7 @@ export function decodeI2c(trace: Sample[], { scl, sda }: I2cConfig): I2cCapture 
     if (start == null || fault || before[scl] === clock) continue
     if (clock === 1) {
       if (before[sda] !== data) fault = 'SDA changed as SCL rose. Sample time is ambiguous.'
-      pending = { cycle: row.cycle, data }
+      pending = { cycle: row.cycle, data, volts: row.values[sda] ?? null }
       continue
     }
     if (!pending) continue // first fall after S or Sr
@@ -94,7 +94,8 @@ export function decodeI2c(trace: Sample[], { scl, sda }: I2cConfig): I2cCapture 
     samples = []
     segment = undefined
   }
-  if (start != null) notice = fault ?? `Waiting for STOP · ${words.length} complete bytes so far.`
+  if (start != null && (fault || !transfers.length))
+    notice = fault ?? `Waiting for STOP · ${words.length} complete bytes so far.`
   if (!transfers.length)
     notice ??= synced ? 'Waiting for START and STOP.' : 'Clipped capture. Waiting for STOP.'
   return { transfers, notice }
@@ -115,21 +116,47 @@ export function i2cMeaning(w: I2cWord) {
       : 'Controller ends the read. This NACK is expected.'
   return w.ack ? 'Target accepted the data byte.' : 'Target did not acknowledge this data byte.'
 }
+
+// Optional teaching interpretation. Never read the part, its current dial or
+// the firmware console: even an old capture must explain its own reply.
+export function cbtReply(t: I2cTransfer) {
+  if (t.fault || t.words.length !== 4) return
+  const [write, pointer, read, data] = t.words
+  if (
+    write.start !== t.start ||
+    write.read ||
+    !write.ack ||
+    pointer.start != null ||
+    !pointer.ack ||
+    read.start == null ||
+    !read.read ||
+    !read.ack ||
+    read.address !== write.address ||
+    data.start != null ||
+    data.ack
+  )
+    return
+  if (pointer.raw === 1) return `ID ${busHex(data.raw)}`
+  if (pointer.raw !== 0) return
+  if (data.raw === 0x80) return 'WAIT'
+  const temp = data.raw < 128 ? data.raw : data.raw - 256
+  return temp < -30 || temp > 110 ? 'Out of range' : `${temp} °C`
+}
 export function i2cNote(c: I2cConfig, t: I2cTransfer, index: number, bit: number) {
   const w = t.words[index],
     sample = w.samples[bit]
   const words = t.words.map(
     (word, i) => `${word.start != null ? (i ? 'Sr ' : 'S ') : ''}${i2cLabel(word)} ${i2cAck(word)}`,
   )
-  return `[${t.start / 16000} ms] I²C · SCL/SDA: ${c.scl}/${c.sda} · 7-bit · hex\n${words.join(' · ')} · P\nByte ${index + 1} (wire ${busHex(w.raw)}), ${bit === 8 ? 'clock 9' : `bit ${7 - bit}`} · SDA ${sample.data} at tick ${sample.cycle}\n${i2cMeaning(w)}`
+  return `[${t.start / 16000} ms] I²C · SCL/SDA: ${c.scl}/${c.sda} · 7-bit · hex\n${words.join(' · ')} · P\nByte ${index + 1} (wire ${busHex(w.raw)}), ${bit === 8 ? 'clock 9' : `bit ${7 - bit}`} · SDA ${sample.data} at tick ${sample.cycle}${sample.volts == null ? '' : ` · ${sample.volts.toFixed(4)} V`}\n${i2cMeaning(w)}`
 }
 export function i2cCsv(c: I2cConfig, capture: I2cCapture) {
   const rows = [
-    'start_tick,stop_tick,scl,sda,byte,condition,condition_tick,address_hex,direction,wire_hex,ack,clock,sample_tick,sda_bit,status',
+    'start_tick,stop_tick,scl,sda,byte,condition,condition_tick,address_hex,direction,wire_hex,ack,clock,sample_tick,sda_bit,sda_volts,status',
   ]
   for (const t of capture.transfers) {
     const prefix = [t.start, t.end, c.scl, c.sda]
-    if (t.fault) rows.push([...prefix, ...Array(10).fill(''), t.fault].join(','))
+    if (t.fault) rows.push([...prefix, ...Array(11).fill(''), t.fault].join(','))
     for (const [j, w] of t.words.entries())
       for (const [i, s] of w.samples.entries())
         rows.push(
@@ -145,6 +172,7 @@ export function i2cCsv(c: I2cConfig, capture: I2cCapture) {
             i + 1,
             s.cycle,
             s.data,
+            s.volts,
             'ok',
           ].join(','),
         )

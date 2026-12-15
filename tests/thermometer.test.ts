@@ -3,7 +3,8 @@ import { expect, test } from 'vitest'
 import { Lab } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 import { component } from '../packages/topology'
-import { decodeI2c, i2cCsv, i2cNote, unoI2c } from '../packages/instruments/i2c'
+import { cbtReply, decodeI2c, i2cCsv, i2cNote, unoI2c } from '../packages/instruments/i2c'
+import { pack, unpack } from '../packages/schema/project'
 
 const hex = readFileSync('fixtures/firmware/ThermoBus.hex', 'utf8')
 const lines = (lab: Lab) => String.fromCharCode(...lab.serial.map((e) => e.byte))
@@ -32,7 +33,7 @@ test('the thermometer sinks the ninth bit through R1, then releases the line for
   }
 })
 
-test('conversion boundaries precede paused changes, and replay needs no intermediate UI frames', () => {
+test('conversion boundaries precede paused changes, and archive replay needs no intermediate UI frames', async () => {
   const c = example('thermometer')
   const lab = new Lab(c, hex)
   lab.advance(159980)
@@ -55,9 +56,27 @@ test('conversion boundaries precede paused changes, and replay needs no intermed
   lab.contact('DS1', 2)
   lab.advance(1800000)
   expect(lines(lab)).toMatch(/0x49 ID CB\r\n$/)
-  const replay = new Lab(c, hex)
-  replay.events = lab.log.slice()
-  replay.advance(lab.cpu.cycles)
+  expect(decodeI2c(lab.trace, unoI2c).transfers.map(cbtReply)).toEqual([
+    'WAIT',
+    '-20 °C',
+    undefined,
+    '-20 °C',
+    'ID CB',
+  ])
+  const file = await pack({
+    schema: 2,
+    key: 'thermometer',
+    lesson: 24,
+    circuit: c,
+    image: hex,
+    source: readFileSync('fixtures/firmware/ThermoBus/ThermoBus.ino', 'utf8'),
+    end: lab.cpu.cycles,
+    events: lab.log,
+  })
+  const restored = await unpack(file)
+  const replay = new Lab(restored.circuit, restored.image)
+  replay.events = restored.events.slice()
+  replay.advance(restored.end)
   expect(replay.serial).toEqual(lab.serial)
   expect(replay.trace).toEqual(lab.trace)
   expect(replay.frame().thermometers).toEqual(lab.frame().thermometers)
@@ -118,6 +137,10 @@ test('passive I²C uses the wires alone and distinguishes a final read NACK from
   const [first, second] = capture.transfers
   expect(first.words.map((w) => w.raw)).toEqual([0x90, 0, 0x91, 0x80])
   expect(second.words.map((w) => w.raw)).toEqual([0x90, 0, 0x91, 25])
+  expect(cbtReply(second)).toBe('25 °C')
+  const differentTarget = structuredClone(second)
+  differentTarget.words[2].address = 0x49
+  expect(cbtReply(differentTarget)).toBeUndefined()
   expect(second.words.map((w) => w.start)).toEqual([427435, undefined, 437945, undefined])
   expect(i2cNote(unoI2c, second, 3, 8)).toContain('Sr 0x48 R ACK · 19 NACK · P')
   expect(i2cNote(unoI2c, second, 3, 8)).toContain('Controller ends the read')
@@ -126,6 +149,7 @@ test('passive I²C uses the wires alone and distinguishes a final read NACK from
   lab.advance(940000)
   const miss = decodeI2c(lab.trace, unoI2c).transfers.at(-1)!
   expect(miss.words).toHaveLength(1)
+  expect(cbtReply(miss)).toBeUndefined()
   expect(i2cNote(unoI2c, miss, 0, 8)).toContain('No reply at 0x48')
 })
 

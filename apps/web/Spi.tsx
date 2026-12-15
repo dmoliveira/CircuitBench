@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Binary, FileDown } from 'lucide-react'
+import { Binary } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import { series, signal } from '../../packages/instruments'
+import { BusWave, TransferPicker, useTransfer } from './Bus'
 import {
   decodeSpi,
   spiCsv,
@@ -11,28 +11,18 @@ import {
   spiPins,
   unoSpi,
   type SpiConfig,
-  type SpiTransfer,
 } from '../../packages/instruments/spi'
-import { download } from './firmware'
 import { tones } from './Scope'
 
 const wires = Object.keys(spiPins) as (keyof typeof spiPins)[]
-type Pick = { start: number; byte: number; bit: number }
 
 export function useSpi(f: Frame, enabled: boolean) {
   const [config, configure] = useState(unoSpi)
-  const [pick, choose] = useState<Pick>()
   const capture = useMemo(
     () => (enabled ? decodeSpi(f.trace, config) : { transfers: [] }),
     [f.trace, enabled, config],
   )
-  // Absolute select ticks survive eviction of earlier transfers. Only Latest
-  // may move to a new transfer when the display ring advances.
-  const transfer = pick
-    ? capture.transfers.find((t) => t.start === pick.start)
-    : capture.transfers.at(-1)
-  const index = pick?.byte ?? 0
-  const bit = pick?.bit ?? 0
+  const { pick, choose, transfer, index, bit } = useTransfer(capture.transfers, 0)
   const word = transfer?.words[index]
   const note = transfer && word ? spiNote(config, transfer, index, bit) : undefined
   return { config, configure, pick, choose, capture, transfer, index, bit, word, note }
@@ -98,31 +88,13 @@ export function Spi({ f, pins, state, mark }: Props) {
           CPOL {mode >> 1} · CPHA {mode & 1} · {spiEdge(mode)} edge
         </span>
         <div className="spacer" />
-        <select
-          aria-label="SPI transfer"
-          value={pick?.start ?? ''}
-          onChange={(e) =>
-            choose(e.target.value ? { start: Number(e.target.value), byte: 0, bit: 0 } : undefined)
-          }
-        >
-          <option value="">
-            Latest · {transfers.length}
-            {f.gap ? ' retained' : ''}
-          </option>
-          {expired && <option value={pick.start}>Unavailable</option>}
-          {transfers.map((t) => (
-            <option value={t.start} key={t.start}>
-              {time(t.start)} ms · {t.fault ? '!' : `${t.words.length} B`}
-            </option>
-          ))}
-        </select>
-        <button
-          disabled={!transfers.length}
-          onClick={() => download('spi.csv', spiCsv(config, capture), 'text/csv')}
-          title="Export SPI CSV"
-        >
-          <FileDown /> CSV
-        </button>
+        <TransferPicker
+          label="SPI"
+          {...{ transfers, pick, choose }}
+          defaultBit={0}
+          clipped={f.gap}
+          save={() => spiCsv(config, capture)}
+        />
       </div>
       <div className="spiPanels">
         <div className="spiCapture">
@@ -141,7 +113,11 @@ export function Spi({ f, pins, state, mark }: Props) {
             ))}
           </div>
           {transfer ? (
-            <Wave {...{ f, config, transfer, index, bit, choose }} />
+            <BusWave
+              label="SPI"
+              pins={wires.map((w) => config[w])}
+              {...{ f, transfer, index, bit, choose }}
+            />
           ) : (
             <div className="spiEmpty">
               <strong>Four-wire SPI · 8 bits</strong>
@@ -237,70 +213,5 @@ export function Spi({ f, pins, state, mark }: Props) {
         )}
       </div>
     </div>
-  )
-}
-
-function Wave({
-  f,
-  config,
-  transfer,
-  index,
-  bit,
-  choose,
-}: {
-  f: Frame
-  config: SpiConfig
-  transfer: SpiTransfer
-  index: number
-  bit: number
-  choose: (p: Pick) => void
-}) {
-  const { start, end, words } = transfer
-  const pad = Math.max(1, Math.round((end - start) / 36))
-  const w = { start: start - pad, span: end - start + 2 * pad, end: Math.min(f.cycle, end + pad) }
-  const x = (tick: number) => (1000 * (tick - w.start)) / w.span
-  const points = words.flatMap((w) => w.samples)
-  return (
-    <svg
-      className="spiWave"
-      viewBox="0 0 1000 100"
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={`Measured SPI signals, ${points.length} samples. Use the byte and bit buttons to select an edge.`}
-      onClick={(e) => {
-        if (!points.length) return
-        const rect = e.currentTarget.getBoundingClientRect()
-        const tick = w.start + (w.span * (e.clientX - rect.left)) / rect.width
-        const i = points.reduce(
-          (best, p, i) => (Math.abs(p.cycle - tick) < Math.abs(points[best].cycle - tick) ? i : best),
-          0,
-        )
-        choose({ start, byte: i >> 3, bit: i % 8 })
-      }}
-    >
-      {[25, 50, 75].map((y) => (
-        <path key={y} d={`M0 ${y}h1000`} stroke="#243335" />
-      ))}
-      {points.map(({ cycle }, i) => (
-        <path
-          key={cycle}
-          d={`M${x(cycle)} 0v100`}
-          vectorEffect="non-scaling-stroke"
-          stroke={i === index * 8 + bit ? '#fff4bd' : i >> 3 === index ? '#6d827e' : '#344a49'}
-          strokeWidth={i === index * 8 + bit ? 2 : 1}
-          strokeDasharray={i === index * 8 + bit ? '' : '2 2'}
-        />
-      ))}
-      {wires.map((wire, i) => (
-        <path
-          key={wire}
-          d={signal(series(f.trace, w, { pin: config[wire] }), w, 20 + i * 25, 15)}
-          stroke={tones[i]}
-          vectorEffect="non-scaling-stroke"
-          strokeWidth="1.6"
-          fill="none"
-        />
-      ))}
-    </svg>
   )
 }

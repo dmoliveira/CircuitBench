@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM filters, a Wheatstone bridge, UART frames and SPI decoding. Use a virtual meter and scope.">
+<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM filters, a Wheatstone bridge, UART frames, SPI decoding and an I2C thermometer.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -296,6 +296,55 @@ if path.exists():
         analyse_spi(csv.DictReader(file))
 else:
     print("Export lab 24 SPI CSV as spi.csv beside this notebook. Repeat with W4 removed.")`,
+  `import csv, itertools, pathlib
+
+# Lab 25: R1 pulls up to 5 V. The selected receiver sinks through 25 Ω.
+sink = 5 / (4700 + 25)
+print(f"ACK: {1000*sink:.3f} mA and {1000*sink*25:.3f} mV. Released: 5 V.")
+print("Address, write byte, read byte:", *(f"{n:02X}" for n in (0x48,0x48<<1,(0x48<<1)|1)))
+
+def thermometer(rows):
+    # Derive each wire byte and ninth bit directly from the SDA samples.
+    # Do not take the instrument's hex, ACK or direction columns on trust.
+    if any(row["status"] != "ok" for row in rows):
+        return rows[0]["status"]
+    words = []
+    for _, group in itertools.groupby(rows, key=lambda row:row["byte"]):
+        bits = list(group)
+        if [int(b["clock"]) for b in bits] != list(range(1,10)):
+            return "Incomplete byte"
+        byte = int("".join(b["sda_bit"] for b in bits[:8]),2)
+        ack = bits[8]["sda_bit"] == "0"
+        words.append((bits[0]["condition"],byte,ack))
+    volts = float(rows[8]["sda_volts"])
+    current = 1000 * (5-volts) / 4700
+    print(f"Clock 9 at tick {rows[8]['sample_tick']}: {volts:.4f} V, {current:.3f} mA through R1")
+    print("Wire:", *(f"{op} {n:02X} {'ACK' if ok else 'NACK'}" for op,n,ok in words), "P")
+    address = words[0][1] >> 1
+    if not words[0][2]:
+        return f"No reply at 0x{address:02X}. No measurement."
+    if len(words) != 4:
+        return "Not a complete CB-T register read"
+    reg, data = words[1][1], words[3][1]
+    if words != [("S",address*2,True),("",reg,True),("Sr",address*2+1,True),("",data,False)]:
+        return "Unexpected address, direction or acknowledgement"
+    if reg == 1:
+        return f"ID {data:02X}"
+    if reg != 0:
+        return "Unknown register"
+    if data == 0x80:
+        return "WAIT: first conversion takes 10 ms"
+    temp = data if data < 128 else data-256
+    return f"{temp} °C" if -30 <= temp <= 110 else "Outside the CB-T range"
+
+path = pathlib.Path("i2c.csv")
+if path.exists():
+    with path.open(newline="") as file:
+        for start, group in itertools.groupby(csv.DictReader(file), key=lambda row:row["start_tick"]):
+            print("START at tick", start)
+            print(thermometer(list(group)))
+else:
+    print("Save lab 25 I²C CSV as i2c.csv here. Try −20 °C and then remove U1.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
