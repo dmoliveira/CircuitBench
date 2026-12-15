@@ -129,9 +129,11 @@ export function Guide(props: Props) {
                     ? 'terminal'
                     : button
                       ? 'button'
-                      : l.key === 'rc' || l.key === 'sample'
-                        ? 'capacitor'
-                        : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
+                      : l.key === 'thermometer'
+                        ? 'dip'
+                        : l.key === 'rc' || l.key === 'sample'
+                          ? 'capacitor'
+                          : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
                 }
               />
               <svg viewBox="0 0 88 30">
@@ -145,7 +147,13 @@ export function Guide(props: Props) {
               </svg>
               <PartArt
                 kind={
-                  l.key === 'filter' ? 'capacitor' : l.key === 'shift' ? 'cb8' : (lamp?.kind ?? 'uno')
+                  l.key === 'filter'
+                    ? 'capacitor'
+                    : l.key === 'shift'
+                      ? 'cb8'
+                      : l.key === 'thermometer'
+                        ? 'cbt'
+                        : (lamp?.kind ?? 'uno')
                 }
               />
             </div>
@@ -241,6 +249,9 @@ function Inspector({
   const range = p && ranges[p.kind]
   const rgb = p?.kind === 'rgb' ? mix(p, r) : undefined
   const chip = p?.kind === 'cb8'
+  const thermometer = p?.kind === 'cbt'
+  const ic = chip || thermometer
+  const sensor = f.thermometers?.[id]
   const register = f.registers?.[id]
   const value = p ? setting(p, f) : 0
   const sweep = useRef<Sweep | undefined>(undefined)
@@ -322,22 +333,24 @@ function Inspector({
       )}
       {p && (
         <label>
-          {chip
-            ? 'Preload (0–255)'
-            : p.kind === 'rgb'
-              ? 'Red forward knee'
-              : p.kind === 'capacitor'
-                ? 'Capacitance'
-                : p.kind === 'led' || p.kind === 'diode'
-                  ? 'Forward knee'
-                  : 'Resistance'}{' '}
+          {thermometer
+            ? 'Base address (8–118)'
+            : chip
+              ? 'Preload (0–255)'
+              : p.kind === 'rgb'
+                ? 'Red forward knee'
+                : p.kind === 'capacitor'
+                  ? 'Capacitance'
+                  : p.kind === 'led' || p.kind === 'diode'
+                    ? 'Forward knee'
+                    : 'Resistance'}{' '}
           · {catalogue[p.kind][3]}
           <input
             key={id + p.value}
             type="number"
-            min={chip ? 0 : 0.001}
-            max={chip ? 255 : 100000000}
-            step={chip ? 1 : 'any'}
+            min={thermometer ? 8 : chip ? 0 : 0.001}
+            max={thermometer ? 118 : chip ? 255 : 100000000}
+            step={ic ? 1 : 'any'}
             defaultValue={p.value}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur()
@@ -349,6 +362,33 @@ function Inspector({
             }}
           />
         </label>
+      )}
+      {thermometer && (
+        <>
+          <p>
+            CB-T · Ground /ADD for the next address. Both SDA and SCL need pull-ups. Read register 00 for
+            signed °C or 01 for the chip ID.
+          </p>
+          <div className="kv">
+            Address
+            <strong>
+              {sensor?.address == null ? '—' : '0x' + sensor.address.toString(16).toUpperCase()}
+            </strong>
+          </div>
+          <div className="kv">
+            Register 00<strong>{sensor?.temperature == null ? '—' : `${sensor.temperature} °C`}</strong>
+          </div>
+          <div className="kv">
+            Sampled at
+            <strong>{sensor?.sampleTick == null ? '—' : `${sensor.sampleTick / 16000} ms`}</strong>
+          </div>
+          <div className="kv">
+            Register pointer<strong>{sensor ? `0${sensor.pointer}` : '—'}</strong>
+          </div>
+          <div className="kv">
+            SDA driver<strong>{sensor?.output ?? 'Off'}</strong>
+          </div>
+        </>
       )}
       {chip && (
         <>
@@ -414,14 +454,14 @@ function Inspector({
       ))}
       {p && !['dip', 'rgb', 'pot'].includes(p.kind) && (
         <div className="kv">
-          {chip ? 'Into MISO' : 'Branch current'}
+          {chip ? 'Into MISO' : thermometer ? 'Into SDA' : 'Branch current'}
           <strong>{current(r.amps[id])}</strong>
         </div>
       )}
       {p && (
         <button className="action" onClick={() => rotate(p)}>
           <RotateCw />
-            Rotate {chip ? 180 : 90}° <kbd>R</kbd>
+          Rotate {ic ? 180 : 90}° <kbd>R</kbd>
         </button>
       )}
       {p && p.pins.length === 2 && (

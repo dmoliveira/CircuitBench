@@ -2,6 +2,7 @@ import { Uno } from '../board-uno'
 import type { Conversion } from '../board-uno/adc'
 import { TeachingC3 } from '../board-c3'
 import { CB8, type ShiftStatus } from '../electrical/cb8'
+import { CBT, type ThermometerStatus } from '../electrical/cbt'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import {
   blank,
@@ -39,6 +40,7 @@ export type Frame = {
   trace: Sample[]
   drive: Record<string, Driver>
   registers?: Record<string, ShiftStatus>
+  thermometers?: Record<string, ThermometerStatus>
   inputs: Inputs
   brightness: Inputs
   baud: number
@@ -82,7 +84,8 @@ export class Lab {
   topology: ReturnType<typeof compile>
   reading = blank
   drive: Record<string, Driver> = {}
-  private chips: CB8[] = []
+  private chips: (CB8 | CBT)[] = []
+  private sensors: CBT[] = []
   private outputs: Record<string, Driver> = {}
   history: Inputs = {}
   inputs: Inputs = {}
@@ -136,7 +139,13 @@ export class Lab {
     this.c = c
     this.topology = compile(c)
     this.cap = c.parts.some((p) => p.kind === 'capacitor')
-    this.chips = c.parts.filter((p) => p.kind === 'cb8').map((p) => new CB8(p, this.topology, c.board))
+    this.sensors = c.parts
+      .filter((p) => p.kind === 'cbt')
+      .map((p) => new CBT(p, this.topology, c.board, this.cpu.cycles))
+    this.chips = [
+      ...c.parts.filter((p) => p.kind === 'cb8').map((p) => new CB8(p, this.topology, c.board)),
+      ...this.sensors,
+    ]
     this.outputs = {}
     this.deadline = this.cap ? this.cpu.cycles + 160 : Infinity
     // A topology change discharges stored energy; editing never rewinds the CPU.
@@ -177,18 +186,35 @@ export class Lab {
       for (let pass = 0; ; pass++) {
         let changed = false
         for (const chip of this.chips) {
-          chip.update(r)
+          chip.update(r, at, this.inputs)
           const id = chip.part.id
           if ((this.outputs[id] ?? 'Z') !== chip.status.output) changed = true
           this.outputs[id] = chip.status.output
         }
         if (!changed) break
-        if (pass >= 8) throw Error('CB8 outputs did not settle. Check for clock or select feedback.')
+        if (pass >= 8) throw Error('IC outputs did not settle. Check for clock or select feedback.')
         r = this.electrical(dt)
       }
     }
     for (const { part, status } of this.chips)
       if (status.fault) r.faults.push(`${part.id} · ${status.fault}`)
+    if (this.sensors.length > 1) {
+      const addresses = new Map<string, string>()
+      for (const {
+        part,
+        bus,
+        status: { address },
+      } of this.sensors) {
+        if (address == null) continue
+        const key = `${bus}:${address}`
+        const previous = addresses.get(key)
+        if (previous)
+          r.faults.push(
+            `${previous} and ${part.id} · Duplicate I²C address 0x${address.toString(16)}. Their SDA outputs share one bus.`,
+          )
+        else addresses.set(key, part.id)
+      }
+    }
     // An ADC observation between integration ticks must not move the grid
     // or change subsequent voltages by subdividing a backward-Euler step.
     if (dt && !probe) {
@@ -287,6 +313,7 @@ export class Lab {
   }
   frame(): Frame {
     const cycle = this.cpu.cycles
+    for (const sensor of this.sensors) sensor.convert(cycle)
     const adc = this.cpu instanceof Uno ? this.cpu.adc : undefined
     const warnings = adc?.warnings ?? []
     const brightness: Inputs = {}
@@ -307,8 +334,16 @@ export class Lab {
       cycle,
       brightness,
       drive: this.drive,
-      registers: this.chips.length
-        ? Object.fromEntries(this.chips.map(({ part, status }) => [part.id, { ...status }]))
+      registers:
+        this.chips.length > this.sensors.length
+          ? Object.fromEntries(
+              this.chips
+                .filter((chip) => chip instanceof CB8)
+                .map(({ part, status }) => [part.id, { ...status }]),
+            )
+          : undefined,
+      thermometers: this.sensors.length
+        ? Object.fromEntries(this.sensors.map(({ part, status }) => [part.id, { ...status }]))
         : undefined,
       reading: warnings.length
         ? { ...this.reading, faults: [...warnings, ...this.reading.faults] }

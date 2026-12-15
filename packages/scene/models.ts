@@ -100,6 +100,7 @@ export function centre(p: Part, holes: Record<string, Socket>): Point {
     toggle: 10,
     dip: 10,
     cb8: 9,
+    cbt: 9,
   }[p.kind]
   return [s.reduce((v, p) => v + p.x, 0) / s.length, s.reduce((v, p) => v + p.y, 0) / s.length, z]
 }
@@ -402,7 +403,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
   for (const pin of p.pins) {
     const h = holes[pin]
     k.disk(h.x, h.y, 6, 0.31, 2.2, silver)
-    if (!['button', 'dip', 'toggle', 'cb8'].includes(p.kind))
+    if (!['button', 'dip', 'toggle', 'cb8', 'cbt'].includes(p.kind))
       k.tube(
         curve([
           [h.x, h.y, 5.3],
@@ -448,7 +449,8 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       halo.material.opacity = level
       cap.visible = true
     })
-  } else if (p.kind === 'cb8') {
+  } else if (p.pins.length === 8) {
+    const sensor = p.kind === 'cbt'
     // The notch and pin-one dot follow the package, including a half-turn.
     for (const pin of p.pins) {
       const h = holes[pin]
@@ -458,12 +460,12 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       turn(k.box(h.x + dx, h.y + dy, 7.32, 0.87, 1.45, 0.35, silver, 0.09))
     }
     turn(k.box(x, y, 7.45, 10.05, 6.4, 3.4, '#191d20', 0.4))
-    turn(k.box(x, y, 9.14, 9.64, 5.96, 0.16, '#303438', 0.14))
+    turn(k.box(x, y, 9.14, 9.64, 5.96, 0.16, sensor ? '#17535f' : '#303438', 0.14))
     k.disk(x + (a.x - x) * 0.79, y + (a.y - y) * 0.55, 9.25, 0.42, 0.08, '#e1cd91')
     k.disk(x - 4.42 * Math.cos(angle), y + 4.42 * Math.sin(angle), 9.26, 0.72, 0.1, '#171b1e')
     for (const [s, offset, w, h] of [
-      ['CB8', -0.65, 5.1, 2.45],
-      ['SPI   •   01', 1.21, 5.4, 1.3],
+      [sensor ? 'CB-T' : 'CB8', -0.65, 5.1, 2.45],
+      [sensor ? 'I²C   •   °C' : 'SPI   •   01', 1.21, 5.4, 1.3],
     ] as const) {
       turn(
         k.decal(

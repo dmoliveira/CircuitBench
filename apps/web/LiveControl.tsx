@@ -14,9 +14,18 @@ type Range = {
   presets: number[]
   logarithmic?: boolean
 }
+const ambient: Range = {
+  name: 'Ambient',
+  unit: '°C',
+  min: -30,
+  max: 110,
+  initial: 25,
+  presets: [-20, 0, 25, 50, 100],
+}
 export const ranges: Partial<Record<Kind, Range>> = {
   pot: { name: 'Wiper', unit: '%', min: 0, max: 100, initial: 50, presets: [0, 25, 50, 75, 100] },
-  ntc: { name: 'Ambient', unit: '°C', min: -30, max: 110, initial: 25, presets: [-20, 0, 25, 50, 100] },
+  ntc: ambient,
+  cbt: ambient,
   ldr: {
     name: 'Illuminance',
     unit: 'lx',
@@ -126,7 +135,8 @@ export function ControlReadout({
   const range = ranges[part.kind]!
   const value = setting(part, frame)
   const pos = fraction(range, clamp(value, range.min, range.max))
-  const pin = part.pins[1]
+  const pin = part.kind === 'cbt' ? part.pins[5] : part.pins[1]
+  const sensor = frame.thermometers?.[part.id]
   const label = t.headers.find((s) => t.net(s.id) === t.net(pin))?.id ?? pin
   const volts = potential(frame.reading, t, pin)
   // Anchor the readout beside the part, clear of vertical finger movement.
@@ -148,7 +158,15 @@ export function ControlReadout({
         <i style={{ width: `${100 * pos}%` }} />
       </div>
       <div>
-        {label} / GND <strong>{volts == null ? 'Floating' : `${volts.toFixed(3)} V`}</strong>
+        {sensor ? (
+          <>
+            Register 00 <strong>{sensor.temperature == null ? '—' : `${sensor.temperature} °C`}</strong>
+          </>
+        ) : (
+          <>
+            {label} / GND <strong>{volts == null ? 'Floating' : `${volts.toFixed(3)} V`}</strong>
+          </>
+        )}
       </div>
     </div>
   )

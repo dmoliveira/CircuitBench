@@ -6,8 +6,21 @@ export type Choice = Kind | 'wire'
 const groups: { label: string; items: Choice[] }[] = [
   { label: 'Essentials', items: ['resistor', 'led', 'button', 'wire', 'capacitor', 'pot'] },
   { label: 'Inputs & outputs', items: ['toggle', 'ldr', 'ntc', 'rgb', 'dip', 'diode'] },
-  { label: 'Digital ICs', items: ['cb8'] },
+  { label: 'Digital ICs', items: ['cb8', 'cbt'] },
 ]
+const terms: Partial<Record<Choice, string>> = {
+  ldr: 'lux light sensor',
+  ntc: 'temperature sensor',
+  led: 'lamp red',
+  pot: 'dial knob wiper variable resistor',
+  cb8: 'digital chip IC DIP8 MOSI MISO',
+  cbt: 'CB-T digital chip IC DIP8 i2c temperature sensor SCL SDA',
+}
+const shortName: Partial<Record<Choice, string>> = {
+  wire: 'Jumper wire',
+  cb8: 'CB8 · SPI',
+  cbt: 'CB-T · I²C',
+}
 export function Parts({
   onPick,
   take,
@@ -23,7 +36,7 @@ export function Parts({
     [hidden, set] = useState<string[]>([])
   const origin = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const filter = (id: Choice) =>
-    `${id} ${id === 'wire' ? 'jumper cable' : catalogue[id].join(' ')} ${id === 'ldr' ? 'lux light sensor' : id === 'ntc' ? 'temperature sensor' : id === 'led' ? 'lamp red' : id === 'pot' ? 'dial knob wiper variable resistor' : id === 'cb8' ? 'digital chip IC DIP8 MOSI MISO' : ''}`
+    `${id} ${id === 'wire' ? 'jumper cable' : catalogue[id].join(' ')} ${terms[id] ?? ''}`
       .toLowerCase()
       .includes(query.toLowerCase())
   return (
@@ -89,7 +102,7 @@ export function Parts({
                       onClick={() => onPick(id)}
                     >
                       <PartArt kind={id} />
-                      {id === 'wire' ? 'Jumper wire' : id === 'cb8' ? 'CB8 · SPI' : catalogue[id][0]}
+                      {shortName[id] ?? (id !== 'wire' && catalogue[id][0])}
                     </button>
                   ))}
                 </div>

@@ -662,7 +662,7 @@ export default function Bench(props: Props) {
           .filter(({ p }) => p.id !== pickup?.part.id)
           .map(({ p, x, y, ends }) => (
             <g key={p.id} pointerEvents={selectMode ? 'auto' : 'none'}>
-              {p.kind === 'cb8' ? (
+              {p.pins.length === 8 ? (
                 <>
                   <polygon
                     data-id={p.id}
@@ -670,7 +670,7 @@ export default function Bench(props: Props) {
                     points={[0, 3, 4, 7]
                       .map((i) => `${x + 1.27 * (ends[i].x - x)},${y + 1.27 * (ends[i].y - y)}`)
                       .join(' ')}
-                    fill={fallback ? '#2a3336' : 'transparent'}
+                    fill={fallback ? (p.kind === 'cbt' ? '#17535f' : '#2a3336') : 'transparent'}
                     stroke={selected === p.id ? '#ffb846' : 'none'}
                     strokeWidth={2}
                   />

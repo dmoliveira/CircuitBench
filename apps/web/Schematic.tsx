@@ -16,8 +16,8 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
     // alias, or A4 rather than SDA). The label is shared by the whole net.
     return t.groups[net].find(s=>t.holes[s].header && t.used.has(s))??net
   }
-  const chips=c.parts.filter(p=>p.kind==='cb8')
-  const branches=c.parts.filter(p=>p.kind!=='cb8').flatMap(p=>paths(p,setting(p,f)).map((path,i)=>({...path,p,i})))
+  const chips=c.parts.filter(p=>p.pins.length===8)
+  const branches=c.parts.filter(p=>p.pins.length!==8).flatMap(p=>paths(p,setting(p,f)).map((path,i)=>({...path,p,i})))
   return <div className="schematic">
     <h2>Electrical schematic</h2>
     <p>Matching labels share a conductor. Select a branch or terminal to inspect it.</p>
@@ -25,8 +25,8 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
       {chips.map((p,j)=><g key={p.id} transform={`translate(0 ${j*202})`}>
         <g className="node" onClick={()=>pick(p.id)}>
           <rect x="216" y="5" width="188" height="193" rx="7" fill="#272f32" stroke="#a6bdba" strokeWidth="2"/>
-          <text x="310" y="27">{p.id} · CB8</text>
-          <text className="minor" x="310" y="184">MISO driver · {f.registers?.[p.id]?.output ?? 'Off'}</text>
+          <text x="310" y="27">{p.id} · {p.kind==='cbt'?'CB-T':'CB8'}</text>
+          <text className="minor" x="310" y="184">{p.kind==='cbt'?`SDA driver · ${f.thermometers?.[p.id]?.output ?? 'Off'}`:`MISO driver · ${f.registers?.[p.id]?.output ?? 'Off'}`}</text>
         </g>
         {p.pins.map((pin,i)=>{
           const left=i<4, x=left?100:520, v=potential(f.reading,t,pin)

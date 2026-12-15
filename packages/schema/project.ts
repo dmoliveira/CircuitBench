@@ -35,6 +35,7 @@ const controls: Partial<Record<Kind, [number, number]>> = {
   dip: [0, 3],
   pot: [0, 100],
   ntc: [-30, 110],
+  cbt: [-30, 110],
   ldr: [1, 1200],
 }
 function validInput(kind: Kind, value: number) {

@@ -1,0 +1,110 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { Lab } from '../packages/runtime'
+import { example } from '../packages/topology/examples'
+import { component } from '../packages/topology'
+
+const hex = readFileSync('fixtures/firmware/ThermoBus.hex', 'utf8')
+const lines = (lab: Lab) => String.fromCharCode(...lab.serial.map((e) => e.byte))
+
+test('the thermometer sinks the ninth bit through R1, then releases the line for the controller NACK', () => {
+  const lab = new Lab(example('thermometer'), hex)
+  lab.advance(520000)
+  expect(lines(lab)).toBe('0x48 WAIT\r\n0x48 TEMP 25 C\r\n')
+  expect(lab.reading.faults).toEqual([])
+  const ack = lab.trace.find((s) => s.cycle === 7428)!
+  expect(ack.bits.SCL).toBe(1)
+  expect(ack.bits.SDA).toBe(0)
+  expect(ack.values.SDA).toBeCloseTo((5 * 25) / 4725, 12)
+  expect(ack.values.U1).toBeCloseTo(5 / 4725, 12)
+  expect(ack.values['I:A4']).toBe(0)
+  expect(ack.values.R1).toBeCloseTo(-5 / 4725, 12)
+  const end = lab.trace.find((s) => s.cycle === 22789)!
+  expect(end.values.U1).toBe(0)
+  expect(end.values.A4).toBe(5)
+  for (const row of lab.trace) {
+    expect(row.bits.A4).toBe(row.bits.SDA)
+    expect(row.bits.A5).toBe(row.bits.SCL)
+    expect(row.values.U1).toBeGreaterThanOrEqual(0)
+    expect(row.values['I:A4']).toBeGreaterThanOrEqual(0)
+    expect(row.values['I:A5']).toBeGreaterThanOrEqual(0)
+  }
+})
+
+test('conversion boundaries precede paused changes, and replay needs no intermediate UI frames', () => {
+  const c = example('thermometer')
+  const lab = new Lab(c, hex)
+  lab.advance(159980)
+  expect(lab.frame().thermometers!.U1.temperature).toBeUndefined()
+  lab.advance(160000)
+  lab.set('U1', -20)
+  expect(lab.frame().thermometers!.U1).toMatchObject({ temperature: 25, sampleTick: 160000 })
+  lab.advance(319980)
+  expect(lab.frame().thermometers!.U1.temperature).toBe(25)
+  lab.advance(320000)
+  expect(lab.frame().thermometers!.U1).toMatchObject({ temperature: -20, sampleTick: 320000 })
+  lab.advance(520000)
+  expect(lines(lab)).toContain('0x48 TEMP -20 C')
+  lab.contact('S1', 1)
+  lab.advance(940000)
+  expect(lines(lab)).toMatch(/0x48 NACK\r\n$/)
+  lab.contact('DS1', 1)
+  lab.advance(1360000)
+  expect(lines(lab)).toMatch(/0x49 TEMP -20 C\r\n$/)
+  lab.contact('DS1', 2)
+  lab.advance(1800000)
+  expect(lines(lab)).toMatch(/0x49 ID CB\r\n$/)
+  const replay = new Lab(c, hex)
+  replay.events = lab.log.slice()
+  replay.advance(lab.cpu.cycles)
+  expect(replay.serial).toEqual(lab.serial)
+  expect(replay.trace).toEqual(lab.trace)
+  expect(replay.frame().thermometers).toEqual(lab.frame().thermometers)
+})
+
+test('a missing target leaves SDA high on the ninth bit; a missing pull-up leaves a floating wire', () => {
+  for (const id of ['U1', 'W4', 'W7', 'R1', 'R2', 'R3']) {
+    const c = example('thermometer')
+    c.parts = c.parts.filter((p) => p.id !== id)
+    c.wires = c.wires.filter((w) => w.id !== id)
+    const lab = new Lab(c, hex)
+    lab.advance(520000)
+    if (id === 'R1' || id === 'R2') {
+      const pin = id === 'R1' ? 'SDA' : 'SCL'
+      expect(lab.reading.logic[pin]).toBe('Z')
+      expect(lab.reading.volts[pin]).toBeNull()
+      expect(lab.reading.faults.join()).toContain(`${pin} is floating`)
+      expect(lines(lab)).toBe('0x48 BUS LOW\r\n'.repeat(2))
+    } else {
+      expect(lines(lab)).toBe('0x48 NACK\r\n'.repeat(2))
+      expect(lab.trace.find((s) => s.cycle === 7428)?.bits.SDA).toBe(1)
+      expect(lab.trace.every((t) => !t.values.U1)).toBe(true)
+    }
+  }
+})
+
+test('two responders with one address return the wired AND and a diagnostic, without a push-pull conflict', () => {
+  const c = example('thermometer')
+  const second = component(c, 'cbt')
+  second.pins = ['f26', 'f27', 'f28', 'f29', 'e29', 'e28', 'e27', 'e26']
+  second.setting = 50
+  c.parts.push(second)
+  for (const [from, to] of [
+    ['g16', 'g26'],
+    ['g18', 'g28'],
+    ['g19', 'g29'],
+    ['c19', 'c29'],
+    ['c18', 'c28'],
+  ]) {
+    c.wires.push({ id: `W${c.wires.length + 1}`, pins: [from, to], colour: '#228899' })
+  }
+  const lab = new Lab(c, hex)
+  lab.advance(520000)
+  expect(lines(lab)).toContain(`0x48 TEMP ${25 & 50} C`)
+  expect(lab.reading.faults).toHaveLength(1)
+  expect(lab.reading.faults[0]).toContain('Duplicate I²C address 0x48')
+  const ack = lab.trace.find((s) => s.cycle === 7428)!
+  expect(ack.values.A4).toBeCloseTo((5 * 12.5) / (4700 + 12.5), 12)
+  expect(ack.values.U1).toBeCloseTo(ack.values.U2!, 12)
+  expect(lab.trace.every((s) => s.bits.SDA !== 'X')).toBe(true)
+})

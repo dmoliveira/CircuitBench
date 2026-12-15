@@ -1,4 +1,4 @@
-import { type Circuit, type Part, type Topology, profiles } from '../topology'
+import { type Board, type Circuit, type Part, type Topology, profiles } from '../topology'
 
 export type Level = 0 | 1 | 'X' | 'Z'
 export type Driver = 0 | 1 | 'pull' | 'Z' | 'open'
@@ -11,6 +11,14 @@ export type Reading = {
   residual: number
 }
 export const blank: Reading = { volts: {}, amps: {}, logic: {}, faults: [], residual: 0 }
+
+// Both teaching DIP-8 parts share the supply pins and require direct rails.
+export function supplyFault(part: Part, t: Topology, board: Board) {
+  const [, , vcc, gnd] = part.pins
+  const rail = board === 'uno' ? '5V' : '3V3'
+  if (t.net(vcc) !== t.net(rail) || t.net(gnd) !== t.net('GND'))
+    return `Connect VCC directly to ${rail} and GND to ground.`
+}
 type Branch = { id: string; a: string; b: string; g: number; offset: number; diode: boolean }
 
 export const rgbKnees = (red: number) => [red, 2.9, 3.1]
@@ -191,7 +199,7 @@ export function solve(
       kind,
       value,
     } = part
-    if (kind === 'cb8') {
+    if (kind === 'cb8' || kind === 'cbt') {
       if (new Set(part.pins.map((pin) => t.holes[pin].strip)).size !== 8)
         faults.push(`${id} · Pins share a strip. Seat the chip across the centre gap.`)
       output(part.pins[5], outputs?.[id] ?? 'Z', id)

@@ -24,6 +24,7 @@ export const examples = {
   sample: 'ADC sample and hold',
   filter: 'PWM low-pass filter',
   shift: 'SPI shift register',
+  thermometer: 'I²C thermometer',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -35,6 +36,64 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
+  if (key === 'thermometer') {
+    // R1 and R2 supply the only high drives on the bus. S1 controls
+    // the chip address independently of the controller's DIP settings.
+    c.parts = [
+      part('U1', 'cbt', 0x48, 'f16', 'f17', 'f18', 'f19', 'e19', 'e18', 'e17', 'e16'),
+      part('R1', 'resistor', 4700, 'b18', 'b24'),
+      part('R2', 'resistor', 4700, 'd19', 'd25'),
+      part('R3', 'resistor', 10000, 'j16', 'j22'),
+      part('DS1', 'dip', 0.1, 'e4', 'f4', 'e7', 'f7'),
+      part('S1', 'toggle', 0.1, 'e11', 'f11'),
+    ]
+    c.wires = []
+    w('SDA', 'a18', '#53c8f9', [
+      [-53, -35],
+      [-36, -38],
+      [30, -38],
+      [49, -33],
+    ])
+    w('SCL', 'a19', '#ffac24', [
+      [-58, -39],
+      [-35, -43],
+      [34, -43],
+      [54, -35],
+    ])
+    w('5V', 'g22', '#ef4939', [
+      [-31, 35],
+      [48, 35],
+      [89, 26],
+      [89, 9],
+      [70, 5],
+    ])
+    w('GND2', 'h19', '#394452')
+    w('a24', 'a25', '#ef4939')
+    w('c25', 'i22', '#ef4939', [
+      [81, -7],
+      [83, 4],
+      [78, 12],
+    ])
+    w('h22', 'i18', '#ef4939')
+    w('D2', 'a4', '#af84e2', [
+      [-12, -20],
+      [7, -20],
+    ])
+    w('D3', 'a7', '#8585e6', [
+      [-15, -24],
+      [12, -24],
+    ])
+    w('i11', 'h16', '#5ad49d')
+    w('j4', 'j7', '#394452')
+    w('i7', 'a11', '#394452', [
+      [29, 9],
+      [30, -7],
+    ])
+    w('GND3', 'i4', '#394452', [
+      [-14, 28],
+      [9, 26],
+    ])
+  }
   if (key === 'shift') {
     // Pin 1 is the dotted corner, on f16. Active-low mode straps
     // share D2/D3 with the two DIP contacts and their MCU pull-ups.

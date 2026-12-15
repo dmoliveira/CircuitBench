@@ -1,5 +1,5 @@
 import type { Board, Part, Topology } from '../topology'
-import type { Level, Reading } from '.'
+import { supplyFault, type Level, type Reading } from '.'
 
 export type ShiftStatus = {
   selected: boolean
@@ -25,10 +25,7 @@ export class CB8 {
     board: Board,
   ) {
     this.status = { selected: false, output: 'Z', bits: 0, register: part.value }
-    const [, , vcc, gnd] = part.pins
-    const rail = board === 'uno' ? '5V' : '3V3'
-    if (t.net(vcc) !== t.net(rail) || t.net(gnd) !== t.net('GND'))
-      this.power = `Connect VCC directly to ${rail} and GND to ground.`
+    this.power = supplyFault(part, t, board)
   }
 
   update({ logic }: Reading) {
