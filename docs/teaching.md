@@ -14,6 +14,24 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 
 **[26 · Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26)** Start with a paper 8. Cover one stroke to leave 0. Can a controller with no feedback from the individual LEDs tell the difference?
 
+### Pair challenge
+
+[Open the challenge](https://dmoliveira.github.io/CircuitBench/?lab=26#notebook) · [Classroom pack (ZIP)](https://github.com/dmoliveira/CircuitBench/releases/download/lab-26/CircuitBench-Lab26-Classroom.zip) · [Print worksheet and key (PDF)](https://github.com/dmoliveira/CircuitBench/releases/download/lab-26/CircuitBench-Lab26.pdf)
+
+* **Before class:** print page 1 for students; page 2 is the key. For offline use, load the bench online once in each browser and let it cache the app. Download the ZIP separately if you want to distribute individual projects.
+* **In pairs:** choose **01 Reference** in the notebook. The Uno boots, the dial moves to 1, F and 8, and the switch closes and opens. After 441 ms of simulated time the bench pauses. Log the last Serial line and the g current. Return to **Notebook** for **02 Find the fault**. Have students swap roles and repeat with **03** and **04**. Each replay uses a fresh circuit. Notes are shared across the four runs, so label readings by case.
+* **From the ZIP:** extract once, open the folder menu, **Import .cbench** and choose one project. Use **Replay from reset** to reproduce the controls. **Run** lets students operate them manually. See [sharing and replay](projects.md#share-a-display-fault).
+* **Python extension:** put the current [Jupyter notebook](CircuitBench.ipynb) beside the extracted `traces/` folder. The lab 26 cell compares both pairs, checks the firmware hash, stop time, ADC, Serial and electrical timestamps, and reconstructs the final glyphs from the measured currents. For the original notebook bundled in the ZIP, copy a single trace to `circuitbench.json` beside it.
+
+<details>
+<summary>Instructor key · both faults</summary>
+
+The firmware sends the same commands within each pair. In 02 and 04, D5 is disconnected from R7. **Wire → By name → D5 to a8** restores the missing path. Confirm **0 → 8**, **0 → 2.899 mA** in g and a 2.899 mA increase in total current. Undo the repair, then explain why d14 floats even though D5 measures a definite voltage. Compare the sign of the driver's current on 01 and 03.
+
+</details>
+
+### Build the fault by hand
+
 ![The same firmware command with the middle bar connected and disconnected](images/display.webp)
 
 1. **Predict.** Run with S1 open. In the guide try `1`, `F`, then `8`. Count 2, 4 and 7 bars. Each has its own 1 kΩ resistor. Including the driver and LED slope, one draws `(5 − 2)/(25 + 1000 + 10) = 2.899 mA`. Expect **5.797**, **11.594** and **20.290 mA** in total. Close S1 to add one more LED, then reopen it.

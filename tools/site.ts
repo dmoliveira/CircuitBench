@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { lessons } from '../packages/lessons'
+import { displayClass } from '../packages/lessons/classroom'
 
 const site = 'https://dmoliveira.github.io/CircuitBench/'
 const index = (i: number) => String(i + 1).padStart(2, '0')
@@ -8,6 +9,7 @@ const entries = lessons
   .map(
     (l, i) => `<article><small>LAB ${index(i)} · ${l.level}</small>
 <h2>${l.name}</h2><strong>${l.question}</strong>${l.predict ? `<p>${l.predict}</p>` : ''}<p>${l.test}</p>
+${l.classroom ? `<p><a href="../?lab=${i + 1}#notebook">Try the replay challenge</a><br><a href="${l.classroom.zip}">Classroom ZIP</a> · <a href="${l.classroom.pdf}">Worksheet &amp; key (PDF)</a></p>` : ''}
 <details><summary>Explain the reading</summary><p>${l.why}</p><p>${l.change}</p></details>
 <a href="../?lab=${i + 1}">Open simulation →</a></article>`,
   )
@@ -361,18 +363,33 @@ for n in (1,15,8):
 print("8 without g:", glyph(patterns[8] & ~(1<<6)))
 
 # Pause after the new digit settles. Export the scope trace, not the serial CSV.
-path = pathlib.Path("circuitbench.json")
-if path.exists():
-    rows = json.loads(path.read_text())["signals"]
+def read_display(path):
+    data = json.loads(path.read_text())
+    rows = data["signals"]
     pins = ["DIS1"+s for s in ("A","B","C","D","E","F","G","DP")]
     if rows and all(rows[-1]["values"].get(pin) is not None for pin in pins):
         currents = [rows[-1]["values"][pin] for pin in pins]
         mask = sum(1<<i for i, amps in enumerate(currents) if amps > 1e-9)
-        print(f"Measured {glyph(mask)} · mask {mask:02X} · g {1000*currents[6]:.3f} mA · total {1000*sum(currents):.3f} mA")
+        print(f"{path.stem}: Measured {glyph(mask)} · mask {mask:02X} · g {1000*currents[6]:.3f} mA · total {1000*sum(currents):.3f} mA")
     else:
         print("No complete DIS1 sample in this capture.")
-else:
-    print("Export lab 26 scope JSON here before and after disconnecting W7.")`,
+    return data
+
+path = pathlib.Path("circuitbench.json")
+if path.exists():
+    read_display(path)
+
+# Put this notebook beside the unpacked classroom pack's traces folder.
+cases = [pathlib.Path("traces", name+".json") for name in ${JSON.stringify(displayClass.experiments.map((e) => e.name))}]
+for a,b in zip(cases[::2], cases[1::2]):
+    if a.exists() and b.exists():
+        left, right = read_display(a), read_display(b)
+        for field in ("hash", "endPs", "adc", "serial"):
+            print(field, "matches" if left[field] == right[field] else "differs")
+        times = lambda data: [row["tPs"] for row in data["signals"]]
+        print("Matching electrical timestamps:", times(left) == times(right))
+    elif not path.exists():
+        print("Optional: compare", a, "with", b, "or export lab 26 as circuitbench.json.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -383,7 +400,10 @@ const cells = [
 lessons.forEach((l, i) =>
   cells.push(
     md(
-      `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}`,
+      `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}` +
+        (l.classroom
+          ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook) · [Classroom ZIP](${l.classroom.zip}) · [Worksheet and key (PDF)](${l.classroom.pdf})\n\n${l.classroom.prompt} Put the extracted \`traces\` folder next to this notebook to compare each pair below.`
+          : ''),
     ),
     code(computations[i]),
     md(`**Explain:** ${l.why}\n\n**Modify:** ${l.change}\n\n**My observations:** …`),

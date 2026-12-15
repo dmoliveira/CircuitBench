@@ -50,6 +50,10 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 2. Choose **8** with S1 open. Tap the display, then **g** on the diagram. Follow the middle bar through **R7** to **W7**. Select **Inspect W7 → Disconnect wire**.
 3. Serial still says `CC 8 mask 7F`. The LEDs now show **0**. Select **Multimeter → Branch current**, then **Undo**. What changed at pin 10?
 
+**🎒 [Replay the classroom challenge](https://dmoliveira.github.io/CircuitBench/?lab=26#notebook)** · [Four projects and traces (ZIP)](https://github.com/dmoliveira/CircuitBench/releases/download/lab-26/CircuitBench-Lab26-Classroom.zip) · [Worksheet and instructor key (PDF)](https://github.com/dmoliveira/CircuitBench/releases/download/lab-26/CircuitBench-Lab26.pdf)
+
+Run **01 Reference** and **02 Find the fault** from the notebook. Both use the same sketch, dial turns and switch flips. Can you repair the second circuit with one jumper? Try **03** and **04** with the opposite polarity. Print page 1 of the PDF for students.
+
 [Try common anode](docs/teaching.md#display-practical) · [Pinout](docs/models.md#cb-7-display) · [HexDial sketch](fixtures/firmware/HexDial/HexDial.ino) · [70 ngspice comparisons](evidence/#cycle-18--seven-segment-display)
 
 ## 🔎 Why does a 1 kΩ resistor read 500 Ω?
