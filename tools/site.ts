@@ -36,7 +36,50 @@ def clip(s):
 for a,b in [('a10','e10'),('a10','f10'),('T+2','T+22')]:
     print(a,b,'0 Ω' if clip(a)==clip(b) else 'open')`,
   'for r in [1000, 2000]: print(r, 3000 / (r + 10), "mA")',
-  'for closed in [False,True]: print("Path closed?",closed,3000/1035 if closed else 0,"mA")',
+  `# Lab 04 · D8 has a 25 Ω output. The red LED has a 2 V knee and 10 Ω slope.
+import json, pathlib
+forward = (5-2)/(25+1000+10)
+print(f"Series path: {1000*forward:.3f} mA, {2+10*forward:.3f} V across LED1")
+print(f"If the LED is bypassed: {5000/(25+1000):.3f} mA through R1")
+
+# Export trace JSON from Diagnostics at the automatic pause. Use the
+# anode and cathode labels on the supplied circuits, in that order.
+def lamp_trace(path, anode, cathode):
+    trace = json.loads(path.read_text())
+    rows = trace["signals"]
+    if not rows or trace.get("gap"):
+        print(path, "needs a complete capture")
+        return
+    v = rows[-1]["values"]
+    if any(pin not in v for pin in (anode, cathode, "D8", "R1", "LED1")):
+        print(path, "check the replay number or the probe sockets")
+        return
+    if v["D8"] is None or rows[-1]["bits"]["D8"] != 1:
+        print(path, "D8 is not high at the end")
+        return
+    drop = "floating" if None in (v[anode],v[cathode]) else f'{v[anode]-v[cathode]:.3f} V'
+    def current(amps):
+        return f"{0 if abs(amps)<1e-12 else 1000*amps:.3f} mA"
+    print(f'{path.name}: D8 {v["D8"]:.3f} V; LED {drop}; LED1 {current(v["LED1"])}; R1 {current(v["R1"])}')
+    # Compare consecutive recorded edges only within the held press.
+    for before, low, high in zip(rows, rows[1:], rows[2:]):
+        if [(r["bits"]["D2"], r["bits"]["D8"]) for r in (before,low,high)] == [(1,0),(0,0),(0,1)]:
+            delta = int(high["tPs"])-int(low["tPs"])
+            if delta > 0:
+                print("  D2 fall to D8 rise:", delta/1e6, "µs")
+    return bytes(b["byte"] for b in trace["serial"])
+
+streams = []
+for n, leads in enumerate([("d12","d14"), ("d14","d12"), ("d12","d14"), ("c12","e12")], 1):
+    path = pathlib.Path(f"lamp-{n:02}.json")
+    if path.exists():
+        stream = lamp_trace(path,*leads)
+        if stream is not None:
+            streams.append(stream)
+if streams:
+    print("Captures:", len(streams), "· Distinct UART byte streams:", len(set(streams)))
+else:
+    print("Optional: put lamp-01.json through lamp-04.json beside this notebook.")`,
   'print(5 * 10000 / (10000 + 10000), "V")',
   `load = 1 / (1/10000 + 1/10000)
 mid = 5*load/(10000+load)

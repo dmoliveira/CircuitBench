@@ -18,6 +18,16 @@ Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses.
 
+## Diagnostic evidence
+
+Choose **See evidence** on a guide or inspector warning. **Diagnostics** groups current and uncertain-level readings with a driver conflict on the same conductor. It can group several open LED returns on one shared net. A shared metal strip and a connection through jumpers are distinct wiring observations.
+
+* **Live measurement.** The tick above the readings is the current frame. A socket button measures against GND. **Probe A − B** places the red tip on A and the black tip on B. With net highlights on, contacts on the same conductor share a colour. Amber means both probes are on one conductor. A branch button selects its signed current. These probes do not edit the circuit. Unpowered voltage probes switch to the passive resistance model.
+* **Recorded changes.** On a circuit with one button or toggle and one single LED, the table shows up to six changes in contact current, the board's default input and output levels (D2/D8 or IO5/IO4) and lamp current. Rows use the final state at each tick and stop at the last electrical edit. The pair button requires an observed falling input while the output stays low, followed by a rising output while the input stays low. A missing predecessor, X or Z in the interval prevents that pairing. Marking the pair needs a paused trace and both events in the Logic window. Timing alone cannot prove which instruction read a pin.
+* **Historical samples.** A floating ADC warning identifies the acquisition tick. The current voltage may have changed; **Inspect sample** returns to the held conversion. An I²C missing ACK refers to the latest completed, decodable transfer on the selected wires, before any subsequent rewiring. **Inspect clock 9** selects the sampled SDA bit. The normal controller NACK at the end of a read is excluded. A high bit alone cannot distinguish a wrong address, a missing device and a power fault.
+
+The [Lab 04 cases](../packages/lessons/classroom.ts) run compiled `ButtonLamp.hex` with one press at tick 1,600,000 from reset. The controller remains paused with SW1 closed at tick 1,920,001. Before the learner chooses, the [diagnosis check](../packages/lessons/lamp.ts) uses measured lead voltages, currents through R1 and LED1, and the compiled nets. It applies only to the supplied paused setups. A wiring edit ends the challenge and shows live warnings. The learner's answer belongs in worksheet notes, independent of the editable `.cbench` circuit and input replay.
+
 ## CB-Q24 rotary encoder
 
 The [CB-Q24](../packages/topology/encoder.ts) is a three-terminal incremental teaching encoder, 5.08 mm between pins. A gold dot identifies the A end. In [lab 27](https://dmoliveira.github.io/CircuitBench/?lab=27), A at e8 connects to D2 via W1, COM at e10 to GND via W3, B at e12 to D3 via W2. Two independent contacts each conduct through the selected resistance (default 0.1 Ω). Positive branch currents `ENC1` and `ENC1B` run from A and B towards COM. With both closed an unpowered meter sees 0.2 Ω between A and B. There is no internal power source or pull-up.

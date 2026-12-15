@@ -41,9 +41,26 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Ten lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Eleven lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🔦 Can you diagnose three dark LEDs?
+
+[Start the Lab 04 mysteries](https://dmoliveira.github.io/CircuitBench/?lab=4#notebook) with **01 Reference**. Each replay boots the same Arduino sketch, presses the button at 100 ms and pauses. D8 goes high and Serial says `DOWN` every time. Only one LED lights.
+
+1. In **Diagnostics**, choose **Probe** to put the red tip on the anode and the black tip on the cathode. Compare **R1 current** with **LED1 current**.
+2. Return to **Diagnostics**. Choose a diagnosis, then **Log reading**. Use **Replays** to open the next mystery. Which dark LED still has current flowing through its resistor?
+3. Tap **D2 ↓ to D8 ↑**. The logic analyser puts both cursors on the measured edges. Does a change in the wiring change this interval?
+
+<details>
+<summary>Reveal the four measured circuits and the instructor key</summary>
+
+[![Four 3D breadboard probe measurements: forward current, reverse bias, a floating cathode and a bypass on one strip](docs/images/lamp.webp)](https://dmoliveira.github.io/CircuitBench/?lab=4#notebook)
+
+[Repair instructions](docs/teaching.md#led-mysteries) · [ButtonLamp sketch](fixtures/firmware/ButtonLamp/ButtonLamp.ino) · [What a warning means](docs/models.md#diagnostic-evidence) · [ngspice and simavr checks](evidence/#cycle-22--led-mysteries)
+
+</details>
 
 ## ⏱️ Can three clockwise clicks look like one backwards?
 

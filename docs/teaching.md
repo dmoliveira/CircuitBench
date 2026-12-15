@@ -8,15 +8,45 @@ Search the [lesson index](https://dmoliveira.github.io/CircuitBench/notebook/) b
 
 Combine a level with **With replays** and share the address bar link. For a first class try the [beginner replay](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner&replays=1). **Hide reviewed** appears once a learner checks a worksheet and applies on that device. Filters never include notes or marks in the shared link.
 
-After an initial online visit, the index, simulator, worksheets, ten full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
+After an initial online visit, the index, simulator, worksheets, eleven full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
 
 ## A 40-minute practical
 
 1. **5 min · Continuity.** In lab 02 leave the board off. Set the meter to a10/e10, then a10/f10. Ask students to draw the hidden spring clips before hovering. T+2 and T+22 straddle a split rail.
 2. **10 min · First light.** In lab 03 compare LED anode, cathode and resistor drop with the same ground. Double R1. Explain why the diode's own slope prevents an exact factor of two.
 3. **10 min · Logic.** In lab 01 hold the switch. Explain the difference between a pin configured as an input with pull-up and a strong high output. Observe that serial logging is slower than the physical events being reported.
-4. **10 min · Fault.** Open lab 04. Before reading the hint, ask for two different faults consistent with a dark LED. Probe both ends, repair GND → a14 and repeat. Then use the reversed example. A floating reading is not zero volts.
+4. **10 min · Fault.** Try the [LED mysteries](#led-mysteries). Assign one case to each group. Have them defend a diagnosis with a meter reading, then repair the circuit.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
+
+## LED mysteries
+
+**[04 · Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4)** · [Run the four cases](https://dmoliveira.github.io/CircuitBench/?lab=4#notebook) · [Evidence and probe conventions](models.md#diagnostic-evidence)
+
+**Question:** a student sees `DOWN` in Serial and a high on D8, yet the LED stays dark. How many different circuits could give those observations?
+
+1. **Predict.** Before opening the explanation, draw a route from D8 through the resistor and LED to ground. Mark the anode and cathode. In which direction will you measure voltage?
+2. **Measure.** Run **01 Reference**. Leave the simulation paused. In **Diagnostics**, tap each lead to measure it against ground. Use **Probe** for anode minus cathode. Compare the resistor and LED currents. Return to Diagnostics between readings.
+3. **Compare.** Choose a diagnosis, then **Log reading**. Select **Replays** and repeat with **02**, **03** or **04**. The first choice, the explanation and the recorded events go into the same worksheet when logged. Ask groups to report the measurement before the diagnosis.
+4. **Explain.** Tap **D2 ↓ to D8 ↑**. How much time separates the changes? Can the two digital channels alone distinguish the faults? In Mystery C, also compare D8 at tick zero with the reference.
+5. **Repair.** After logging, change the wiring while paused. Does the LED light immediately? Undo the repair. A new wiring state starts a new observation table. Use **Home view** to return from the close-up.
+
+**Extension.** At each replay's automatic pause, use **Export trace JSON** from Diagnostics. Save the four files as `lamp-01.json` through `lamp-04.json` beside the [Jupyter workbook](CircuitBench.ipynb). Run cell 04 to compare the measured delays, signed drops, branch currents and UART byte streams. The cell uses the original sockets; adjust them if you moved a lead.
+
+<details>
+<summary>Instructor key · meter signs, repairs and the first tick</summary>
+
+![Lab 04 readings at all four sets of LED terminals](images/lamp.webp)
+
+| Case | Anode − cathode | R1 / LED1 | Explanation and modification |
+| --- | ---: | ---: | --- |
+| Reference | +2.029 V | 2.899 / 2.899 mA | Forward current. Double R1 and predict the change. |
+| Mystery A | −5.000 V | 0 / 0 mA | Cathode above anode. Select LED1 and **Reverse leads**. Swapping meter tips only changes the sign. |
+| Mystery B | Floating | 0 / 0 mA | The cathode has no return. **Wire → By name**: `GND` to `a14`. This also fixes the separate lab starter. |
+| Mystery C | 0.000 V | 4.878 / 0 mA | Both leads and the ground jumper share strip 12. Move W2 from a12 to a14. Fit LED1 with anode on d12 and cathode on d14. Alternatively, probe both original leads and power off to confirm 0 Ω. |
+
+At **100 ms from reset**, SW1 conducts about 166.67 µA and D2 falls. D8 rises **158 ticks (9.875 µs)** later in this AVR8js fixture. The reference current is `(5 − 2)/(25 + 1000 + 10)` A. Mystery C draws `5/(25 + 1000)` A through R1 and the strip. Even before the firmware enables its output, R1 pulls D8 down in C; the other three start at Z. This distinguishes the pad voltage from the state of its driver.
+
+</details>
 
 ## Interrupt practical
 

@@ -62,6 +62,11 @@ export const lessons: Lesson[] = [
     key: 'open',
     name: 'Find the fault',
     classroom: lampClass,
+    figure: {
+      image: 'lamp',
+      caption:
+        'D8 rises 158 ticks after D2 falls in each replay. Across the three dark LEDs, the meter reads −5.000 V, Floating and 0.000 V. Only the last circuit still draws current through R1.',
+    },
     meter: { pins: ['a14', 'GND'], branch: 'LED1' },
     level: 'Beginner',
     question: 'Why is the LED dark when D8 is high?',
