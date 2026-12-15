@@ -13,7 +13,7 @@ The library uses IndexedDB on the current site. It retains 12 recent automatic d
 
 The lab notebook stores one note and a **Reviewed** mark per lesson in this browser, separately from each circuit. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.
 
-**Log reading** appends a line beneath your prediction. It is available on the meter and when the scope or logic analyser has a cursor. A meter observation might read `[1 ms] R5 · d15 → g15: 454.51 µA`. Scope or logic entries include the selected channels and times. The note stays editable. Logging a reading does not consume a circuit undo step.
+**Log reading** appends observations beneath your prediction. A meter observation might read `[1 ms] R5 · d15 → g15: 454.51 µA`. Scope or logic entries include the selected channels and cursor times. With two scope cursors, each fully recorded voltage channel adds its mean, peak-to-peak voltage and RMS. Export the trace JSON for unrounded values. The note stays editable. Logging a reading does not consume a circuit undo step.
 
 In the serial monitor, **Text** logs the latest complete LF or CRLF line at its final byte. **Timing** logs the selected byte and its callback time; **Hex** logs the latest byte. To record a specific earlier line's first byte, pause and tap its underlined text. Export `serial.csv` for all retained output, or `circuitbench.json` to include the electrical trace and Uno framing history. These measurements are separate from the project archive.
 

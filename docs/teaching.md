@@ -104,6 +104,24 @@ The endpoints have no measurable switching frequency. At intermediate settings a
 
 Have students reverse the CH1 probes, then export a JSON capture. Place `circuitbench.json` beside the [Jupyter notebook](CircuitBench.ipynb) and execute its last cell. Discuss sign convention, finite displayed resolution, and why a fixed 25 Ω model cannot characterise a physical output pin over its operating range.
 
+## Filter practical
+
+**[23 · PWM low-pass filter](https://dmoliveira.github.io/CircuitBench/?lab=23)** Start at 50% with S1 closed. Ask whether a pulsed source can yield a stable average, and whether equal averages imply equal waveforms. Run for at least 0.1 simulated seconds, pause and tap **T** under the D9 trace. Read both channels over that one period. **Log reading**, clear the cursors, open S1 and repeat. Tap **Fit** on A1; the lower label moves from zero to 2.35 V. **Reset** beside A1 restores the scale.
+
+![Recorded D9 input and both A1 outputs. S1 provides a path around R2.](images/ripple.webp)
+
+| S1 | Effective τ | A1 mean | A1 Vpp | A1 RMS | Continuous-time Vpp |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Closed | 1.025 ms | 2.510 V | 2.291 V | 2.601 V | 2.301 V |
+| Open | 10.025 ms | 2.510 V | 0.254 V | 2.511 V | 0.254 V |
+
+* **Explain.** Amber is D9; blue is A1 across C1. R1 stays in series. S1 bypasses R2 with a 0.1 Ω path when closed. Include the 25 Ω output driver from lab 19: `τ = (25 Ω + R1 + R2 effective) × C1`. After settling, the net charge gained by C1 over a period is zero, so average series current and average resistor drop are zero. At 50% dial the ideal average is `5 × 128/255 ≈ 2.510 V`. The sketch samples **A0**, the dial, not the filter output. The A1 digital receiver may report `X` even when its voltage is known.
+* **Predict.** If `a = exp(−t_high/τ)` and `b = exp(−t_low/τ)`, charging gives `Vmax = 5 − (5 − Vmin)a` and discharging gives `Vmin = b Vmax`. Solve for `Vmax = 5(1 − a)/(1 − ab)`. Compare `Vmax − Vmin` with the scope. The largest difference occurs with the faster filter: the 10 µs integration grid damps its ripple slightly. Allow a millivolt of rounding variation between captured cycles.
+* **Modify.** Change RV1 from 50% to 75%. The next `analogRead` can take about 50 ms to arrive. Measure settling from the **change in pulse width**, not the dial gesture. The open circuit around R2 trades smaller ripple for a slower response. An alternative fault: disconnect W4 across the trench. A1 floats, even though C1 still charges. Move CH2 to c18 to find the output again.
+* **Check independently.** Export `circuitbench.json` with both cursors set. The [lab 23 Python cell](CircuitBench.ipynb) integrates the raw event durations and computes RMS including DC. To isolate the AC portion, use `sqrt(RMS² − mean²)` with **unrounded** values. Why is this especially sensitive to rounding with S1 open?
+
+[Generate the handout](../tools/ripple.mjs) · [Scope definitions](models.md#time-and-evidence) · [ngspice data](../evidence/filter.csv)
+
 ## Serial practical
 
 **[13 · Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13)** Ask students to count letters, then predict bytes. In Guided mode press **Step 1 ms** to let the [sketch](../fixtures/firmware/Echo/Echo.ino) enable its receiver. Type `héllo`, choose CRLF and send. The paused board has eight bytes queued. **Run** until the line returns, pause and **Log reading**. Use **Hex** to find the two bytes for `é`.

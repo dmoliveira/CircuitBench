@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_22_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_23_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -71,6 +71,14 @@ Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and p
 Run the [Arduino PWM dimmer](https://dmoliveira.github.io/CircuitBench/?lab=11) at the default 50% dial setting. Pause and tap **High** beneath the trace. Clear the cursors with **×**, then tap **T**. Dividing **1.024 ms** by **2.040 ms** gives **50.2%**. Can you explain the extra 0.2 percentage points? [Compare three emulators on the same sketch](evidence/#cycle-14--timer1-pwm).
 
 Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) to estimate the output resistance from two voltage drops. Export the scope JSON and open it in the [Python notebook](docs/CircuitBench.ipynb) to see how rounding changes the answer. [Teaching notes and answers](docs/teaching.md#oscilloscope-practical).
+
+## 〰️ Turn PWM into a smoother voltage
+
+[![Lab 23: the Uno sends pulses on D9. Opening S1 cuts ripple at A1 from 2.291 V to 0.254 V. Both averages read 2.510 V.](docs/images/ripple.webp)](https://dmoliveira.github.io/CircuitBench/?lab=23)
+
+1. Run the [PWM low-pass filter](https://dmoliveira.github.io/CircuitBench/?lab=23) at 50% until the blue trace repeats. Pause and tap **T** under the scope. The cursors enclose one full D9 period. **Log reading** saves both channels’ mean, peak-to-peak voltage (Vpp) and RMS.
+2. Clear the cursors, open **S1** and repeat. Tap **Fit** next to **A1** to see the remaining ripple. Check the new voltage labels before comparing wave heights.
+3. Turn the dial to 75%. Which filter responds faster? [Derive the two time constants](docs/teaching.md#filter-practical) · [Compare six runs with ngspice](evidence/#cycle-15--pwm-filter).
 
 ## 🎛️ Which voltage did `analogRead()` capture?
 

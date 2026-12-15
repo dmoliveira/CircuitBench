@@ -174,6 +174,22 @@ cc -O2 fixtures/references/pwm.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(p
 node_modules/.bin/tsx tools/pwm.ts
 ```
 
+## Cycle 15 · PWM filter
+
+**[Lab 23](https://dmoliveira.github.io/CircuitBench/?lab=23) · [results in volts](filter.csv) · [comparison script](../tools/filter.ts).** Run `node_modules/.bin/tsx tools/filter.ts` with ngspice 47 on the path. The Uno executes the same Dial image as cycle 14. Set RV1 to 25%, 50% or 75%, and start each switch position from reset with C1 discharged. Use the last complete D9 period in the final 10 ms of a 150 ms run. Each pair of measurements in the CSV uses the same rising-edge ticks. Each engine solves its own loaded output voltage.
+
+The SPICE deck uses every observed D9 transition from startup, with a 1 ns ramp centred on the instruction tick. A source initially at 0 V drives 25 Ω, R1 = 1 kΩ and R2 = 9 kΩ in series into C1 = 1 µF to ground. When closed, S1 places 0.1 Ω across R2 only. SPICE uses `uic`, 1 µs maximum step and `reltol=1e-9`. CircuitBench uses the usual 10 µs backward-Euler grid with extra steps at driver edges; its scope holds each recorded voltage until the next event. This tests the electrical response to a matched stimulus; independent **timer** evidence is in cycle 14.
+
+| RV1 | S1 closed · Vpp, bench / SPICE | S1 open · Vpp, bench / SPICE |
+| ---: | ---: | ---: |
+| 25% | 1.75635 / 1.76395 | 0.19103 / 0.19114 |
+| 50% | 2.29133 / 2.30080 | 0.25401 / 0.25414 |
+| 75% | 1.73933 / 1.74682 | 0.18906 / 0.18915 |
+
+Maximum absolute differences across six cases: **0.050 mV mean**, **0.841 mV RMS**, **4.952 mV minimum**, **5.009 mV maximum** and **9.474 mV peak to peak**, rounded up. The larger ripple discrepancy is for the faster filter at 50%. The [worksheet](../docs/teaching.md#filter-practical) derives the continuous-time prediction separately.
+
+**Production checks.** 40 unit tests, 37 browser checks and the separate native companion test passed. The [touch test](../e2e/instruments.pw.ts) measures both switch positions, logs both readings and compares exported ticks and statistics before and after fitting and zooming. Checked layouts from 320 to 1440 px, including expanded 568 × 320. `nbformat` validated all 72 cells; all 24 Python cells ran without captures and with each switch export. Recomputing mean, Vpp and RMS from the raw events differed from the JSON summary by at most 1.34 × 10⁻¹⁵ V.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
