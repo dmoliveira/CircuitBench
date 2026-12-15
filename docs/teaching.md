@@ -10,6 +10,12 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 4. **10 min · Fault.** Open lab 04. Before reading the hint, ask for two different faults consistent with a dark LED. Probe both ends, repair GND → a14 and repeat. Then use the reversed example. A floating reading is not zero volts.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
 
+## From a gesture to an ADC code
+
+Run lab 07. Drag the centre of RV1 up or right. Have students compare the live voltage with the next complete line in the serial monitor. The sketch samples A0, prints the code and waits 50 ms. At 25%, 50% and 75% an unloaded track gives 1.25, 2.50 and 3.75 V (about 256, 512 and 768 counts). The inspector has exact presets. A focused on-board slider accepts arrow keys for single steps and Home/End for its limits. Escape during a drag restores the setting; earlier samples are still in the trace.
+
+Repeat with the two sensor dividers. Lab 14 uses a logarithmic finger sweep to give more control at low light; the inspector presets are in lux. Compare 1, 10 and 100 lx (0.832, 2.500 and 4.168 V). For lab 15, compare 0, 25 and 50 °C (1.146, 2.500 and 3.680 V). Why does the same temperature increment give a different voltage increment? Ask for a prediction before switching on the next preset.
+
 ## Advanced extension
 
 Load the 1 ms RC experiment. Predict V(τ) and V(5τ), then compare with the exported samples. Explain the difference between timestep error, a real resistor tolerance and the effects of probe loading. Repeat the 20, 10 and 5 µs comparison in [the reference instructions](../evidence/README.md). For embedded systems, compare raw and debounced edge counts using the same contact pattern.

@@ -18,6 +18,7 @@ import { potential } from '../../packages/electrical'
 import type { Frame } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
 import PartArt from './PartArt'
+import { ranges, setting } from './LiveControl'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
@@ -109,7 +110,15 @@ export function Guide(props: Props) {
             </div>
             <h2>{l.question}</h2>
             <div className="doodle">
-              <PartArt kind={button ? 'button' : l.key === 'rc' ? 'capacitor' : 'resistor'} />
+              <PartArt
+                kind={
+                  button
+                    ? 'button'
+                    : l.key === 'rc'
+                      ? 'capacitor'
+                      : (c.parts.find((p) => ranges[p.kind])?.kind ?? 'resistor')
+                }
+              />
               <svg viewBox="0 0 88 30">
                 <path
                   d="M4 20Q28 3 54 13Q65 18 57 21C44 24 47 3 78 13M72 6l8 7-10 3"
@@ -179,13 +188,8 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
   const u = (name: string) => potential(r, t, name)
   const update = (changes: Partial<Part>) =>
     edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, ...changes } : x)) })
-  const inputs = {
-    pot: ['Wiper', 0, 100, 50, '%'],
-    ntc: ['Ambient', -30, 110, 25, '°C'],
-    ldr: ['Illuminance', 1, 1200, 10, 'lx'],
-  } as const
-  const range = p && inputs[p.kind as keyof typeof inputs]
-  const value = f.inputs[id] ?? p?.setting ?? range?.[3] ?? 0
+  const range = p && ranges[p.kind]
+  const value = p ? setting(p, f) : 0
   return (
     <div className="guideBody inspector">
       <div className="eyebrow">
@@ -218,17 +222,32 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
         </div>
       )}
       {range && (
-        <label>
-          {range[0]} · {value} {range[4]}
-          <input
-            aria-label={range[0]}
-            type="range"
-            min={range[1]}
-            max={range[2]}
-            value={value}
-            onChange={(e) => set(id, +e.target.value)}
-          />
-        </label>
+        <div className="inputRange">
+          <label>
+            {range.name} · {value} {range.unit}
+            <input
+              aria-label={range.name}
+              type="range"
+              min={range.min}
+              max={range.max}
+              value={value}
+              aria-valuetext={`${value} ${range.unit}`}
+              onChange={(e) => set(id, +e.target.value)}
+            />
+          </label>
+          <div className="tagList">
+            {range.presets.map((n) => (
+              <button
+                key={n}
+                aria-label={`Set ${n} ${range.unit}`}
+                aria-pressed={value === n}
+                onClick={() => set(id, n)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       {p &&
         p.kind === 'dip' &&
@@ -339,7 +358,11 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
       )}
       {p && (
         <>
-          <p>Drag on the bench or use the arrow keys to nudge.</p>
+          <p>
+            {range
+              ? 'While running, drag the centre up or right to adjust. Drag the rim to move, or pause to lift from anywhere.'
+              : 'Drag on the bench or use the arrow keys to nudge.'}
+          </p>
           <button className="action" onClick={() => step(id)}>
             Move to another strip
           </button>

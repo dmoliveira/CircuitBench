@@ -46,7 +46,7 @@ export function example(key: Example): Circuit {
     else {
       c.parts.push(
         part(
-          'R1',
+          key === 'light' ? 'LDR1' : key === 'heat' ? 'NTC1' : 'R1',
           key === 'light' ? 'ldr' : key === 'heat' ? 'ntc' : 'resistor',
           key === 'rc' ? 1000 : 10000,
           'f8',

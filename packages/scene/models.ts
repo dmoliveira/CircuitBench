@@ -464,11 +464,30 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
     })
   } else if (p.kind === 'pot') {
     turn(k.box(x, y, 7, 11, 10, 4, '#236dd5', 0.7))
-    k.disk(x, y, 10, 4.3, 3, '#1b232c')
-    k.disk(x, y, 12, 3.4, 2, '#eee9da')
-    const slot = k.box(x, y, 13, 5.6, 0.8, 0.2, black)
+    k.disk(x, y, 10, 4.75, 3, '#1b232c')
+    const bearing = (value: number) => angle + Math.PI / 2 + ((50 - value) * Math.PI * 1.5) / 100
+    for (let i = 0; i <= 10; i++) {
+      const a = bearing(10 * i)
+      const major = i % 5 === 0
+      const tick = k.box(
+        x + 4.18 * Math.cos(a),
+        y - 4.18 * Math.sin(a),
+        11.53,
+        major ? 0.86 : 0.48,
+        major ? 0.31 : 0.18,
+        0.07,
+        major ? gold : '#dce2dd',
+      )
+      tick.rotation.z = a
+    }
+    k.disk(x, y, 11.96, 3.48, 1.22, silver)
+    k.disk(x, y, 12.7, 3.25, 0.64, '#eee9da')
+    const slot = k.box(x, y, 13.04, 4.2, 0.62, 0.12, black)
+    const dot = k.disk(x, y, 13.06, 0.43, 0.12, '#b32e13')
     update.push((f) => {
-      slot.rotation.z = angle + 2.35 - (f.inputs[p.id] ?? p.setting ?? 50) * 0.047
+      const a = bearing(f.inputs[p.id] ?? p.setting ?? 50)
+      slot.rotation.z = a
+      dot.position.set(x + 2.67 * Math.cos(a), -y + 2.67 * Math.sin(a), 13.06)
     })
   } else if (p.kind === 'toggle' || p.kind === 'dip') {
     turn(k.box(x, y, 7.4, 8, p.kind === 'dip' ? 9 : 5, 4, p.kind === 'dip' ? '#c53720' : black, 0.45))
@@ -491,9 +510,30 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       ldr ? 1.6 : 6,
       ldr ? '#f5cea1' : p.kind === 'ntc' ? '#1753a6' : '#164e69',
     )
-    if (ldr)
-      for (let i = -2; i <= 2; i++)
-        turn(k.box(x + i * Math.cos(angle), y - i * Math.sin(angle), 8.9, 0.47, 3.3, 0.21, '#b94723'))
+    if (ldr) {
+      k.disk(x, y, 8.78, 3.13, 0.1, '#9c5431')
+      k.disk(x, y, 8.86, 2.78, 0.1, '#ffcc93')
+      for (let i = -2; i <= 2; i++) {
+        const a = Math.cos(angle),
+          b = Math.sin(angle)
+        turn(k.box(x + i * a, y - i * b, 8.95, 0.39, 3.24, 0.12, '#a84120'))
+        if (i < 2) {
+          const end = i % 2 ? -1.43 : 1.43
+          turn(
+            k.box(
+              x + (i + 0.5) * a - end * b,
+              y - (i + 0.5) * b - end * a,
+              8.95,
+              1.06,
+              0.39,
+              0.12,
+              '#a84120',
+            ),
+          )
+        }
+      }
+    }
+    if (p.kind === 'ntc') turn(k.decal(x, y, 13.05, 4.6, 1.65, label('NTC', 4.6, 1.65, '#eff6fd')))
     if (p.kind === 'capacitor') {
       k.disk(x, y, 13.1, 2.6, 0.3, silver)
       k.box(x, y, 13.28, 4, 0.22, 0.03, black)

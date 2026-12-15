@@ -143,10 +143,14 @@ test('a dial keeps its full lead spacing, voltage and board placement across sav
   const dial = 'circle[data-id=RV1]'
   await p.locator(dial).click()
   await p.locator('.run').click()
-  await p.getByLabel('Wiper').fill('75')
+  await p.getByLabel('Wiper', { exact: true }).fill('75')
   await expect(p.locator('.readouts')).toContainText('3.75')
-  const start = await grab(p, dial)
-  await p.mouse.move(start.x, start.y - 12, { steps: 3 })
+  // The white centre now turns the live wiper. Lift by the blue rim.
+  const start = await centre(p, dial)
+  const rim = (await p.locator(dial).boundingBox())!.width * 0.44
+  await p.mouse.move(start.x + rim, start.y)
+  await p.mouse.down()
+  await p.mouse.move(start.x + rim, start.y - 12, { steps: 3 })
   await p.mouse.up()
   await expect(p.locator('.power')).toHaveText('Paused')
   await expect(p.locator('.inspector .kv span')).toHaveText(['1 · g8', 'W · g14', '3 · g20'])
@@ -172,7 +176,7 @@ test('a dial keeps its full lead spacing, voltage and board placement across sav
   await p.getByText('Breadboard', { exact: true }).click()
   await p.locator(dial).click()
   await expect(p.locator('.inspector .kv span')).toHaveText(['1 · g8', 'W · g14', '3 · g20'])
-  await expect(p.getByLabel('Wiper')).toHaveValue('75')
+  await expect(p.getByLabel('Wiper', { exact: true })).toHaveValue('75')
   await p.locator('.run').click()
   await expect(p.locator('.readouts')).toContainText('3.75')
 })

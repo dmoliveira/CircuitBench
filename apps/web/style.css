@@ -93,6 +93,8 @@ svg.art{width:76%;height:68%;max-height:66px;stroke:none;filter:drop-shadow(0 4p
 .targets.carrying,.targets.carrying *{cursor:grabbing!important}
 .plug:hover{stroke:#f8b653;stroke-width:2.5}
 .pick:hover{filter:drop-shadow(0 0 3px #fc4);fill:#f8b65333}
+.controlFace{cursor:ns-resize;fill:transparent;outline:none}
+.controlFace:hover,.controlFace:focus-visible{stroke:var(--gold);stroke-width:2;outline:none}
 polyline.pick:hover{fill:none;stroke:#f8b65333}
 .viewRow{position:absolute;top:17px;left:18px;right:18px;z-index:4;pointer-events:none;gap:8px}
 .viewRow>*{pointer-events:auto}
@@ -121,6 +123,13 @@ polyline.pick:hover{fill:none;stroke:#f8b65333}
 .taskBar,.toast{bottom:78px;left:50%;transform:translateX(-50%);max-width:97%;flex-wrap:wrap;justify-content:center}
 .taskBar button{color:var(--gold);padding:4px;font-size:12px}
 .socketTip{font:500 12px var(--mono);pointer-events:none;z-index:8}
+.socketTip.controlReadout{display:grid;width:176px;gap:7px;padding:10px;background:#152024f5;font-size:11px}
+.controlReadout>div{display:flex;justify-content:space-between;align-items:center;color:#c5d0cf;min-width:0;gap:4px}
+.controlReadout span{overflow:hidden;text-overflow:ellipsis}
+.controlReadout b{color:var(--gold);font-size:12px}
+.controlReadout strong{color:var(--mint);font-size:13px}
+.controlScale{height:5px;overflow:hidden;background:#485255;border-radius:4px}
+.controlScale i{height:100%;background:var(--gold);border-radius:4px}
 .socketTip.carried{transform:translateX(-50%);flex-direction:column;gap:3px;padding:7px 11px;width:max-content;max-width:min(264px,96%);white-space:normal;text-align:center;background:#182124f5;line-height:1.35}
 .placementLens{background:#ede9dd;border-radius:5px;width:220px;height:92px;margin:1px 0 4px}
 .carried b{font-size:12px;font-weight:500}
@@ -179,6 +188,9 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .kv strong{font:500 12px var(--mono);color:var(--mint)}
 .tagList,.palette{gap:7px;flex-wrap:wrap}
 .tagList button{font:500 12px var(--mono);background:var(--raised);border:1px solid var(--line)}
+.inputRange .tagList{margin-top:7px;gap:4px}
+.inputRange button{flex:1;padding:6px 4px}
+.inputRange button[aria-pressed=true]{color:var(--gold);border-color:#aa8347;background:#39332a}
 .palette button,.palette input{width:17px;height:17px;border-radius:50%;padding:0;border:1px solid #ffffff42}
 .palette button.chosen{outline:1px solid white;outline-offset:2px}
 .palette input{border-radius:2px;height:21px}

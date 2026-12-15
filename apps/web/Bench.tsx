@@ -30,6 +30,7 @@ import type { Frame } from '../../packages/runtime'
 import { potential } from '../../packages/electrical'
 import { lift, preview, type Action, type Preview, type Point2 } from './manipulation'
 import PlacementLens from './PlacementLens'
+import { ControlFace, ControlReadout, ranges, tune } from './LiveControl'
 
 export type Tool = 'select' | 'pan' | 'wire' | 'probe' | 'orbit'
 export type BenchHandle = {
@@ -46,6 +47,7 @@ type Props = {
   tool: Tool
   select: (s: string) => void
   press: (id: string, on: boolean) => void
+  set: (id: string, value: number) => void
   socket: (s: string) => void
   edit: (c: Circuit) => boolean
   seat: (p: Part, pins: string[], replug?: Map<string, string>) => void
@@ -73,6 +75,7 @@ type Gesture = {
   target?: string
   socket?: string
   held?: string
+  tuning?: ReturnType<typeof tune>
   touch?: boolean
   shift?: boolean
 }
@@ -110,6 +113,7 @@ export default function Bench(props: Props) {
     [motion, Motion] = useState<Preview>()
   const pinch = useRef<Pinch | undefined>(undefined)
   const [touch, Touch] = useState(false)
+  const [adjusting, Adjusting] = useState<Part>()
   const projection = useMemo(() => project(w, h, camera), [w, h, camera])
   const { xy, scale } = projection
   const candidate = useMemo(
@@ -228,7 +232,18 @@ export default function Bench(props: Props) {
     Hint('')
     props.setHover('')
   }
+  function releaseInput(d: Gesture, restore: boolean) {
+    if (d.held) press(d.held, false)
+    if (d.tuning) {
+      const { part, value, initial } = d.tuning
+      if (restore && value !== initial) props.set(part.id, initial)
+      Adjusting(undefined)
+    }
+  }
   function cancel() {
+    finish(true)
+  }
+  function finish(restore: boolean) {
     const d = gesture.current
     gesture.current = undefined
     const fingers = pinch.current?.fingers
@@ -236,7 +251,7 @@ export default function Bench(props: Props) {
     fingers?.forEach((_, id) => {
       if (surface.current?.hasPointerCapture(id)) surface.current.releasePointerCapture(id)
     })
-    if (d?.held) press(d.held, false)
+    if (d) releaseInput(d, restore)
     if (d && surface.current?.hasPointerCapture(d.id)) surface.current.releasePointerCapture(d.id)
     Motion(undefined)
     clear()
@@ -323,7 +338,7 @@ export default function Bench(props: Props) {
       const mid = middle(first.last, start)
       const anchor = projection.ground(mid.x, mid.y, 5)
       if (!anchor) return
-      if (first.held) press(first.held, false)
+      releaseInput(first, true)
       gesture.current = undefined
       Motion(undefined)
       clear()
@@ -340,7 +355,7 @@ export default function Bench(props: Props) {
       return
     }
     if (first || !e.isPrimary) return
-    const { id: target, end, board } = (e.target as SVGElement).dataset
+    const { id: target, end, board, adjust } = (e.target as SVGElement).dataset
     const d: Gesture = {
       id: e.pointerId,
       start,
@@ -364,6 +379,12 @@ export default function Bench(props: Props) {
       const part = c.parts.find((p) => p.id === target),
         wire = c.wires.find((w) => w.id === target)
       if (part) {
+        if (adjust !== undefined && !e.shiftKey) {
+          clear()
+          d.tuning = tune(part, frame)
+          Adjusting(part)
+          return
+        }
         d.action = lift(t, part, 0, false, start)
         if (part.kind === 'button' && props.running) {
           const top = xy(centre(part, t.holes))
@@ -393,20 +414,22 @@ export default function Bench(props: Props) {
     if (!d) {
       if (e.pointerType === 'touch') return
       Touch(false)
-      const { id: target, end, board } = (e.target as SVGElement).dataset
+      const { id: target, end, board, adjust } = (e.target as SVGElement).dataset
       const pin = nearest(p)
       M(p)
       H(pin)
       props.setHover(pin)
-      const button = c.parts.some((part) => part.id === target && part.kind === 'button')
+      const part = c.parts.find((part) => part.id === target)
       const text = target
         ? end !== undefined
           ? `${target} · Drag plug to reconnect`
-          : button && props.running
-            ? 'Hold to press · Drag rim to move'
-            : c.wires.some((w) => w.id === target)
-              ? `${target} · Drag either end`
-              : `${target} · Drag to move`
+          : adjust !== undefined && part && !e.shiftKey
+            ? `${ranges[part.kind]!.name} · Drag up or right`
+            : part?.kind === 'button' && props.running
+              ? 'Hold to press · Drag rim to move'
+              : c.wires.some((w) => w.id === target)
+                ? `${target} · Drag either end`
+                : `${target} · Drag to move`
         : board && !pin
           ? `Drag ${board === 'breadboard' ? 'breadboard' : 'board'}`
           : ''
@@ -418,6 +441,12 @@ export default function Bench(props: Props) {
       y = p.y - d.start.y
     if (!d.active && Math.hypot(x, y) < (d.held ? Math.max(9, scale * 3) : d.touch ? 5 : 3)) return
     d.active = true
+    if (d.tuning) {
+      const value = d.tuning.move(p.x - d.last.x, p.y - d.last.y)
+      d.last = p
+      if (value !== undefined) props.set(d.tuning.part.id, value)
+      return
+    }
     d.last = p
     d.shift = e.shiftKey
     if (d.cam) {
@@ -442,7 +471,7 @@ export default function Bench(props: Props) {
     if (!d || d.id !== e.pointerId) return
     const at = point(e)
     const { action, held } = d
-    cancel()
+    finish(false)
     if (d.active && action) {
       if (at.x < 0 || at.x > w || at.y < 0 || at.y > h) return
       const result = preview(action, at, c, t, projection, props.follow || e.shiftKey, d.touch)
@@ -617,6 +646,9 @@ export default function Bench(props: Props) {
                 stroke={selected === p.id ? '#ffb846' : 'none'}
                 strokeWidth={2}
               />
+              {selectMode && props.running && ranges[p.kind] && (
+                <ControlFace part={p} frame={frame} t={t} projection={projection} set={props.set} />
+              )}
               {fallback && (
                 <text
                   x={x}
@@ -726,7 +758,16 @@ export default function Bench(props: Props) {
           />
         )}
       </svg>
-      {drag && mouse ? (
+      {adjusting ? (
+        <ControlReadout
+          part={adjusting}
+          frame={frame}
+          t={t}
+          here={xy(centre(adjusting, t.holes))}
+          w={w}
+          h={h}
+        />
+      ) : drag && mouse ? (
         <div
           className="socketTip carried"
           role="status"

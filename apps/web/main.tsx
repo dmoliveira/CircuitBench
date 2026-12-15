@@ -815,6 +815,7 @@ function App() {
                 tool,
                 select,
                 press,
+                set,
                 socket,
                 mark,
                 seat,
@@ -1204,6 +1205,10 @@ function App() {
             <p>
               Drag parts, jumper ends or either board. Shift-drag a part to bring its jumpers. Drag the
               mat to pan, right-drag to orbit. Pinch or scroll to zoom.
+            </p>
+            <p>
+              While running, drag the centre of a dial or sensor up or right to increase its value. Drag
+              its rim to move it. Pause to lift from anywhere.
             </p>
             <p>
               Arrows · nudge selection, W · wire, R · rotate part, Space · hold button, Home · fit, Esc ·
