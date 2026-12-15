@@ -15,6 +15,10 @@ For a matched pair, use the [notebook replays](https://dmoliveira.github.io/Circ
 
 In [lab 26](https://dmoliveira.github.io/CircuitBench/?lab=26) save a working snapshot, then disconnect W7 and save a second one. Give a partner the faulty `.cbench` file. On reopening, **Run** powers the saved circuit. The eight segment currents are recalculated. To include your diagnosis, share the notes separately. To preserve the measurements themselves, use **Export trace JSON** and put `circuitbench.json` beside the [Python notebook](CircuitBench.ipynb). Its lab 26 cell reads the last retained `DIS1A`…`DIS1G` and `DIS1DP` currents.
 
+### Share a missed click
+
+Start [04 Alias](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook). In **Interrupts**, choose the third change and **Log reading**. Export `.cbench` before rewiring. On a second device import it and choose **Replay from reset · 12 events**. It runs the three clicks for 60 ms, including the switch setting and the initial angle. Compare `P -4 I 12` with the two lamps. The six notebook cases work offline after the app is cached.
+
 ## Take your notes with you
 
 The lab notebook stores one note and a **Reviewed** mark per lesson in this browser, separately from each circuit. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.
@@ -30,6 +34,8 @@ In **SPI**, tap a byte, paired bit or waveform to hold a specific transfer. **Lo
 In **I²C**, each byte opens on clock nine. Choose a bit or tap the trace to see the corresponding tick and SDA voltage. **Log reading** includes the full transaction, probes, selected sample and any decoded CB-T reply. **7-bit hex** hides register interpretation. In both views `i2c.csv` exports all complete retained transactions with one row per rising sample, or one status row for an invalid transaction. `S` starts a transaction, `Sr` starts another address within it, `stop_tick` marks its end. `wire_hex` includes the direction bit on address bytes. A controller NACK after the last data byte is normal. Use **Latest** after a held capture expires, or **Show on logic** while paused for VCD.
 
 In **Encoder**, tap a transition or the waveform. **Log reading** saves the probe names, time, level change, direction, running sum and filter. **Logic** marks both pins at that tick while paused. **CSV** exports all retained transitions for the current probes and filter as `encoder.csv`. `tick` is the start of the level, `hold_ticks` is 0 or 16,000. A two-bit jump is `SKIP` and adds zero to `net_quarters`. `clipped` flags earlier trace eviction; `gaps_before` counts breaks in definite A/B levels before each transition. [Analyse a recording](teaching.md#encoder-practical).
+
+In **Interrupts**, **CSV** writes one row per A:B change to `interrupts.csv`. Each row ends at `until_tick` with a `boundary` of `change`, `gap` or `end`. Only `observed` markers get a delay; divide ticks by 16 for µs. Empty `reads` means uncertain D12 data, distinct from zero reads. **Logic** places cursors on the input and the selected marker. Export the raw trace JSON to keep every D12 read including those before motion. [Interpret the results](teaching.md#interrupt-practical).
 
 **Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
 

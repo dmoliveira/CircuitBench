@@ -10,6 +10,38 @@ An introductory class needs only a browser. Have students open **Notebook**, pre
 4. **10 min · Fault.** Open lab 04. Before reading the hint, ask for two different faults consistent with a dark LED. Probe both ends, repair GND → a14 and repeat. Then use the reversed example. A floating reading is not zero volts.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
 
+## Interrupt practical
+
+**[28 · Polling vs interrupts](https://dmoliveira.github.io/CircuitBench/?lab=28)** · [Six replays](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) · [Print the two traces](images/interrupts.webp) · [Circuit and pin map](models.md#busyturns)
+
+**Question:** if a knob is in the same position at two readings, can you be sure it never moved? Start with a single click in [lab 27](#encoder-practical) if the two-bit sequence is new. Here one Uno counts the same turn twice. Red reports the loop, green the interrupt service routine (ISR). Four signed steps make a click.
+
+1. **Predict.** Draw `11 → 01 → 00 → 10 → 11` with changes 4 ms apart. Circle the states a loop might see if it waits 18 ms. What would a 1 ms wait change?
+2. **Measure.** In the notebook, run **01 Busy**. Count D12 transitions (reads), D10 transitions (loop saw a new state) and D11 transitions (ISR saw a new state). Use **Log reading** on the first change. Repeat with **Replays → 02 Quick**. Each replay starts from reset and keeps the worksheet. To set the delay by hand, open a fresh circuit, close only DS1.1, press **Step 1 ms**, then **CW**.
+3. **Explain.** In 02, select `#1 · 11 → 01`. Open **Logic** beside each method in turn. Record both cursor separations. Why does the polling delay vary across the four changes? Are the D12 intervals exactly 1 ms?
+4. **Modify.** In **03 Skip** and **04 Alias** write down A:B at each D12 toggle. Compare with the full sequence in **Encoder → Raw**. Which trial loses direction without reporting a skip? In **05 Bounce** compare marker counts with the final signed totals.
+5. **Repair.** Compare 02 with **06 Dark LED**. Use **Multimeter → Branch current** on LED2. Is D9 high? Measure the two sides of column 16 against ground. Find one jumper that restores the green lamp while paused, then Undo to verify the diagnosis.
+
+<details>
+<summary>Instructor key · measured readings and a timing investigation</summary>
+
+| Replay | D12 reads | D10 / D11 markers | Final Serial | Explanation |
+| --- | ---: | ---: | --- | --- |
+| 01 Busy | 2 | 0 / 4 | `P 0 I 4` | Both reads see `11`. The whole click fits between them. |
+| 02 Quick | 31 | 4 / 4 | `P 4 I 4` | Every phase survives long enough for the loop to sample it. |
+| 03 Skip | 4 | 3 / 4 | `P 2 I 4 X 1/0` | `11 → 01 → 10 → 11`. The middle jump changes both bits; only two steps have known direction. |
+| 04 Alias | 5 | 4 / 12 | `P -4 I 12` | `11 → 10 → 00 → 01 → 11`. Moving +3 around a ring of four looks like −1. |
+| 05 Bounce | 31 | 4 / 20 | `P 4 I 4` | Extra forward and backward steps cancel here. Neither algorithm debounces the input. |
+| 06 Dark LED | 31 | 4 / 4 | `P 4 I 4` | D9 reaches 5 V unloaded. W8 is missing. Connect `e16` to `f16` across the trench. |
+
+![Measured D12 read markers around a missed click, four ISR markers, four quick polls and the reversed sequence at a 12 ms setting](images/interrupts.webp)
+
+**Check with numbers.** In 02 the first change is at tick 80,000. D11 follows at 80,082 and D10 at 84,854: **5.125 µs** and **303.375 µs**. D12 spacings range from **1.013375 to 1.20925 ms** because the loop also reads the port, processes counts and sometimes prints. The arrows above show levels at D12; the sketch reads the port shortly before toggling D12. Both LEDs light in 04 because both counts have an odd number of whole clicks in magnitude. In 06 the resistor side of the gap floats. After the repair LED2 draws **2.029 mA** and D9 falls to **4.949 V**. Undo returns the current to zero.
+
+**Timing investigation.** Export `interrupts.csv` and put it next to the [Jupyter notebook](CircuitBench.ipynb). Run the lab 28 cell for 02 and 05. A marker measures a response through the handler, including any wait. In the [simavr comparison](../evidence/#cycle-21--polling-vs-interrupts), find the fifth edge of 05 in `simavr.levels` (skip the baseline). Which vector was running? Use the ticks in `simavr.vectors` and `simavr.signals.D11` to split the 158-tick delay into **80 ticks before INT0** and **78 ticks from INT0 to the marker**. In CircuitBench that same edge took 82 ticks in total. Why might transmitting text change the result?
+
+</details>
+
 ## Encoder practical
 
 **[27 · Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27)** · [Notebook](https://dmoliveira.github.io/CircuitBench/?lab=27#notebook) · [Print the trace](images/encoder.webp) · [Circuit and timing](models.md#cb-q24-rotary-encoder)

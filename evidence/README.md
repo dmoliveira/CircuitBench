@@ -341,7 +341,7 @@ The [BusyTurns sketch](../fixtures/firmware/BusyTurns/BusyTurns.ino) runs both m
 
 **Browser comparison.** Six offline 390 px touch replays produced the same D8–D12 histories, UART bytes and ticks, end times and lamp currents as these fixtures. All six schema 2 archives re-imported and replayed with byte-identical JSON and CSV. The [browser checks](../e2e/interrupts.pw.ts) include input-to-marker logic cursors, VCD, notes, a physical repair and Undo. `nbformat` validated 87 cells; all 29 Python cells ran without data and with each pair of exports. The quick run's four poll delays ranged from 51.5625 to 811.375 µs (median 430.46875 µs).
 
-Build the shared encoder harness as in [cycle 20](#cycle-20--rotary-encoder), then run `node_modules/.bin/tsx tools/interrupts.ts`. The earlier CountTurns invocation still reproduces the original 13 records.
+Build the shared encoder harness as in [cycle 20](#cycle-20--rotary-encoder), then run `node_modules/.bin/tsx tools/interrupts.ts`. The earlier CountTurns invocation still reproduces the original 13 records. `node tools/interrupts-chart.mjs` replays all six cases against the production preview on port 4197. Pass the Pages URL as the first argument to use the hosted app. The [illustration](../docs/images/interrupts.webp) uses the scene in 01, marker positions from the first 21 ms of 01 and 02, and one column per input state from 04.
 
 ## Native C3 investigation
 
