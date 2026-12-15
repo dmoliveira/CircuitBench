@@ -83,6 +83,22 @@ In lab 20 an interrupted replay used to close S1 on power-off even when stopped 
 
 [Handout and answer key](../docs/teaching.md#bridge-practical) · recreate the image with `node tools/meter.mjs` against the production preview on port 4197. All 63 workbook cells validated with `nbformat`; the 21 Python cells ran with and without a real lab 19 trace.
 
+**Pages.** [8ca90da](https://github.com/dmoliveira/CircuitBench/actions/runs/49546067105) passed seven meter tests, touch RC cursor logging, blocked worksheet storage and an offline RC step on the public URL. All 20 index links were present and the workbook matched the repository (SHA-256 `272ac1f93659a48481b5c84dbef141873c61183dbbb5eaa41193a5e51d2dbf6a`).
+
+## Cycle 10 · serial byte integrity
+
+**Regression.** Queue the first 4,000 characters of a repeating lower-case alphabet at 1 ms in [Echo](../fixtures/firmware/Echo/Echo.ino). Previously 3,985 came back. At tick 4,209,503 byte 252 completed during the transmit ISR. Writing `UCSR0A` to clear TXC, then `UCSR0B` to mask the empty-buffer interrupt, cleared RXC and its pending interrupt in AVR8js 0.21.1. The [board adapter](../packages/board-uno/index.ts) preserves unread data across both writes and flushes it on receiver disable, following [DS40002061B](https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf) §§20.7.6, 20.11.2–3. The same input now returns all 4,000 in order. The seven `hello` + CRLF callback ticks stayed at 32837, 49564, 66270, 82977, 99770, 116476 and 133182. The ButtonLamp and toggle records match the original files byte for byte.
+
+**Independent comparison.** Build `build/ref` as in cycle 1, then run `node_modules/.bin/tsx tools/echo.ts`. Both engines load identical 1,468-byte flash (`4061931698aecc1331b0541a64e4a4d3e0d8cf777fcac58b048ab508c4896591`). Each row is a fresh reset. The first input is offered at the first instruction boundary at or after 16,000 ticks. simavr v1.7 receives one byte per empty-FIFO notification; the browser model queues the next at RX completion. Each engine clocks its own receiver. Both match the UTF-8 input byte for byte.
+
+| Packet | Bytes | simavr first → last TX tick | CircuitBench first → last TX tick |
+| --- | ---: | ---: | ---: |
+| `hello` + CRLF | 7 | 34487 → 144515 | 32837 → 133182 |
+| `héllo` + CRLF | 8 | 34487 → 162848 | 32837 → 149888 |
+| Repeating `a`–`z` | 4,000 | 34487 → 73377247 | 32837 → 66844596 |
+
+This comparison checks data and order. The [simavr baud calculation](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_uart.c#L234-L242) includes an extra parity slot even for 8N1. The engines also differ in buffering and input pacing. These callback intervals do not establish physical UART timing.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

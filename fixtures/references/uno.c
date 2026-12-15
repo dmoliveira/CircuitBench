@@ -10,7 +10,10 @@
 
 static avr_t *avr;
 static avr_irq_t *input;
-static int lines;
+static int lines, echo, ready;
+static void flow(avr_irq_t *irq, uint32_t value, void *allow) {
+    if (value) ready = (intptr_t)allow;
+}
 static avr_cycle_count_t drive(avr_t *m, avr_cycle_count_t when, void *param) {
     int open = (intptr_t)param;
     printf("%llu stimulus %llu %d\n", (unsigned long long)m->cycle, (unsigned long long)when, open);
@@ -19,14 +22,15 @@ static avr_cycle_count_t drive(avr_t *m, avr_cycle_count_t when, void *param) {
 }
 static void event(avr_irq_t *irq, uint32_t value, void *label) {
     printf("%llu %s %u\n", (unsigned long long)avr->cycle, (char *)label, value);
-    if (!strcmp(label, "UART") && value == '\n' && ++lines == 2) {
+    if (!echo && !strcmp(label, "UART") && value == '\n' && ++lines == 2) {
         avr_cycle_timer_register(avr, 1600000, drive, NULL);
         avr_cycle_timer_register(avr, 4800000, drive, (void *)1);
     }
 }
 int main(int argc, char **argv) {
     elf_firmware_t fw = {0};
-    if (argc != 2 || elf_read_firmware(argv[1], &fw)) return 1;
+    echo = argc == 3 && !strcmp(argv[2], "--echo");
+    if ((!echo && argc != 2) || elf_read_firmware(argv[1], &fw)) return 1;
     avr = avr_make_mcu_by_name("atmega328p");
     avr_init(avr);
     avr->frequency = 16000000;
@@ -39,10 +43,29 @@ int main(int argc, char **argv) {
     avr_irq_register_notify(input, event, "D2");
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_IOPORT_GETIRQ('B'), 0), event, "D8");
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUTPUT), event, "UART");
-    while (avr->cycle < (fw.flashsize < 100 ? 40 : 5600000)) {
+    avr_cycle_count_t end = fw.flashsize < 100 ? 40 : 5600000;
+    avr_irq_t *rx = avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_INPUT);
+    uint8_t packet[4097];
+    size_t length = 0, sent = 0;
+    if (echo) {
+        length = fread(packet, 1, sizeof(packet), stdin);
+        if (!length || length > 4096 || ferror(stdin)) return 4;
+        uint32_t flags = 0;
+        avr_ioctl(avr, AVR_IOCTL_UART_SET_FLAGS('0'), &flags);
+        avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUT_XON), flow, (void *)1);
+        avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUT_XOFF), flow, NULL);
+        end = 16000 + (length + 10) * 20000;
+    }
+    while (avr->cycle < end) {
+        // Feed one character per empty-FIFO notification. Let the native
+        // USART time each receive; never inject a reply from the TX hook.
+        if (sent < length && avr->cycle >= 16000 && ready) {
+            ready = 0;
+            avr_raise_irq(rx, packet[sent++]);
+        }
         int state = avr_run(avr);
         if (state == cpu_Crashed || state == cpu_Done) return 3;
     }
     avr_terminate(avr);
-    return 0;
+    return sent == length ? 0 : 5;
 }
