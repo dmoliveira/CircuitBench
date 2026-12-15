@@ -17,6 +17,22 @@ export function withSettings(t: Timeline, inputs: Record<string, number>): Timel
     if (p.kind !== 'button' && setting !== undefined && setting !== p.setting)
       changes.set(p, { ...p, setting })
   }
+  return replaceControls(t, changes)
+}
+
+// Replay is only available until the first electrical edit, so the parts
+// still correspond one for one. Restore even an implicit default: a replay
+// may be stopped before its first event. Keep later board translations.
+export function replayStart(t: Timeline, initial: Circuit) {
+  if (t.current.parts === initial.parts) return t
+  const changes = new Map<Part, Part>()
+  t.current.parts.forEach((p, i) => {
+    if (p.setting !== initial.parts[i].setting) changes.set(p, initial.parts[i])
+  })
+  return replaceControls(t, changes)
+}
+
+function replaceControls(t: Timeline, changes: Map<Part, Part>) {
   if (!changes.size) return t
   // Keep layout-only undo/redo cheap and non-electrical after a reload.
   const arrays = new Map<Part[], Part[]>()

@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { begin, commit, travel, withSettings, maxEdits } from '../packages/topology/history'
+import { begin, commit, replayStart, travel, withSettings, maxEdits } from '../packages/topology/history'
 import { example } from '../packages/topology/examples'
 
 test('physical switch settings survive a rewire and a board move but stop at an explicit setup revision', () => {
@@ -17,6 +17,20 @@ test('physical switch settings survive a rewire and a board move but stop at an 
   expect(undo.current.parts[0].setting).toBe(3)
   expect(travel(undo, true).current.parts[0].setting).toBeUndefined()
   expect(preset.parts[0].setting).toBe(1)
+})
+
+test('restoring a replay with a default switch retains layout-only history across a local save', () => {
+  const original = example('bridge')
+  const moved = commit(begin(original), { ...original, layout: { breadboard: [4, 1] } })
+  const after = withSettings(moved, { S1: 1 })
+  const stored = structuredClone(replayStart(after, original))
+  expect(stored.current.parts.at(-1)?.setting).toBeUndefined()
+  expect(stored.current.layout?.breadboard).toEqual([4, 1])
+  const restored = withSettings(stored, { S1: 1 })
+  const undo = travel(restored, true)
+  expect(undo.current.parts).toBe(restored.current.parts)
+  expect(undo.current.parts.at(-1)?.setting).toBe(1)
+  expect(undo.current.layout).toBeUndefined()
 })
 
 test('only the last 500 committed moves survive, round-trip in order and branch after an edit', () => {

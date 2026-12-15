@@ -1,5 +1,30 @@
 import { test, expect } from '@playwright/test'
 
+test('stopping replay before the first contact keeps the bridge balanced after reset', async ({
+  page,
+}) => {
+  await page.goto('./?lab=20')
+  const lcd = page.locator('.lcd')
+  const off = page.getByTitle('Reset and power off')
+  const toggle = page.getByRole('switch', { name: 'S1 toggle on bench' })
+  await page.locator('.run').click()
+  await page.waitForFunction(() => parseFloat(document.querySelector('.timer')!.textContent!) >= 0.2)
+  await toggle.click()
+  await expect(lcd).toHaveText('0.455 V')
+  await off.click()
+  await expect(lcd).toHaveText('461.54 Ω')
+  await page.getByLabel('Simulation speed').selectOption('0.01')
+  await page.getByTitle('Projects and examples').click()
+  await page.getByRole('button', { name: /Replay from reset · 1 event/ }).click()
+  await expect(lcd).toHaveText('0.000 V')
+  await off.click()
+  await expect(lcd).toHaveText('500.00 Ω')
+  await expect(toggle).not.toBeChecked()
+  await expect(page.locator('.saveState')).toHaveText('Saved locally')
+  await page.reload()
+  await expect(lcd).toHaveText('500.00 Ω')
+})
+
 test('bridge worksheet records the signed current and keeps the switch closed when restoring a removed load', async ({
   page,
 }) => {

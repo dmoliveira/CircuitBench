@@ -56,7 +56,14 @@ import {
   type Part,
 } from '../../packages/topology'
 import { footprint, followPlugs } from '../../packages/topology/placement'
-import { begin, commit, travel, withSettings, type Timeline } from '../../packages/topology/history'
+import {
+  begin,
+  commit,
+  replayStart,
+  travel,
+  withSettings,
+  type Timeline,
+} from '../../packages/topology/history'
 import { centre } from '../../packages/scene/models'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
@@ -583,7 +590,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const capture = f.cycle ? recording(f, origin.current) : record
   const title = name.trim() || examples[key]
   function snapshot(): Work {
-    const saved = capture ? timeline : withSettings(timeline, f.inputs)
+    const saved = capture ? replayStart(timeline, capture.initial) : withSettings(timeline, f.inputs)
     return {
       undo: saved.undo,
       redo: saved.redo,
@@ -592,7 +599,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         name: title,
         key,
         lesson: num,
-        circuit: capture ? { ...capture.initial, layout: c.layout } : saved.current,
+        circuit: saved.current,
         image: program.image,
         source: draft,
         end: capture?.end ?? 0,
@@ -658,6 +665,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     reset()
     close()
     Record(capture)
+    SetTimeline(replayStart(timeline, capture.initial))
     started.current = true
     origin.current = capture.initial
     post({ type: 'load', c: capture.initial, firmware: program.image, runId: ++runId.current })
