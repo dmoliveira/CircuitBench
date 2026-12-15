@@ -1,37 +1,23 @@
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+import { copyFileSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { lessons } from '../packages/lessons'
 import { displayClass } from '../packages/lessons/classroom'
+import { catalogue } from './catalogue'
 
 const site = 'https://dmoliveira.github.io/CircuitBench/'
 const index = (i: number) => String(i + 1).padStart(2, '0')
-const entries = lessons
-  .map(
-    (l, i) => `<article><small>LAB ${index(i)} · ${l.level}</small>
-<h2>${l.name}</h2><strong>${l.question}</strong>${l.predict ? `<p>${l.predict}</p>` : ''}<p>${l.test}</p>
-${l.classroom ? `<p><a href="../?lab=${i + 1}#notebook">Try the replay challenge</a>${l.classroom.zip && l.classroom.pdf ? `<br><a href="${l.classroom.zip}">Classroom ZIP</a> · <a href="${l.classroom.pdf}">Worksheet &amp; key (PDF)</a>` : ''}</p>` : ''}
-<details><summary>Explain the reading</summary><p>${l.why}</p><p>${l.change}</p></details>
-<a href="../?lab=${i + 1}">Open simulation →</a></article>`,
-  )
-  .join('\n')
-mkdirSync('dist/notebook', { recursive: true })
-writeFileSync(
-  'dist/notebook/index.html',
-  `<!doctype html><html lang="en-AU"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, seven-segment displays, rotary encoders, ADC sampling, PWM filters, a Wheatstone bridge, UART, SPI and I2C.">
-<link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
-<style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
-h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
-p{color:#c7d4d2}main{margin:36px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}
-article{padding:23px;border:1px solid #394648;background:#222c2e;border-radius:12px;display:flex;flex-direction:column}
-a,summary{color:#7ae5c1;cursor:pointer}details{margin-bottom:24px}article a{margin-top:auto}img{width:100%;border-radius:14px}a{font-weight:600}</style></head>
-<body><a href="../"><img src="../social.jpg" style="max-width:285px" alt="CircuitBench · back to the electronics lab"></a>
-<h1>Electronics lab notebook</h1><p>Predict, build, measure, explain and modify. Run each Arduino Uno circuit directly in your browser.</p>
-<a href="../#notebook">Open interactive worksheets</a> &nbsp; · &nbsp; <a href="../CircuitBench.ipynb" download>Download the Jupyter notebook</a>
-<main>${entries}</main></body></html>`,
-)
+if (!process.argv.includes('--notebook')) {
+  const path = 'dist/notebook/index.html'
+  writeFileSync(path, catalogue(readFileSync(path, 'utf8')))
+}
+// The worksheet, standalone lesson index and Jupyter workbook use the same
+// measured illustrations. Keep the local URLs stable for offline downloads.
+mkdirSync('dist/docs/images', { recursive: true })
+for (const { figure } of lessons) {
+  if (!figure) continue
+  const path = `docs/images/${figure.image}.webp`
+  copyFileSync(path, `dist/${path}`)
+}
 const md = (source: string) => ({ cell_type: 'markdown', metadata: {}, source: [source] })
 const code = (source: string) => ({
   cell_type: 'code',
@@ -454,7 +440,7 @@ else:
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
   md(
-    `# CircuitBench · electronics notebook\n\n[Open the 3D bench](${site}) · Python 3, standard library only. Numerical cells are analytic predictions, not captured hardware measurements.`,
+    `# CircuitBench · electronics notebook\n\n[Open the 3D bench](${site}) · [Find a lesson](${site}notebook/) · Python 3, standard library only. Compare analytical predictions with exports from the simulator. The linked examples are simulated measurements.`,
   ),
 ]
 lessons.forEach((l, i) =>
@@ -469,7 +455,13 @@ lessons.forEach((l, i) =>
           : ''),
     ),
     code(computations[i]),
-    md(`**Explain:** ${l.why}\n\n**Modify:** ${l.change}\n\n**My observations:** …`),
+    md(
+      `**Explain:** ${l.why}` +
+        (l.figure
+          ? `\n\n[Measured example](${site}docs/images/${l.figure.image}.webp) · ${l.figure.caption}`
+          : '') +
+        `\n\n**Modify:** ${l.change}\n\n**My observations:** …`,
+    ),
   ),
 )
 cells.push(

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
+    <meta
+      name="description"
+      content="Explore {{count}} Arduino labs by level. Build LED circuits, measure ADC and PWM, decode SPI and I2C, and compare polling with rotary encoder interrupts."
+    />
+    <link rel="canonical" href="https://dmoliveira.github.io/CircuitBench/notebook/" />
+    <link rel="icon" href="../mark.svg" />
+    <meta name="theme-color" content="#181d20" />
+    <meta property="og:title" content="CircuitBench · Interactive Arduino lessons" />
+    <meta
+      property="og:description"
+      content="Run {{count}} electronics labs on a virtual breadboard. Compare readings, replay experiments and save your own worksheets."
+    />
+    <meta property="og:image" content="https://dmoliveira.github.io/CircuitBench/social.jpg" />
+    <meta property="og:url" content="https://dmoliveira.github.io/CircuitBench/notebook/" />
+    <link rel="stylesheet" href="./style.css" />
+    <!--schema-->
+  </head>
+  <body>
+    <nav>
+      <a href="../"><img src="../mark.svg" width="30" height="30" alt="" /> CircuitBench</a>
+      <a href="../">Open bench →</a>
+    </nav>
+    <header>
+      <div>
+        <small>{{count}} interactive electronics labs</small>
+        <h1>Lab notebook</h1>
+        <p>Build a circuit, run Arduino Uno firmware and check your prediction against a measurement.</p>
+        <div class="links">
+          <a href="../?lab=1#notebook">Start with an LED →</a>
+          <a href="../CircuitBench.ipynb" download>Jupyter notebook ↓</a>
+        </div>
+      </div>
+    </header>
+    <form role="search" hidden>
+      <input
+        type="search"
+        name="q"
+        aria-label="Search lessons"
+        placeholder="Search by topic or lab number"
+        maxlength="100"
+      />
+      <select name="level" aria-label="Lesson level">
+        <option value="">All levels</option>
+        <option>Beginner</option>
+        <option>Intermediate</option>
+        <option>Advanced</option>
+      </select>
+      <label><input type="checkbox" name="replays" /> With replays</label>
+      <label hidden><input type="checkbox" name="pending" /> Hide reviewed</label>
+      <div class="results">
+        <output aria-live="polite"></output>
+        <button type="reset">Clear filters</button>
+      </div>
+    </form>
+    <main><!--lessons--></main>
+    <script type="module" src="./filter.ts"></script>
+  </body>
+</html>

@@ -3,8 +3,8 @@ import {solve} from '../../packages/electrical'
 import {compile} from '../../packages/topology'
 import {example} from '../../packages/topology/examples'
 import {current,voltage} from './Guide'
+import {local} from './offline'
 
-export const local=location.origin==='http://127.0.0.1:4397'
 export async function request<T>(path:string,payload?:object):Promise<T>{
   if(!local)throw Error('Start the companion to use this tool')
   const response=await fetch('/api/'+path,{method:payload?'POST':'GET',body:payload&&JSON.stringify(payload),

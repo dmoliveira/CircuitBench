@@ -2,22 +2,13 @@ import { useRef, useState } from 'react'
 import { ChevronDown, PanelLeftClose, Search, X } from 'lucide-react'
 import { catalogue, type Kind } from '../../packages/topology'
 import PartArt from './PartArt'
+import { partTerms } from './partTerms'
 export type Choice = Kind | 'wire'
 const groups: { label: string; items: Choice[] }[] = [
   { label: 'Essentials', items: ['resistor', 'led', 'button', 'wire', 'capacitor', 'pot'] },
   { label: 'Inputs & outputs', items: ['toggle', 'ldr', 'ntc', 'rgb', 'dip', 'diode', 'encoder'] },
   { label: 'Displays & ICs', items: ['digit', 'cb8', 'cbt'] },
 ]
-const terms: Partial<Record<Choice, string>> = {
-  ldr: 'lux light sensor',
-  ntc: 'temperature sensor',
-  led: 'lamp red',
-  pot: 'dial knob wiper variable resistor',
-  encoder: 'CB-Q24 quadrature click turn knob mechanical switch detent gray code',
-  cb8: 'digital chip IC DIP8 MOSI MISO',
-  cbt: 'CB-T digital chip IC DIP8 i2c temperature sensor SCL SDA',
-  digit: 'seven segment LED display digit common anode cathode CC CA hexadecimal decimal point',
-}
 const shortName: Partial<Record<Choice, string>> = {
   wire: 'Jumper wire',
   cb8: 'CB8 · SPI',
@@ -40,7 +31,7 @@ export function Parts({
     [hidden, set] = useState<string[]>([])
   const origin = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const filter = (id: Choice) =>
-    `${id} ${id === 'wire' ? 'jumper cable' : catalogue[id].join(' ')} ${terms[id] ?? ''}`
+    `${id} ${id === 'wire' ? 'jumper cable' : catalogue[id].join(' ')} ${partTerms[id] ?? ''}`
       .toLowerCase()
       .includes(query.toLowerCase())
   return (

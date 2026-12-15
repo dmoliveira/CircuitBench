@@ -4,7 +4,8 @@ export type Lesson = {
   key: Example
   name: string
   hardware?: string
-  level: string
+  level: 'Beginner' | 'Intermediate' | 'Advanced'
+  figure?: { image: string; caption: string }
   question: string
   predict?: string
   test: string
@@ -133,6 +134,11 @@ export const lessons: Lesson[] = [
   {
     key: 'pwm',
     name: 'Pulse-width modulation',
+    figure: {
+      image: 'pwm',
+      caption:
+        'At 50% on the dial, D9 stays high for 1.024 ms of a 2.040 ms period. That gives a duty cycle of 50.2%.',
+    },
     level: 'Advanced',
     question: 'Can you dim an LED without lowering the supply?',
     test: 'Run at 50%. Pause and tap High below the scope. Clear the cursors with × and tap T for one period. Divide the two times, then turn RV1 and repeat.',
@@ -242,6 +248,11 @@ export const lessons: Lesson[] = [
   {
     key: 'bridge',
     name: 'Wheatstone bridge',
+    figure: {
+      image: 'meter',
+      caption:
+        'R5 measures 500 Ω in the unpowered bridge. The voltage across it is zero at balance. Closing S1 produces a current of 454.51 µA.',
+    },
     level: 'Advanced',
     question: 'Can a 1 kΩ resistor read 500 Ω and carry no current?',
     test: 'With S1 open, measure across R5. Run and compare A0 with A1. Close S1, record the difference, then choose Branch current to read R5. Reverse the arrow.',
@@ -260,6 +271,11 @@ export const lessons: Lesson[] = [
   {
     key: 'latency',
     name: 'Serial latency',
+    figure: {
+      image: 'latency',
+      caption:
+        'The UART writes D (0x44) 10.592 ms after D8 rises in the busy run. With an empty queue the delay falls to 9 µs.',
+    },
     serial: true,
     level: 'Advanced',
     question: 'Is the LED still on when the Uno writes the D in DOWN?',
@@ -273,6 +289,11 @@ export const lessons: Lesson[] = [
   {
     key: 'sample',
     name: 'ADC sample and hold',
+    figure: {
+      image: 'acquisition',
+      caption:
+        'At 203.75 µs the Uno holds two different voltages in two runs. Doubling the capacitance changes the ADC code from 187 to 98.',
+    },
     level: 'Advanced',
     adc: true,
     question: 'Which voltage does the Uno remember?',
@@ -287,6 +308,11 @@ export const lessons: Lesson[] = [
   {
     key: 'filter',
     name: 'PWM low-pass filter',
+    figure: {
+      image: 'ripple',
+      caption:
+        'The mean stays at 2.510 V. Opening S1 reduces the peak-to-peak ripple on A1 from 2.291 V to 0.254 V.',
+    },
     level: 'Advanced',
     question: 'Can digital pulses make a steady voltage?',
     predict: 'D9 sends about 490 pulses per second. Will the blue trace follow every pulse?',
@@ -306,6 +332,11 @@ export const lessons: Lesson[] = [
   {
     key: 'shift',
     name: 'SPI shift register',
+    figure: {
+      image: 'spi',
+      caption:
+        'On the SPI clock edges the Uno sends A6, 3D, 00 and reads 96, A6, 3D. The shift register sends its preload first.',
+    },
     level: 'Advanced',
     spi: true,
     question: 'Why does the reply arrive one byte late?',
@@ -327,6 +358,11 @@ export const lessons: Lesson[] = [
   {
     key: 'thermometer',
     name: 'I²C thermometer',
+    figure: {
+      image: 'i2c',
+      caption:
+        'At tick 7,428 the fitted sensor holds SDA at 26.46 mV for ACK. Without the sensor the pull-up holds SDA at 5 V for NACK.',
+    },
     level: 'Advanced',
     i2c: true,
     question: 'When is a NACK good news?',
@@ -349,6 +385,11 @@ export const lessons: Lesson[] = [
   {
     key: 'hexDial',
     name: 'Seven-segment display',
+    figure: {
+      image: 'display',
+      caption:
+        'The Uno sends 8 in both runs. Disconnecting W7 stops the current through segment g and the display reads 0.',
+    },
     level: 'Beginner',
     serial: true,
     classroom: displayClass,
@@ -371,7 +412,12 @@ export const lessons: Lesson[] = [
   {
     key: 'turns',
     name: 'Rotary encoder',
-    level: 'Explore',
+    level: 'Intermediate',
+    figure: {
+      image: 'encoder',
+      caption:
+        'One clockwise click produces 20 raw transitions. Four stable quadrature steps give CW 1 and 2.899 mA through the LED.',
+    },
     quadrature: true,
     question: 'How can two switches tell which way you turned?',
     predict:
@@ -394,6 +440,11 @@ export const lessons: Lesson[] = [
   {
     key: 'busy',
     name: 'Polling vs interrupts',
+    figure: {
+      image: 'interrupts',
+      caption:
+        'The 18 ms loop misses all four changes. In replay 04 the loop reads 11 → 10 → 00 → 01 → 11. Sampling every third change makes three clockwise clicks look like one backwards.',
+    },
     level: 'Advanced',
     interrupts: true,
     classroom: busyClass,

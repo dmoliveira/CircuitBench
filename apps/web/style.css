@@ -715,13 +715,17 @@ dialog.wide{width:min(875px,96vw)}
 .notebook nav .eyebrow{margin:0 10px 14px}
 .notebook nav small{font:500 11px var(--mono);color:#91a2a8}
 .notebook nav button.active{background:#3b3b33;color:var(--gold)}
-.notebook article{background:#f1ecda;color:#222d2e;padding:34px;overflow:auto;flex:1}
+.notebook article{background:#f1ecda;color:#222d2e;padding:34px;overflow:auto;flex:1;min-width:0}
 .notebook article h2{font-size:27px;letter-spacing:-.8px;margin-top:12px;line-height:1.16}
 .notebook article h3{margin:20px 0 4px;font-size:16px}
 .notebook article .eyebrow,.notebook article p,.notebook article button:not(.run){color:#495454}
 .notebook article p{font-size:14px}
 .notebook details{margin:15px 0;color:#0c635b;font-weight:600}
 .notebook details p{font-weight:400}
+.notebook .readingFigure{margin:12px 0 0;break-inside:avoid}
+.notebook .readingFigure img{display:block;width:100%;border-radius:8px}
+.notebook figcaption{font-size:13px;font-weight:400;color:#364c4d;line-height:1.55;margin-top:8px}
+.notebook figcaption a{color:#10605c;font-weight:600;text-decoration:underline}
 .notebook textarea{width:100%;padding:14px 16px;background:#fffcf4;border:1px solid #cac9b7;margin:17px 0 10px;color:#253131;min-height:90px;resize:vertical}
 .noteFooter{gap:12px}
 .noteFooter label{margin-right:auto}
@@ -855,6 +859,7 @@ dialog.wide{width:min(875px,96vw)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
+  .notebook figcaption a{display:none}
   main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.challenge .cases{display:none!important}
   .printNotes{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px}
   main,dialog[open],dialog[open] .notebook,dialog[open] article{display:block;position:static;width:100%;height:auto;max-height:none;overflow:visible;color:#222;background:white;box-shadow:none;border:none}

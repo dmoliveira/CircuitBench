@@ -1,0 +1,105 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ReadingFigure } from '../apps/web/ReadingFigure'
+import { markKey } from '../apps/web/notes'
+import { partTerms } from '../apps/web/partTerms'
+import { lessons } from '../packages/lessons'
+import { catalogue as parts } from '../packages/topology'
+import { example } from '../packages/topology/examples'
+
+// Serve all lessons as HTML, even with JavaScript turned off. Search and
+// review marks are local enhancements; the index never starts a simulation.
+export function catalogue(html: string) {
+  if (!html.includes('<!--lessons-->') || !html.includes('<!--schema-->'))
+    throw new Error('Missing lesson index template markers')
+  const site = 'https://dmoliveira.github.io/CircuitBench/'
+  const listings = lessons.map((l, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    item: {
+      '@type': 'LearningResource',
+      name: l.name,
+      url: `${site}?lab=${i + 1}`,
+      educationalLevel: l.level,
+      description: l.question,
+      learningResourceType: 'Interactive simulation',
+      isAccessibleForFree: true,
+      image: l.figure && `${site}docs/images/${l.figure.image}.webp`,
+    },
+  }))
+  const schema = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'CircuitBench electronics labs',
+    numberOfItems: listings.length,
+    itemListElement: listings,
+  }).replaceAll('<', '\\u003c')
+  const cards = lessons.map((lesson, i) => {
+    const { name, level, figure, classroom } = lesson
+    const number = String(i + 1).padStart(2, '0')
+    const url = `../?lab=${i + 1}`
+    const circuit = example(lesson.key)
+    const kinds = [...new Set(circuit.parts.map((p) => p.kind))]
+    const kit = kinds.map((kind) => {
+      const n = circuit.parts.filter((p) => p.kind === kind).length
+      return `${n > 1 ? n + ' × ' : ''}${parts[kind][0]}`
+    })
+    const topics = [
+      lesson.key,
+      ...kinds.flatMap((kind) => [kind, partTerms[kind]]),
+      ...circuit.parts.map((p) => p.id),
+      lesson.hardware ?? 'Uno R3',
+      lesson.serial && 'UART serial',
+      lesson.scope && 'oscilloscope',
+      lesson.meter && 'multimeter',
+      lesson.interrupts && 'aliasing',
+      lesson.adc && 'analogRead',
+      lesson.classroom && 'replay',
+    ].filter(Boolean)
+    return (
+      <article
+        key={i}
+        id={`lab-${number}`}
+        aria-labelledby={`name-${i}`}
+        data-level={level}
+        data-topics={topics.join(' ')}
+        data-review={markKey(i)}
+        data-replays={classroom?.experiments.length}
+      >
+        <small>
+          Lab {number} · {level} <span hidden>✓ Reviewed</span>
+        </small>
+        <h2 id={`name-${i}`}>{name}</h2>
+        <strong>{lesson.question}</strong>
+        {lesson.predict && <p>{lesson.predict}</p>}
+        <p>{lesson.test}</p>
+        <p className="kit">
+          {kit.length ? kit.join(' · ') : lesson.serial ? 'Uno R3 · Serial monitor' : 'Blank breadboard'}
+        </p>
+        <details>
+          <summary>Explain the reading</summary>
+          <p>{lesson.why}</p>
+          {figure && <ReadingFigure figure={figure} base=".." />}
+          <p>
+            <b>Try next:</b> {lesson.change}
+          </p>
+        </details>
+        {classroom?.zip && classroom.pdf && (
+          <p className="files">
+            <a href={classroom.zip}>Classroom ZIP</a> ·{' '}
+            <a href={classroom.pdf}>Worksheet &amp; key (PDF)</a>
+          </p>
+        )}
+        <footer>
+          <a href={url}>Open simulation →</a>
+          <a href={`${url}#notebook`}>
+            {classroom ? `${classroom.experiments.length} replays` : 'Worksheet'}
+          </a>
+        </footer>
+      </article>
+    )
+  })
+  return html
+    .replace('<!--lessons-->', () => renderToStaticMarkup(<>{cards}</>))
+    .replaceAll('{{count}}', String(lessons.length))
+    .replace('<!--schema-->', () => `<script type="application/ld+json">${schema}</script>`)
+}

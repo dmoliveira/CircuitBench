@@ -1,0 +1,86 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+:root{
+  font:15px/1.55 'Inter Variable',system-ui,sans-serif;color-scheme:dark;
+  --ink:#182123;--gold:#ffbd59;--mint:#83eac7;--cream:#fff6e2;--rule:#3c4c50;
+  background:var(--ink);color:var(--cream)
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:1240px;padding:0 clamp(15px,4vw,50px) 56px}
+h1,h2,p,figure{margin:0}
+nav,nav a,.links,footer,small,form,label,.results{display:flex;align-items:center;gap:10px}
+nav,footer,.results,small{justify-content:space-between}
+nav{height:72px}
+nav a:first-child{font-size:19px;letter-spacing:-.04em;color:var(--cream);font-weight:700}
+a,summary,button{font-weight:600;color:var(--mint);cursor:pointer;text-decoration:none}
+a:hover,button:hover:enabled,summary:hover{color:var(--cream);text-decoration:underline}
+:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+header{border:1px solid var(--rule);border-radius:18px;background:#1f2c2e;isolation:isolate;position:relative;overflow:hidden}
+header:after{
+  content:'';position:absolute;inset:0 0 0 47%;z-index:-1;
+  background:linear-gradient(90deg,#1f2c2e,transparent 18%),url('/social.jpg') right 56%/183% auto no-repeat
+}
+header>div{width:49%;padding:32px 0 33px 36px}
+small{color:var(--gold);font:500 12px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.065em;flex-wrap:wrap}
+h1{font-size:clamp(38px,5vw,62px);line-height:1.15;letter-spacing:-.05em;margin:9px 0}
+p{color:#c8d6d5;margin-top:9px}
+header p{font-size:16px;max-width:450px}
+.links{flex-wrap:wrap;margin-top:22px;gap:14px 21px;font-size:14px}
+.links a:first-child{background:var(--gold);color:#20282b;border-radius:7px;padding:10px 14px}
+form{flex-wrap:wrap;margin:26px 0 15px;column-gap:18px;font-size:14px}
+input,select,button{font:inherit;color:inherit}
+button{background:none;border:0;color:var(--mint);padding:6px 0 6px 8px}
+button:disabled{color:#91a1a3;cursor:default}
+input,select{border:1px solid #516467;background:#101b1e;min-height:44px;border-radius:8px;padding:8px 12px}
+input::placeholder{color:#a1b2b3}
+input[type=search]{flex:1 1 300px;min-width:0}
+select{min-width:170px;cursor:pointer}
+label{font-weight:500;cursor:pointer;gap:8px;min-height:40px}
+input[type=checkbox]{margin:0;min-height:0;width:17px;height:17px;accent-color:var(--mint)}
+.results{width:100%;font-size:13px;color:#c0cecf}
+.results button{font-weight:600;flex-shrink:0}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(315px,100%),1fr));gap:16px}
+article{display:flex;flex-direction:column;border:1px solid var(--rule);background:#222e31;padding:23px;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+small span{color:var(--mint);letter-spacing:0;text-transform:none}
+h2{font-size:22px;letter-spacing:-.035em;margin:10px 0;line-height:1.25}
+strong{font-weight:560;color:#edf3ee}
+.kit{color:#aac1c4;font-size:13px;margin-top:14px}
+details{margin:14px 0 20px;font-size:14px}
+summary{color:#c0d1d5}
+figure{margin:12px 0;break-inside:avoid}
+figure img{display:block;width:100%;border-radius:8px}
+figcaption{font-size:13px;color:#c8d6d5;margin-top:8px}
+.files{font-size:13px;margin:0 0 16px}
+footer{border-top:1px solid var(--rule);padding-top:14px;margin-top:auto;flex-wrap:wrap;font-size:14px}
+footer a:last-child{color:#e8eeed;font-weight:500}
+article[data-replays] footer a:last-child{color:var(--gold)}
+@media(max-width:900px){
+  header:after{inset:0 0 0 51%;background-color:#1f2c2e}
+  header>div{width:54%;padding:25px 0 25px 24px}
+  header p{font-size:15px}
+}
+@media(max-width:680px){
+  nav{height:62px;font-size:14px}
+  header:after{display:none}
+  header>div{width:auto;padding:21px}
+  .links{gap:12px 16px;font-size:13px}
+  header p{font-size:14px}
+  form{margin:18px 0 8px;gap:6px 14px}
+  input[type=search]{flex-basis:100%}
+  select{flex:1;min-width:0}
+  article{padding:19px}
+}
+@media(max-width:360px){
+  header small{font-size:11px;letter-spacing:.02em}
+  .links{gap:8px}
+}
+@media print{
+  :root,article,header{color-scheme:light;background:white}
+  *{color:black!important}
+  nav,form,.links,header:after,footer,figcaption a{display:none}
+  main{display:block}
+  header>div{width:auto;padding:12px}
+  article{break-inside:avoid;margin:12px 0}
+  figure img{max-height:240px;object-fit:contain}
+}

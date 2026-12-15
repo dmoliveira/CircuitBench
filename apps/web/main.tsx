@@ -89,7 +89,8 @@ import { archiveLimit, pack, unpack, validateProject } from '../../packages/sche
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { LocalBenches } from './LocalBenches'
 import { prepare, restore, session, useRecovery, type Opened, type Recording } from './workspace'
-import { local, NativePads, request } from './Companion'
+import { NativePads, request } from './Companion'
+import { enableOffline, local } from './offline'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
@@ -1490,6 +1491,4 @@ const root = createRoot(document.getElementById('root')!)
 restore(initialUrl)
   .then((initial) => root.render(<App initial={initial} />))
   .catch(() => root.render(<App notice="Could not restore local work. Open Projects to load a copy." />))
-if (import.meta.env.PROD && !local && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Offline cache unavailable:', e))
-}
+enableOffline('./sw.js')

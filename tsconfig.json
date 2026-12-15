@@ -4,5 +4,5 @@
     "strict":true,"jsx":"react-jsx","resolveJsonModule":true,"skipLibCheck":true,
     "types":["node","vite/client"],"noEmit":true
   },
-  "include":["apps","packages","tools","tests","*.ts"]
+  "include":["apps","packages","tools","notebook","tests","*.ts"]
 }

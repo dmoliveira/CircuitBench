@@ -4,7 +4,7 @@ import { lessons } from '../../packages/lessons'
 // switching lessons, without shadowing successful saves from other tabs.
 const pending = new Map<string, string>()
 const noteKey = (i: number) => `cb-note-1-${i}`
-const markKey = (i: number) => `cb-done-1-${i}`
+export const markKey = (i: number) => `cb-done-1-${i}`
 
 export function readNotebook() {
   let temporary = pending.size > 0

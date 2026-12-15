@@ -2,6 +2,14 @@
 
 An introductory class needs only a browser. Have students open **Notebook**, predict the outcome, select **Open lab** and record readings in the same worksheet. **Back to lab** resumes the current experiment. **Log reading** appends a meter reading, serial line, byte or marked scope and logic samples to the prediction. On a phone look for the notebook-and-pen icon beside the download arrow. Print before and after the exercise or collect the plain-text **Download notes** file. Review marks are self-assessments. Classroom contrast is available under settings.
 
+## Pick a set of lessons
+
+Search the [lesson index](https://dmoliveira.github.io/CircuitBench/notebook/) by number, part or signal. For instance, [capacitor](https://dmoliveira.github.io/CircuitBench/notebook/?q=capacitor) finds RC timing, sample and hold, and the PWM filter. Each card lists the parts fitted in the starter circuit. **Open simulation** goes to the bench; **Worksheet** or the replay count opens that lesson's notebook.
+
+Combine a level with **With replays** and share the address bar link. For a first class try the [beginner replay](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner&replays=1). **Hide reviewed** appears once a learner checks a worksheet and applies on that device. Filters never include notes or marks in the shared link.
+
+After an initial online visit, the index, simulator, worksheets, ten full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
+
 ## A 40-minute practical
 
 1. **5 min · Continuity.** In lab 02 leave the board off. Set the meter to a10/e10, then a10/f10. Ask students to draw the hidden spring clips before hovering. T+2 and T+22 straddle a split rail.

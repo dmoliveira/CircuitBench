@@ -4,6 +4,7 @@ import { lessons } from '../../packages/lessons'
 import type { Experiment } from '../../packages/lessons/classroom'
 import { download } from './firmware'
 import { readNotebook, saveNote } from './notes'
+import { ReadingFigure } from './ReadingFigure'
 
 const number = (i: number) => String(i + 1).padStart(2, '0')
 
@@ -117,6 +118,7 @@ export default function Notebook({
         <details>
           <summary>Explain the result</summary>
           <p>{lesson.why}</p>
+          {lesson.figure && <ReadingFigure figure={lesson.figure} />}
         </details>
         <h3>Modify</h3>
         <p>{lesson.change}</p>
@@ -151,6 +153,9 @@ export default function Notebook({
           </button>
         </div>
         <div className="noteFiles">
+          <a href="./notebook/" target="_blank" rel="noopener">
+            Find a lesson ↗
+          </a>
           <a href="./CircuitBench.ipynb" download>
             Jupyter notebook ↓
           </a>
