@@ -5,6 +5,7 @@ import { CB8, type ShiftStatus } from '../electrical/cb8'
 import { CBT, type ThermometerStatus } from '../electrical/cbt'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import { brush, chatterUs, phaseTicks, positions } from '../topology/encoder'
+import { bounceUs } from '../topology/button'
 import {
   blank,
   diagnosed,
@@ -271,7 +272,7 @@ export class Lab {
     if (this.cap && this.cpu.cycles > this.chargeAt) this.resolve()
     this.apply(id, value)
     if (bounce)
-      for (const [i, us] of [450, 960, 1830, 3400, 4720, 6360].entries())
+      for (const [i, us] of bounceUs.entries())
         this.events.push({ id, value: i % 2 ? value : 1 - value, cycle: this.cpu.cycles + us * 16 })
     this.events.sort((a, b) => a.cycle - b.cycle)
     this.resolve()
