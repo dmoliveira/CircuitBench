@@ -39,6 +39,7 @@ header{grid-area:head;display:flex;align-items:center;gap:16px;padding:0 21px;ba
 .brand{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.95px;font-weight:735;color:#faf9f3}
 .brand img{height:33px;width:33px}
 .project{border-left:1px solid #394145;padding-left:9px}
+.project button span{max-width:clamp(100px,13vw,230px);overflow:hidden;text-overflow:ellipsis}
 .project button,.rightControls button{font-size:13px;color:#d3dbdc}
 .project button svg,.rightControls button svg{color:#a6b2b5}
 .transport,.rightControls,.viewportBase,.dock,.zoom,.viewRow,.viewRow nav,.angles,.trayTabs,.trayNav,.trayTools,.tagList,.hintLinks,.noteFooter,.palette,.codeActions,footer{display:flex;align-items:center}
@@ -246,6 +247,8 @@ footer{grid-area:status;background:#171c1f;border-top:1px solid var(--line);colo
 footer button{font:500 11px var(--mono);padding:3px 0}
 footer button svg{width:14px;height:14px}
 footer .dropdown>button{color:#d6dedd}
+footer button.saveState{color:var(--mint)}
+footer button.saveState.failed{color:var(--gold)}
 footer .menu{left:0;right:auto;top:auto;bottom:calc(100% + 8px)}
 .spacer{flex:1}
 .power{display:inline-flex;align-items:center;gap:8px}
@@ -278,6 +281,15 @@ dialog.wide{width:min(875px,96vw)}
 .examples{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .examples button,.notebook nav button{justify-content:space-between;background:var(--raised);color:#cbd7d7;white-space:normal;text-align:left}
 .examples svg,.notebook nav svg{color:var(--mint);width:14px}
+.saveInfo{font-size:12px;margin-top:-5px}
+.localList{margin-top:7px;max-height:168px;overflow:auto}
+.localList>div{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.localList>div>span{margin-right:auto;font-size:12px}
+.localList .openLocal{flex:1;min-width:0;justify-content:flex-start;text-align:left;padding:8px 4px}
+.openLocal>span{display:grid;min-width:0;gap:3px}
+.openLocal b{color:#eff5f1;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.openLocal svg{color:var(--mint)}
+.openLocal svg.lucide-bookmark{color:var(--gold)}
 .notebook{display:flex;height:min(675px,78dvh)}
 .notebook nav{width:235px;overflow:auto;padding:18px 12px;flex-shrink:0}
 .notebook nav button{display:flex;width:100%;margin-bottom:3px;background:none;justify-content:flex-start;padding:10px;gap:12px}
@@ -316,7 +328,7 @@ dialog.wide{width:min(875px,96vw)}
   footer{gap:12px}.partGrid button{font-size:12px}
 }
 @media(max-width:760px){
-  .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2){display:none}
+  .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2),footer .saveState{display:none}
   .project{border:none;padding-left:0}.project svg:last-child{display:none}.rightControls .notebtn{padding:6px!important}
   .viewportBase{justify-content:space-between}.channelControls{min-width:105px}.scope{gap:16px}
   header{gap:3px;padding:0 10px}.trayTabs button{padding:0 9px}

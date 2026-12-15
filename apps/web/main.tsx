@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
@@ -60,7 +69,18 @@ import Schematic from './Schematic'
 import Notebook from './Notebook'
 import { firmware, sha } from './firmware'
 import { download } from './firmware'
-import { localProject, pack, unpack, type Project } from '../../packages/schema/project'
+import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
+import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
+import { LocalBenches } from './LocalBenches'
+import {
+  prepare,
+  restore,
+  session,
+  useRecovery,
+  withSettings,
+  type Opened,
+  type Recording,
+} from './workspace'
 import { local, NativePads, request } from './Companion'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -111,7 +131,7 @@ const narrow = () => innerWidth < 1000
 const initialUrl = new URL(location.href)
 const firstLab = Math.max(
   0,
-  Math.min(lessons.length - 1, Number(initialUrl.searchParams.get('lab')) - 1 || 0),
+  Math.min(lessons.length - 1, Math.floor(Number(initialUrl.searchParams.get('lab'))) - 1 || 0),
 )
 type Popup =
   | 'notebook'
@@ -162,14 +182,16 @@ function Modal({
     </dialog>
   )
 }
-function App() {
-  const [num, number] = useState(firstLab),
-    [key, setKey] = useState<Example>(lessons[firstLab].key)
-  const [timeline, Timeline] = useState(() => begin(example(key)))
+function App({ initial, notice }: { initial?: Opened; notice?: string }) {
+  const [num, number] = useState(initial?.project.lesson ?? firstLab),
+    [key, setKey] = useState<Example>(initial?.project.key ?? lessons[firstLab].key)
+  const [timeline, SetTimeline] = useState(() => initial?.timeline ?? begin(example(key)))
+  const [name, Name] = useState(initial?.project.name ?? examples[key])
+  const [slot, Slot] = useState(() => session(initial))
   const { current: c, undo, redo } = timeline
   const t = useMemo(() => compile(c), [c])
-  const [program, Program] = useState(() => firmware(key, c.board)),
-    [draft, Draft] = useState(program.source)
+  const [program, Program] = useState(() => initial?.program ?? firmware(key, c.board)),
+    [draft, Draft] = useState(initial?.project.source ?? program.source)
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
     [speed, Speed] = useState(1)
@@ -194,7 +216,7 @@ function App() {
     [big, Big] = useState(false),
     [probe, Probe] = useState(t.used.has('A0') ? 'A0' : profiles[c.board].input)
   const [progress, Progress] = useState(0),
-    [message, Message] = useState(''),
+    [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
   const [entry, Entry] = useState(''),
     [dest, Dest] = useState('')
@@ -216,7 +238,11 @@ function App() {
         .catch((e) => Message(String(e)))
   }, [])
   const projectFile = useRef<HTMLInputElement>(null)
-  const [record, Record] = useState<Pick<Project, 'events' | 'end'>>()
+  const [record, Record] = useState<Recording | undefined>(initial?.recording)
+  const origin = useRef<Circuit | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (initial?.timeline.current.layout) move(frameView(initial.timeline.current))
+  }, [])
   function post(cmd: Command) {
     worker.current?.postMessage(cmd)
   }
@@ -266,6 +292,7 @@ function App() {
     if (started.current) post({ type: 'pause' })
     post({ type: 'trigger', pin: '' })
     started.current = false
+    origin.current = undefined
     Run(false)
     F(emptyFrame)
     Progress(0)
@@ -283,6 +310,8 @@ function App() {
       return
     }
     if (!started.current) {
+      origin.current = c
+      Record(undefined)
       post({ type: 'load', c, firmware: program.image })
       started.current = true
     }
@@ -341,13 +370,14 @@ function App() {
     // A board translation is purely mechanical. Do not reset a running
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
+      origin.current = undefined
       if (started.current) {
         post({ type: 'edit', c: next })
         Run(false)
       }
       Record(undefined)
     }
-    Timeline(state)
+    SetTimeline(state)
     mode('select')
     return true
   }
@@ -447,18 +477,25 @@ function App() {
     Pending(s)
     return true
   }
-  function load(k: Example, i = lessons.findIndex((l) => l.key === k), next = example(k)) {
+  function load(
+    k: Example,
+    i = lessons.findIndex((l) => l.key === k),
+    next = example(k),
+    opened?: Opened,
+  ) {
     reset()
     mode('select')
     select('')
     P(null)
     setKey(k)
-    Timeline(begin(next))
+    SetTimeline(opened?.timeline ?? begin(next))
+    Name(opened?.project.name ?? examples[k])
+    Slot(session(opened))
     number(Math.max(0, i))
-    Record(undefined)
-    const prog = firmware(k, next.board)
+    Record(opened?.recording)
+    const prog = opened?.program ?? firmware(k, next.board)
     Program(prog)
-    Draft(prog.source)
+    Draft(opened?.project.source ?? prog.source)
     Probe(next.wires.some((w) => w.pins.includes('A0')) ? 'A0' : profiles[next.board].input)
     move(frameView(next))
     View('Bench')
@@ -498,35 +535,50 @@ function App() {
       Message(String(e))
     }
   }
-  const capture =
-    f.cycle && f.replayable && f.cycle <= 16e6 * 1800
-      ? { end: f.cycle, events: f.log }
+  const capture: Recording | undefined =
+    f.cycle && origin.current && f.replayable && f.cycle <= 16e6 * 1800
+      ? { end: f.cycle, events: f.log, initial: origin.current }
       : f.cycle
         ? undefined
         : record
-  async function save(local: boolean) {
-    try {
-      const data = await pack({
-        schema: 1,
+  const title = name.trim() || examples[key]
+  function snapshot(): Work {
+    return {
+      undo,
+      redo,
+      project: {
+        schema: 2,
+        name: title,
         key,
         lesson: num,
-        circuit: capture
-          ? c
-          : {
-              ...c,
-              parts: c.parts.map((p) =>
-                p.kind !== 'button' && f.inputs[p.id] !== undefined
-                  ? { ...p, setting: f.inputs[p.id] }
-                  : p,
-              ),
-            },
+        circuit: capture ? { ...capture.initial, layout: c.layout } : withSettings(c, f.inputs),
         image: program.image,
         source: draft,
         end: capture?.end ?? 0,
         events: capture?.events ?? [],
-      })
-      if (local) await localProject(data)
-      else download('CircuitBench.cbench', data, 'application/zip')
+      },
+    }
+  }
+  const status = useRecovery(
+    slot,
+    snapshot,
+    timeline,
+    program,
+    draft,
+    name,
+    JSON.stringify(f.inputs),
+    f.paused ? f.cycle : 0,
+  )
+  async function save(local: boolean) {
+    try {
+      const work = snapshot()
+      if (local) {
+        validateProject(work.project)
+        await writer()(work, true)
+      } else {
+        const base = title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'CircuitBench'
+        download(`${base}.cbench`, await pack(work.project), 'application/zip')
+      }
       close()
       Message(local ? 'Saved to this browser.' : 'Downloaded .cbench project.')
     } catch (err) {
@@ -534,35 +586,30 @@ function App() {
       Message(String(err))
     }
   }
-  async function openProject(file?: File) {
+  async function openProject(file?: File, entry?: Entry) {
     try {
-      if (file && file.size > 600000) throw Error('Bench archive too large')
-      const data = file ? new Uint8Array(await file.arrayBuffer()) : await localProject()
-      const p = await unpack(data),
-        bundle = firmware(p.key, p.circuit.board)
-      const hash = await sha(p.image)
-      load(p.key, p.lesson, p.circuit)
-      const loaded =
-        bundle.image === p.image
-          ? bundle
-          : p.circuit.board === 'c3'
-            ? { ...bundle, source: p.image, image: p.image }
-            : {
-                name: 'Project HEX',
-                hash,
-                image: p.image,
-                source: '// Project HEX · source association unverified.\n',
-              }
-      Program(loaded)
-      Draft(loaded.source)
-      if (p.source !== loaded.source) {
-        Draft(p.source)
-        Message('Project draft restored separately. Select Use saved HEX to run its image.')
-      } else Message('Project opened. Run or replay from the project menu.')
-      if (p.end) Record({ end: p.end, events: p.events })
+      let opened: Opened
+      if (file) {
+        if (file.size > archiveLimit) throw Error('Bench archive too large')
+        const project = await unpack(new Uint8Array(await file.arrayBuffer()))
+        opened = await prepare({ project, undo: [], redo: [] })
+      } else {
+        entry ??= (await library()).find((item) => item.saved)
+        if (!entry) throw Error('No saved project in this browser yet.')
+        opened = await prepare(await openWork(entry), entry)
+      }
+      const { project: p } = opened
+      load(p.key, p.lesson, opened.timeline.current, opened)
+      Message(
+        p.source !== opened.program.source
+          ? 'Project opened with a separate source draft. Review it in Code.'
+          : 'Project opened. Run or replay from the project menu.',
+      )
     } catch (err) {
       close()
-      Message(String(err))
+      Message(
+        `Could not open ${file ? 'file' : 'project'}: ${err instanceof Error ? err.message : 'Invalid project'}`,
+      )
     }
   }
   function replay() {
@@ -571,13 +618,19 @@ function App() {
     close()
     Record(capture)
     started.current = true
-    post({ type: 'load', c, firmware: program.image })
-    post({ type: 'replay', ...capture })
+    origin.current = capture.initial
+    post({ type: 'load', c: capture.initial, firmware: program.image })
+    post({ type: 'replay', events: capture.events, end: capture.end })
   }
   useEffect(() => {
     const button = c.parts.find((p) => p.kind === 'button')
     const part = c.parts.find((p) => p.id === selected)
     function keys(e: KeyboardEvent) {
+      if (!popup && (e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
+        e.preventDefault()
+        if (e.type === 'keydown' && !e.repeat) void save(!e.shiftKey)
+        return
+      }
       if (
         popup ||
         view === 'Code' ||
@@ -649,7 +702,7 @@ function App() {
         <div className="project">
           <button onClick={() => P('project')} title="Projects and examples">
             <FolderOpen />
-            <span>{examples[key]}</span>
+            <span>{title}</span>
             <ChevronDown />
           </button>
         </div>
@@ -1043,6 +1096,14 @@ function App() {
           {c.board === 'uno' ? '.hex' : ''}
         </button>
         <span className="spacer" />
+        {status && (
+          <button
+            className={'saveState' + (status.startsWith('Not') ? ' failed' : '')}
+            onClick={() => P('project')}
+          >
+            {status}
+          </button>
+        )}
         <span>{hover || `${c.parts.length} parts · ${c.wires.length} wires`}</span>
         {running && <span>{f.rate.toFixed(2)}× actual</span>}
         <a href={repo} target="_blank" rel="noreferrer">
@@ -1074,7 +1135,18 @@ function App() {
       {popup === 'project' && (
         <Modal title="Projects & examples" close={close}>
           <div className="modalBody">
-            <div className="eyebrow">Current experiment</div>
+            <label>
+              Project name
+              <input
+                value={name}
+                maxLength={80}
+                placeholder={examples[key]}
+                onChange={(e) => Name(e.target.value)}
+              />
+            </label>
+            <p className="saveInfo">
+              {status || 'Autosave starts on your first edit'} · {undo.length} undo · {redo.length} redo
+            </p>
             <div className="examples">
               <button onClick={() => save(true)}>Save in browser</button>
               <button onClick={() => openProject()}>Open saved bench</button>
@@ -1083,7 +1155,8 @@ function App() {
             </div>
             {capture && (
               <button className="action" disabled={stale} onClick={replay}>
-                Replay from reset · {capture.events.length} events · {(capture.end / 16e6).toFixed(3)} s
+                Replay from reset · {capture.events.length}{' '}
+                {capture.events.length === 1 ? 'event' : 'events'} · {(capture.end / 16e6).toFixed(3)} s
               </button>
             )}
             {stale && (
@@ -1104,6 +1177,7 @@ function App() {
                 still be saved.
               </p>
             )}
+            <LocalBenches open={(entry) => openProject(undefined, entry)} />
             <div className="eyebrow">Load a circuit</div>
             <div className="examples">
               {Object.entries(examples).map(([k, name]) => (
@@ -1223,8 +1297,9 @@ function App() {
             </p>
             <p>
               Arrows · nudge selection, W · wire, R · rotate part, Space · hold button, Home · fit, Esc ·
-              cancel. Ctrl/⌘ Z · undo, Ctrl/⌘ Shift Z · redo (500 edits). Circuit edits pause the CPU and
-              discharge capacitors.
+              cancel. Ctrl/⌘ Z · undo, Ctrl/⌘ Shift Z · redo (500 edits). Ctrl/⌘ S · save in this
+              browser, Ctrl/⌘ Shift S · export .cbench. Circuit edits pause the CPU and discharge
+              capacitors.
             </p>
             <button className="action" onClick={con}>
               <Zap />
@@ -1261,7 +1336,10 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+restore(initialUrl)
+  .then((initial) => root.render(<App initial={initial} />))
+  .catch(() => root.render(<App notice="Could not restore local work. Open Projects to load a copy." />))
 if (import.meta.env.PROD && !local && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Offline cache unavailable:', e))
 }

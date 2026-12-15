@@ -1,0 +1,122 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { strToU8, unzipSync, zipSync } from 'fflate'
+
+const projects = (p: Page) => p.getByTitle('Projects and examples').click()
+const stored = (p: Page) => expect(p.locator('.saveState')).toHaveText('Saved locally')
+
+test('resuming in a new tab restores both sides of history and the sketch, without changing lesson links', async ({
+  page: p,
+  context,
+}) => {
+  await p.goto('./?lab=1')
+  await p.locator('circle[data-id=LED1]').click()
+  await p.keyboard.press('ArrowRight')
+  await p.keyboard.press('ArrowRight')
+  await p.keyboard.press('Control+z')
+  await p.getByText('Code', { exact: true }).click()
+  await p.locator('.cm-content').click()
+  await p.keyboard.insertText('// experiment 314\n')
+  await expect(p.locator('.buildInfo')).toContainText('Edited source')
+  await stored(p)
+  await p.close()
+  const q = await context.newPage()
+  await q.goto('./')
+  await expect(q.locator('.power')).toHaveText('Power off')
+  await expect(q.getByTitle('Undo')).toHaveText('1')
+  await expect(q.getByTitle('Redo')).toHaveText('1')
+  await q.keyboard.press('Control+y')
+  await q.locator('circle[data-id=LED1]').click()
+  await expect(q.locator('.inspector')).toContainText('A + · d14')
+  await q.getByText('Code', { exact: true }).click()
+  await expect(q.locator('.cm-content')).toContainText('experiment 314')
+  await expect(q.locator('.buildInfo')).toContainText('Edited source')
+  await q.goto('./?lab=7')
+  await expect(q.locator('circle[data-id=RV1]')).toBeVisible()
+  await expect(q.getByTitle('Undo')).toBeDisabled()
+  await projects(q)
+  await q.locator('.openLocal').filter({ hasText: 'Button & LED' }).click()
+  await expect(q.getByTitle('Undo')).toHaveText('2')
+})
+
+test('portable export restores live controls and rejects a changed source before touching the active bench', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=7')
+  await projects(p)
+  await p.getByLabel('Project name').fill('Dial lab')
+  await p.keyboard.press('Escape')
+  await p.locator('circle[data-id=RV1]').click()
+  await p.locator('.run').click()
+  await p.getByRole('button', { name: 'Set 75 %' }).click()
+  await expect(p.locator('.readouts')).toContainText('3.75')
+  const download = p.waitForEvent('download')
+  await p.keyboard.press('Control+Shift+s')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Dial lab.cbench')
+  const buffer = readFileSync(await file.path())
+  const contents = unzipSync(buffer)
+  expect(Object.keys(contents).sort()).toEqual([
+    'Sketch.ino',
+    'application.hex',
+    'part-lock.json',
+    'project.json',
+  ])
+  expect(JSON.parse(new TextDecoder().decode(contents['project.json'])).schema).toBe(2)
+  await p.goto('./?lab=1')
+  await p.locator('.run').click()
+  await expect(p.locator('.readouts')).toContainText('5.00')
+  const upload = async (data: Buffer) => {
+    await projects(p)
+    const chooser = p.waitForEvent('filechooser')
+    await p.getByText('Import .cbench', { exact: true }).click()
+    await (await chooser).setFiles({ name: 'my lab.cbench', mimeType: 'application/zip', buffer: data })
+  }
+  await upload(Buffer.from(zipSync({ ...contents, 'Sketch.ino': strToU8('// changed') })))
+  await expect(p.locator('.toast')).toContainText('lock mismatch')
+  await expect(p.locator('.power')).toHaveText('Running')
+  await p.keyboard.down('Space')
+  await expect(p.locator('.readouts')).toContainText('2.899')
+  await p.keyboard.up('Space')
+  await upload(buffer)
+  await expect(p.locator('.toast')).toContainText('Project opened')
+  await expect(p.locator('.power')).toHaveText('Power off')
+  await expect(p.locator('.project span')).toHaveText('Dial lab')
+  await p.locator('circle[data-id=RV1]').click()
+  await expect(p.getByLabel('Wiper', { exact: true })).toHaveValue('75')
+  await p.locator('.run').click()
+  await expect(p.locator('.readouts')).toContainText('3.75')
+})
+
+test('concurrent edits fork a stale draft and an explicit snapshot is independent', async ({
+  page: p,
+  context,
+}) => {
+  await p.goto('./?lab=7')
+  const dial = 'circle[data-id=RV1]'
+  await p.locator(dial).click()
+  await p.getByRole('button', { name: 'Set 75 %' }).click()
+  await stored(p)
+  const q = await context.newPage()
+  await q.goto('./')
+  await q.locator(dial).click()
+  await expect(q.getByLabel('Wiper', { exact: true })).toHaveValue('75')
+  await p.getByRole('button', { name: 'Set 25 %' }).click()
+  await stored(p)
+  await q.getByRole('button', { name: 'Set 100 %' }).click()
+  await stored(q)
+  await q.keyboard.press('Control+s')
+  await expect(q.locator('.toast')).toContainText('Saved to this browser')
+  await q.getByRole('button', { name: 'Set 50 %' }).click()
+  await stored(q)
+  await p.reload()
+  await p.locator(dial).click()
+  await expect(p.getByLabel('Wiper', { exact: true })).toHaveValue('25')
+  await projects(p)
+  await expect(p.locator('.openLocal').filter({ hasText: 'Autosave' })).toHaveCount(2)
+  await p.locator('.openLocal').filter({ hasText: 'Snapshot' }).click()
+  await expect(p.locator('.toast')).toContainText('Project opened')
+  await p.locator(dial).click()
+  await expect(p.getByLabel('Wiper', { exact: true })).toHaveValue('100')
+  await expect(p.getByTitle('Undo')).toHaveText('2')
+})

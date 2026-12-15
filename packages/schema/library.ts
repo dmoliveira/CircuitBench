@@ -1,0 +1,147 @@
+import { maxEdits, type Timeline } from '../topology/history'
+import { examples } from '../topology/examples'
+import { unpack, validateCircuit, validateProject, type Project } from './project'
+
+// The local document is a structured clone: adjacent revisions share parts,
+// unlike 500 compressed copies of the project. Shared files omit edit history.
+export type Work = Pick<Timeline, 'undo' | 'redo'> & { project: Project }
+export type Entry = {
+  id: string
+  name: string
+  time: number
+  saved: boolean
+  revision: string
+}
+export const draftLimit = 12
+const indexKey = 'library-v1'
+const legacy: Entry = { id: 'bench', time: 0, name: 'Earlier saved bench', saved: true, revision: '' }
+let connection: Promise<IDBDatabase> | undefined
+
+function database() {
+  if (!connection) {
+    connection = new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('circuitbench', 1)
+      req.onupgradeneeded = () => req.result.createObjectStore('projects')
+      req.onerror = () => reject(req.error)
+      req.onblocked = () => reject(Error('Local storage is busy'))
+      req.onsuccess = () => {
+        const db = req.result
+        db.onversionchange = () => {
+          db.close()
+          connection = undefined
+        }
+        db.onclose = () => {
+          connection = undefined
+        }
+        resolve(db)
+      }
+    }).catch((e) => {
+      connection = undefined
+      throw e
+    })
+  }
+  return connection
+}
+
+async function read<T>(key: string): Promise<T | undefined> {
+  const db = await database()
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('projects').objectStore('projects').get(key)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function library() {
+  const db = await database()
+  const list = (await read<Entry[]>(indexKey)) ?? []
+  const older = await new Promise<boolean>((resolve, reject) => {
+    const req = db.transaction('projects').objectStore('projects').getKey(legacy.id)
+    req.onsuccess = () => resolve(!!req.result)
+    req.onerror = () => reject(req.error)
+  })
+  return older ? [...list, legacy] : list
+}
+
+export async function openWork(entry: Entry): Promise<Work> {
+  if (entry.id === legacy.id) {
+    const archive = await read<Uint8Array>(legacy.id)
+    if (!archive) throw Error('This bench is no longer saved.')
+    return { project: await unpack(archive), undo: [], redo: [] }
+  }
+  const work = await read<Work>(entry.id)
+  if (!work) throw Error('This bench is no longer saved.')
+  validateProject(work.project)
+  const { undo, redo } = work
+  if (!Array.isArray(undo) || !Array.isArray(redo) || undo.length + redo.length > maxEdits)
+    throw Error('Invalid local edit history')
+  for (const c of [...undo, ...redo]) {
+    if (c.board !== work.project.circuit.board) throw Error('Inconsistent board history')
+    validateCircuit(c)
+  }
+  return work
+}
+
+// Read the index and update it together with the document. IndexedDB serialises
+// these transactions across tabs, and a quota failure rolls back both writes.
+async function update(change: (items: Entry[], store: IDBObjectStore) => Entry[]) {
+  const db = await database()
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('projects', 'readwrite')
+    const store = tx.objectStore('projects')
+    const req = store.get(indexKey)
+    req.onsuccess = () => {
+      try {
+        store.put(change(req.result ?? [], store), indexKey)
+      } catch (e) {
+        tx.abort()
+        reject(e)
+      }
+    }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? Error('The browser could not store the project.'))
+  })
+}
+
+export async function removeWork(id: string) {
+  await update((items, store) => {
+    if (id === legacy.id || items.some((item) => item.id === id)) store.delete(id)
+    return items.filter((item) => item.id !== id)
+  })
+}
+
+const token = () =>
+  Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('')
+
+// Each editing session owns one draft. Opening a named snapshot or editing a
+// revision that another tab has already changed forks a separate recovery copy.
+export function writer(from?: Entry) {
+  let current = from?.saved ? undefined : from
+  return async (work: Work, saved = false) => {
+    const { project } = work
+    if (project.source.includes('\0') || new TextEncoder().encode(project.source).length > 180000)
+      throw Error('Sketch must be text under 180 kB')
+    let result: Entry
+    await update((items, store) => {
+      const prior = current && items.find((item) => item.id === current!.id)
+      const id = !saved && prior && prior.revision === current?.revision ? prior.id : `work:${token()}`
+      result = {
+        id,
+        revision: token(),
+        name: project.name || examples[project.key],
+        time: Date.now(),
+        saved,
+      }
+      store.put(work, id)
+      const next = [result, ...items.filter((item) => item.id !== id)]
+      let count = 0
+      return next.filter((item) => {
+        if (item.saved || ++count <= draftLimit) return true
+        store.delete(item.id)
+        return false
+      })
+    })
+    if (!saved) current = result!
+    return result!
+  }
+}

@@ -213,25 +213,3 @@ export async function unpack(data: Uint8Array): Promise<Project> {
       throw Error('Project lock mismatch; check the circuit, sketch and firmware')
   return p
 }
-export async function localProject(write?: Uint8Array): Promise<Uint8Array> {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('circuitbench', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('projects')
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-  try {
-    return await new Promise<Uint8Array>((resolve, reject) => {
-      const transaction = db.transaction('projects', write ? 'readwrite' : 'readonly')
-      const store = transaction.objectStore('projects')
-      const req = write ? store.put(write, 'bench') : store.get('bench')
-      transaction.oncomplete = () =>
-        write || req.result
-          ? resolve(write ?? req.result)
-          : reject(Error('No saved project in this browser yet.'))
-      transaction.onabort = () => reject(transaction.error)
-    })
-  } finally {
-    db.close()
-  }
-}
