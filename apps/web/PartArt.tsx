@@ -1,0 +1,166 @@
+import type { Kind } from '../../packages/topology'
+import { useId } from 'react'
+
+// Original cutaway catalogue illustrations. Namespaced gradients also work in exported worksheets.
+export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' }) {
+  const id = useId().replaceAll(':', '')
+  const fill = (key: string) => `url(#${id}${key})`
+  const metal = fill('metal')
+  return (
+    <svg className={'art art-' + kind} viewBox="0 0 88 60" aria-hidden="true">
+      <defs>
+        {Object.entries({
+          metal: ['#8d9796', '#f9ffff', '#9eaaaf', '#667276'],
+          ceramic: ['#91704d', '#f9e3b2', '#e8c08a', '#865c3d'],
+          red: ['#8c1008', '#ff2b13', '#ff4735', '#ac1009', '#6e110b'],
+          blue: ['#0c334d', '#3585a9', '#154773', '#081e34'],
+          grey: ['#151617', '#484c4e', '#252a2c', '#090d10'],
+          knob: ['#898b8b', '#fff', '#b5bbba', '#686c6c'],
+          multi: ['#dc322a', '#fea15e', '#7edced', '#5b89ed', '#392764'],
+        }).map(([key, cs]) => (
+          <linearGradient
+            key={key}
+            id={id + key}
+            x2={['ceramic', 'metal'].includes(key) ? 0 : 1}
+            y2={['ceramic', 'metal'].includes(key) ? 1 : 0}
+          >
+            {cs.map((c, i) => (
+              <stop key={c} offset={i / (cs.length - 1)} stopColor={c} />
+            ))}
+          </linearGradient>
+        ))}
+      </defs>
+      {kind === 'wire' ? (
+        <g fill="none" strokeLinecap="round">
+          <path stroke="#a2b3b9" strokeWidth="2" d="M17 43l-6 9m58-20 7 7" />
+          <path stroke="#de8520" strokeWidth="4.5" d="M20 39C31 10 59 4 68 30" />
+          <path stroke="#ffca55" strokeWidth="2" d="M19 38C31 9 59 3 68 29" />
+          <path stroke="#111316" strokeWidth="7" d="M17 44l5-9m43-10 6 9" />
+          <path stroke="#626769" strokeWidth="1" d="M15 43l5-9m43-8 6 8" />
+        </g>
+      ) : kind === 'resistor' || kind === 'diode' ? (
+        <g transform="rotate(-29 44 30)">
+          <rect x="2" y="28.4" width="84" height="3" rx="1" fill={metal} />
+          <path
+            d="M22 24q0-5 7-4l6 2h18l6-2q7-1 7 4v12q0 5-7 4l-6-2H35l-6 2q-7 1-7-4Z"
+            fill={fill(kind === 'resistor' ? 'ceramic' : 'grey')}
+          />
+          {kind === 'resistor' &&
+            ['#682910', '#25201a', '#c5271b', '#b38a29'].map((c, i) => (
+              <rect
+                key={c}
+                x={[28, 36, 43, 56][i]}
+                y={i % 3 ? 22 : 20.5}
+                width={4.1}
+                height={i % 3 ? 16 : 19}
+                fill={c}
+              />
+            ))}
+          {kind === 'diode' && <rect x="54" y="21" height="18" width="5" fill={metal} />}
+          <path stroke="#fffc" strokeWidth="1.4" opacity=".5" d="M24 24l7 .4 5 1.1h15l8-1.5h5" />
+        </g>
+      ) : kind === 'led' || kind === 'rgb' ? (
+        <g transform="rotate(23 44 30)">
+          {Array.from({ length: kind === 'rgb' ? 4 : 2 }, (_, i) => (
+            <rect
+              key={i}
+              x={kind === 'rgb' ? 34 + i * 6 : 37 + i * 11}
+              y="29"
+              width="2.5"
+              height={i === 0 ? 30 : 25}
+              fill="#c0c7c8"
+            />
+          ))}
+          <ellipse cx="44" cy="33" rx="15" ry="4" fill="#7c140a" />
+          <path
+            d="M31 30V17a13 13 0 0 1 26 0v13l2 1v3q-15 5-30 0v-3Z"
+            fill={fill(kind === 'led' ? 'red' : 'multi')}
+          />
+          <path d="M35 24v-8q0-6 6-8" fill="none" stroke="#fffb" strokeWidth="3" strokeLinecap="round" />
+          <path d="M30 31q15 3 28 0" stroke="#fff6" strokeWidth="1" fill="none" />
+          <ellipse cx="48" cy="20" rx="6" ry="8" fill="#fff2" />
+        </g>
+      ) : kind === 'button' || kind === 'toggle' || kind === 'dip' ? (
+        <g>
+          <path
+            d="M27 31v15l-4 6m13-17v12l-2 9m25-24 2 9 6 3m-19-3v11"
+            fill="none"
+            stroke="#b1bfc3"
+            strokeWidth="3.2"
+          />
+          <path d="M21 24l28-10 19 9v17L40 51l-19-10Z" fill={kind === 'dip' ? '#972a21' : '#111517'} />
+          <path d="M21 25l19 9v17l-19-10Z" fill={kind === 'dip' ? '#db3824' : '#34383a'} />
+          <path d="M20 21l28-10 21 10v6L40 38l-20-10Z" fill="#727c81" />
+          <path d="M20 21l28-10 21 10-29 11Z" fill={kind === 'dip' ? '#fa5340' : metal} />
+          {kind === 'button' ? (
+            <>
+              {[
+                [26, 21],
+                [48, 14],
+                [62, 21],
+                [40, 29],
+              ].map(([x, y]) => (
+                <ellipse key={x} cx={x} cy={y} rx="2.7" ry="1.7" fill="#1c2123" />
+              ))}
+              <path d="M32 11q13-7 25 0v10c0 8-25 8-25 0Z" fill={fill('grey')} />
+              <ellipse cx="44.5" cy="11" rx="12.5" ry="6.5" fill="#4b5051" stroke="#181b1e" />
+            </>
+          ) : kind === 'toggle' ? (
+            <path d="M40 23 31 6q1-6 7-4l11 17q0 6-9 4" fill={metal} />
+          ) : (
+            <path d="m32 20 7 6m9-10 7 6" stroke="#fff" strokeWidth="6" />
+          )}
+        </g>
+      ) : kind === 'capacitor' || kind === 'ntc' || kind === 'ldr' ? (
+        <g transform="rotate(22 44 30)">
+          <path d="M37 25v33m14-33v29" stroke="#bac4c4" strokeWidth="2.4" />
+          {kind === 'capacitor' ? (
+            <>
+              <path d="M30 10h28v28c0 8-28 8-28 0Z" fill={fill('blue')} />
+              <path d="M51 12v30" stroke="#9fbbc7" strokeWidth="5" />
+              <ellipse cx="44" cy="10" rx="14" ry="6" fill={metal} />
+              <path d="m37 8 14 4m-4-6-6 8" stroke="#64747a" />
+              <text fontSize="6.7" x="33" y="30" fill="white">
+                1 µF
+              </text>
+            </>
+          ) : (
+            <>
+              <circle
+                cx="44"
+                cy="23"
+                r="17"
+                fill={kind === 'ntc' ? fill('blue') : '#d6985b'}
+                stroke={metal}
+                strokeWidth="2"
+              />
+              {kind === 'ldr' && (
+                <path d="M29 22h8V13h4v20h5V13h5v11h8" stroke="#82392b" strokeWidth="3" fill="none" />
+              )}
+            </>
+          )}
+        </g>
+      ) : kind === 'pot' ? (
+        <g>
+          <path d="M35 35v21m11-21v22m11-23v19" stroke="#bbbcaa" strokeWidth="4" />
+          <rect x="23" y="18" width="43" height="27" rx="5" fill="#2454ac" />
+          <ellipse cx="44" cy="24" rx="21" ry="11" fill="#5792df" />
+          <path d="M29 11h30v14c0 9-30 9-30 0Z" fill={fill('grey')} />
+          <ellipse cx="44" cy="11" rx="15" ry="7.6" fill={metal} />
+          <path d="m34 15 20-8" stroke="#424649" strokeWidth="3" />
+        </g>
+      ) : (
+        <g transform="rotate(-12 44 30)">
+          <rect x="12" y="8" width="64" height="44" rx="4" fill="#0d8499" />
+          <rect x="5" y="15" width="18" height="13" rx="2" fill={metal} />
+          <path d="M31 12h38M31 48h38M12 40h14" stroke="#141b1f" strokeWidth="6" />
+          <path d="M31 12h38M31 48h38" stroke="#baa271" strokeDasharray="2 2" />
+          <path d="M34 36h33" stroke="#222427" strokeWidth="10" />
+          <text x="42" y="26" fontSize="9" fill="white" fontWeight="700">
+            UNO
+          </text>
+        </g>
+      )}
+    </svg>
+  )
+}
