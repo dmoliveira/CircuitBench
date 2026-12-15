@@ -46,6 +46,16 @@ The [history check](../tests/history.test.ts) commits 520 distinct board transla
 
 The [archive checks](../tests/project.test.ts) include independent changes to the placement, source and replay. A v1 archive exported from Pages at 75% reopened and re-exported with a v2 lock, identical circuit and identical source. See [project format and limits](../docs/projects.md).
 
+## Cycle 6 · switch contacts, RGB and ADC
+
+The [recovery deployment](https://github.com/dmoliveira/CircuitBench/actions/runs/49532873826) passed all three project checks on public Pages. A 12-step pointer sweep from 50% to 91% previously needed 12 undos, with the first returning to 88%. The same sweep now needs one undo to return to 50%. [That check passed on Pages](https://github.com/dmoliveira/CircuitBench/actions/runs/49533482652).
+
+The [new sketch](../fixtures/firmware/ColourMixer/ColourMixer.ino) was built by `python3 tools/firmware.py` with the pinned Uno toolchain. Application size 2,530 bytes; [hashes](../fixtures/firmware/manifest.json). The [runtime checks](../tests/runtime.test.ts) compare all eight active-low input patterns with the three output bits, serial text and branch currents. Disconnecting W10 removes the return: all three currents fall to zero. The [recording](../docs/images/mixer.webp) uses actual readings from the production site build. Recreate it with `node tools/mixer.mjs` against port 4197 with `img2webp` installed.
+
+At 1440 × 900, clicking 30% across the DIP housing on the first mixer build opened the inspector with both contacts still open. At the same point the new control closes only pole 1: D2 = 0.00 V, D8 = 4.93 V, red = 2.899 mA. [Browser checks](../e2e/switches.pw.ts) cover oblique targeting, cancelling a slide, keyboard switching and touch replay. An early mobile check reproduced a missing final `511` after immediate reload: the UI had indicated Paused before the worker confirmed its final time. With the confirmed final frame the reloaded divider replay matches the original serial text.
+
+The downloadable notebook has 57 schema-validated cells. All 19 Python cells executed, predicting codes 0, 341, 511 and 614 for the four switch positions. The [independent equations](../docs/teaching.md#two-switch-experiments) include closed-contact resistance. This comparison checks one simulated circuit and AVR8js, not the accuracy of a physical ADC.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

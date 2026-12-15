@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_16_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_18_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -40,11 +40,26 @@ The notebook includes predictions, explanations, modifications, printable worksh
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
 
+## 🌈 Three switches, eight colours
+
+Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and press **Run**. Tap the left white slider **DS1.1** and the metal toggle **S1**. The Uno sketch prints `R=1 G=0 B=1` and the red and blue dies draw **4.734 mA** together. Select the LED to measure each branch.
+
+<details>
+<summary>See all eight combinations with live serial output and current</summary>
+
+[![Two DIP sliders and a toggle switch drive the simulated RGB LED through all eight states, with serial bits and current in mA](docs/images/mixer.webp)](https://dmoliveira.github.io/CircuitBench/?lab=17)
+
+[Recording script](tools/mixer.mjs) · [Arduino sketch](fixtures/firmware/ColourMixer/ColourMixer.ino) · [Teacher’s answer key](docs/teaching.md#two-switch-experiments)
+</details>
+
+**Next challenge:** in [Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18), read two switches through A0. Why can the meter show **2.50 V** while the serial monitor shows **511** instead of 512?
+
 ## 🛠️ Build your own
 
 - **Place:** drag from the drawer or lift an existing part. Check the lead labels, then release. `R` rotates, the arrow keys nudge a selection and `Esc` puts a lifted part back. On touchscreens, a magnified guide shows the holes under your finger.
 - **Move with wires:** hold `Shift` while moving the pushbutton in lab 01. Both jumper ends follow the switch onto free holes on the new strips. Release `Shift` to leave them behind. One Undo restores the whole move. On touchscreens, enable **Bring jumper ends** in Lab settings.
 - **Turn a live control:** run [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7). Drag the white knob up or right until it reads **75%**. Look for **3.750 V** at A0 and **768** in Serial. Drag the blue rim to move the part. Try the same gesture on the [light sensor](https://dmoliveira.github.io/CircuitBench/?lab=14) or [thermistor](https://dmoliveira.github.io/CircuitBench/?lab=15). Tap a component for exact presets.
+- **Flip a switch:** tap a lever or slide it towards **ON** or **I** to close the contact. Use the larger switches in the guide or on a phone, or focus a switch and press `Space` or `Enter`. Drag the casing to reposition the part.
 - **Connect:** press `W`, choose two sockets and click empty space for optional bends. Pull either plug to move a connection. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
 - **Measure:** select a pin, probe two points, set the scope timebase, click two cursors or export a logic trace as VCD. Open **Advanced** for rising-edge capture and model details.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
@@ -79,7 +94,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 ## ⚙️ Firmware and physics
 
-**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Six sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Seven sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
 **ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 
