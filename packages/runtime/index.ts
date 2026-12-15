@@ -96,8 +96,8 @@ export class Lab {
       if (i > 0) this.energy[id] = (this.energy[id] ?? 0) + i * (to - this.time)
     this.time = to
   }
-  resolve(dt = 0) {
-    this.integrate(this.cpu.cycles)
+  resolve(dt = 0, at = this.cpu.cycles) {
+    this.integrate(at)
     if (this.cpu.dirty) this.drive = this.cpu.drivers()
     const r = solve(this.c, this.topology, this.drive, this.inputs, this.history, dt || 1e-12)
     if (dt) commitCapacitors(this.c, r, this.history)
@@ -112,7 +112,11 @@ export class Lab {
     const last = this.trace.at(-1)
     if (
       !last ||
-      Object.keys(values).some((k) => values[k] !== last.values[k] || r.logic[k] !== last.bits[k])
+      Object.keys(values).some((k) => {
+        const x=values[k], prior=last.values[k]
+        return r.logic[k]!==last.bits[k] || (typeof x==='number'&&typeof prior==='number'?
+          Math.abs(x-prior)>1e-9:x!==prior)
+      })
     ) {
       this.trace.push({ cycle: this.time, values, bits: r.logic })
       if (this.trace.length > 8192) {
@@ -149,9 +153,12 @@ export class Lab {
           // Integrate with the previous drives before applying the new edge.
           const dirty = cpu.dirty
           cpu.dirty = false
-          this.resolve((at - this.time) / 16e6)
+          if(at>=this.deadline){
+            this.resolve((this.deadline-this.time)/16e6,this.deadline)
+            this.deadline+=160
+          }
+          if((dirty||at>=edge)&&at>this.time)this.resolve((at-this.time)/16e6)
           cpu.dirty = dirty
-          this.deadline = at + 160
         }
         while (this.events.length && this.events[0].cycle <= at) {
           const e = this.events.shift()!

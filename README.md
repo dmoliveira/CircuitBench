@@ -15,7 +15,7 @@
 
 **Build a circuit, run real Arduino Uno firmware and find out why an LED can stay dark when its output pin is high.**
 
-[Live workbench](https://dmoliveira.github.io/CircuitBench/) · [Lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook) · [Model evidence](evidence/) · [Coverage](capabilities.json) · [Instructors](docs/teaching.md)
+[Live workbench](https://dmoliveira.github.io/CircuitBench/) · [Lesson index](https://dmoliveira.github.io/CircuitBench/notebook/) · [Jupyter notebook](docs/CircuitBench.ipynb) · [Model evidence](evidence/) · [Coverage](capabilities.json) · [Instructors](docs/teaching.md)
 
 </div>
 
@@ -46,6 +46,7 @@ The notebook includes predictions, explanations, modifications, printable worksh
 - **Connect:** press `W`, choose two sockets and click empty space for optional bends. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
 - **Measure:** select a pin, probe two points, set the scope timebase, click two cursors or export a logic trace as VCD. Open **Advanced** for rising-edge capture and model details.
 - **Navigate:** drag the mat to pan, right-drag to orbit, scroll to zoom and press `Home` to fit. `Esc` cancels placement. Undo rewires the circuit without rewinding the CPU.
+- **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
 
 | Available parts | Behaviour |
 | --- | --- |

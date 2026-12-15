@@ -13,7 +13,7 @@ Regulated 5 V and 3.3 V rails use fixed node potentials. The solver eliminates f
 
 Generic red LED: `I = max(0, (Va − Vk − 2 V)/10 Ω)`; RGB green/blue use 2.9/3.1 V. Colour selection on the red model is cosmetic; set its forward knee separately. Ordinary diode: 0.7 V knee, 2 Ω slope. The conducting set is iterated at most 32 times. No reverse breakdown. Relative brightness uses the square root of mean positive current divided by 3 mA, clipped to one. The scope reports electrical values, not perceived brightness.
 
-Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is zero. Nominal step 10 µs; the coupled engine stops on the first instruction boundary at or after a deadline. There is no sub-instruction threshold interpolation. Edits pause the CPU and clear capacitor history. A failed solve stops the run. The KCL residual threshold is 10⁻⁷ A. The multimeter does not load the circuit.
+Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is zero. Nominal step 10 µs on an absolute grid. The CPU samples at the first instruction boundary at or after a deadline. There is no sub-instruction threshold interpolation. Edits pause the CPU and clear capacitor history. A failed solve stops the run. The KCL residual threshold is 10⁻⁷ A. The multimeter does not load the circuit.
 
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses. ADC uses AVR8js channel voltages; no acquisition loading, offset or calibration.
 
