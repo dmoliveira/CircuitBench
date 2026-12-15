@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { checkLamp } from '../packages/lessons/checkLamp'
-import { lampClass } from '../packages/lessons/classroom'
+import { contactClass, lampClass } from '../packages/lessons/classroom'
+import { Lab } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 
 const hex = readFileSync('fixtures/firmware/ButtonLamp.hex', 'utf8')
@@ -103,4 +104,71 @@ test('a lit LED, a parasitic supply, a spare resistor and a missing input cannot
   absent.wires.splice(2, 1)
   expect(runs(absent)[0].issue).toContain('path from D2')
   expect(checkLamp(example('empty'), hex)).toHaveProperty('unavailable')
+})
+
+const filtered = readFileSync('fixtures/firmware/Debounce.hex', 'utf8')
+function checks(image = filtered, c = example('debounce')) {
+  const result = checkLamp(c, image, 'debounce')
+  if ('unavailable' in result) throw Error(result.unavailable)
+  return result.attempts
+}
+
+test('all four check runs match the actual classroom replays down to the last contact, D8 edge and end tick', () => {
+  const attempts = checks()
+  expect(attempts.map((a) => a.issue)).toEqual([undefined, undefined, undefined, undefined])
+  expect(attempts.map((a) => a.contacts?.length)).toEqual([2, 14, 14, 28])
+  for (const [i, attempt] of attempts.entries()) {
+    const { circuit, events, end } = contactClass.experiments[i].build()
+    const lab = new Lab(circuit, filtered)
+    lab.events = events.slice()
+    lab.advance(end)
+    expect(attempt.end).toBe(lab.cpu.cycles)
+    expect(attempt.contacts).toEqual(
+      lab.log.map((e, k) => ({
+        requested: events[k].cycle,
+        applied: e.cycle,
+        input: 1 - e.value,
+      })),
+    )
+    const edges = lab.trace.filter(
+      (s, n) =>
+        n && typeof lab.trace[n - 1].bits.D8 === 'number' && s.bits.D8 !== lab.trace[n - 1].bits.D8,
+    )
+    expect(
+      attempt.changes.flatMap((e) => (e.response == null ? [] : [[e.response, e.output, e.amps]])),
+    ).toEqual(edges.map((s) => [s.cycle, s.bits.D8, s.values.LED1]))
+  }
+  expect(attempts[1].changes[0]).toMatchObject({
+    applied: 720000,
+    settled: 821761,
+    response: 1148576,
+    disconnectedAmps: 0,
+  })
+  expect(attempts[2]).toMatchObject({ goal: 'reject', through: [] })
+  expect(attempts[2].changes.every((e) => e.output === 0 && e.amps === 0 && e.response == null)).toBe(
+    true,
+  )
+})
+
+test('early feedback, short pulses and a timer cannot pass the debounce exercise', () => {
+  const raw = checks(hex)
+  expect(raw[0].issue).toContain('too soon')
+  expect(raw[1].unexpected).toMatchObject({ tick: 720081, output: 1 })
+  expect(raw[2].issue).toContain('short tap')
+  expect(raw[2].unexpected?.amps).toBeCloseTo(3 / 1035, 10)
+  const timer = checks(readFileSync('tests/fixtures/timed-lamp.hex', 'utf8'))
+  expect(timer[0].issue).toContain('within 21 ms')
+  expect(timer[2].unexpected?.tick).toBe(1601008)
+  expect([...raw, ...timer].every((a) => a.issue)).toBe(true)
+})
+
+test('the debounce check exercises the actual return, limiter and named switch', () => {
+  const open = checks(filtered, example('open'))
+  expect(open.map((a) => a.issue?.includes('Open return'))).toEqual([true, true, undefined, true])
+  const c = example('debounce')
+  c.parts[0].value = 2000
+  c.parts[2].id = 'KEY9'
+  const modified = checks(filtered, c)
+  expect(modified.every((a) => !a.issue)).toBe(true)
+  expect(modified[3].changes[2].amps).toBeCloseTo(3 / 2035, 10)
 })

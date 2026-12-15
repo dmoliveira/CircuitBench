@@ -1,21 +1,24 @@
 import { solve, type Level } from '../electrical'
 import { Lab, type Sample } from '../runtime'
 import type { Circuit, Part } from '../topology'
+import { contactEnd, contactPatterns, contactsAt, debounceWindow, type PressPattern } from './contacts'
 
 // Milliseconds from independent cold boots. The second pattern changes
 // both phase and duration and requires a second press and release.
-const patterns = [
+const patterns: PressPattern[] = [
   { name: 'Single press', ms: [100, 150] },
   { name: 'Double press', ms: [29, 43, 76, 109] },
 ]
 const ticksPerMs = 16000
 const dark = 1e-9
 const lit = 1e-6
+export type CheckMode = 'immediate' | 'debounce'
 
 export type Change = {
   ms: number
   down: boolean
   applied: number
+  settled?: number
   response?: number
   input: Level
   output: Level
@@ -27,6 +30,10 @@ export type Attempt = {
   scheduleMs: number[]
   changes: Change[]
   through: string[]
+  goal?: 'follow' | 'reject'
+  end?: number
+  contacts?: { requested: number; applied: number; input: Level }[]
+  unexpected?: { tick: number; output: Level; amps: number | null }
   issue?: string
 }
 export type LampCheck = { unavailable: string } | { button: string; led: string; attempts: Attempt[] }
@@ -55,15 +62,18 @@ function current(sample: Sample, id: string) {
   return sample.values[id in sample.bits ? `I:part:${id}` : id]
 }
 
-function run(
-  c: Circuit,
-  image: string,
-  button: Part,
-  led: Part,
-  pattern: (typeof patterns)[number],
-): Attempt {
+function run(c: Circuit, image: string, button: Part, led: Part, pattern: PressPattern): Attempt {
   const lab = new Lab(c, image)
   const attempt: Attempt = { name: pattern.name, scheduleMs: [...pattern.ms], changes: [], through: [] }
+  const filtered = !!pattern.goal
+  const ignore = pattern.goal === 'reject'
+  if (filtered) {
+    attempt.goal = ignore ? 'reject' : 'follow'
+    attempt.contacts = []
+  }
+  // A target of 20 millis() counts allows for clock quantisation and
+  // polling. The phase-sensitive pair is intentionally not graded.
+  const deadline = filtered ? debounceWindow.maxMs : 2
   const fail = (issue: string) => ({ ...attempt, issue })
   const reading = () => ({
     input: lab.reading.logic.D2,
@@ -79,8 +89,13 @@ function run(
     for (const s of lab.trace.slice(from, end)) {
       if (s.bits.D2 !== Number(!pressed))
         return `D2 changed unexpectedly at tick ${s.cycle}. Check the input bias.`
-      if (s.bits.D8 !== Number(on))
+      if (s.bits.D8 !== Number(on)) {
+        if (filtered) {
+          attempt.unexpected = { tick: s.cycle, output: s.bits.D8, amps: current(s, led.id) ?? null }
+          return `D8 changed at tick ${s.cycle}. ${ignore ? 'Keep the lamp off throughout the short tap.' : 'Ignore contact reversals and switch only once per sustained change.'}`
+        }
         return `D8 changed unexpectedly at tick ${s.cycle}. It must follow the button.`
+      }
       const amps = current(s, led.id)
       if (amps == null || !validLamp(amps, on))
         return `${led.id} current left its expected range at tick ${s.cycle}.`
@@ -100,30 +115,51 @@ function run(
 
   for (const [index, ms] of pattern.ms.entries()) {
     const down = index % 2 === 0
-    const start = lab.trace.length
-    lab.advance(ms * ticksPerMs)
-    const early = stable(start, !down, !down)
-    if (early) return fail(early)
-    const applied = lab.cpu.cycles
-    lab.set(button.id, Number(down))
-    const change: Change = { ms, down, applied, ...reading() }
-    attempt.changes.push(change)
-    if (change.input !== Number(!down) || (down && Math.abs(lab.reading.amps[button.id]) <= dark))
-      return fail(
-        `${down ? 'Press' : 'Release'} at ${ms} ms: check the path from D2 through ${button.id} to GND.`,
-      )
-    if (change.output !== Number(!down) || !validLamp(change.amps, !down))
-      return fail(
-        `The contact changed D8 or ${led.id} before a firmware response. Check for a direct connection.`,
-      )
+    const wasOn = !ignore && !down
+    // Apply each reversal separately. The output and current must stay
+    // steady through the entire burst, including between contact changes.
+    for (const { cycle, value } of contactsAt(pattern, index)) {
+      const start = lab.trace.length
+      lab.advance(cycle)
+      const early = stable(start, !value, wasOn)
+      if (early) return fail(early)
+      const applied = lab.cpu.cycles
+      lab.set(button.id, value)
+      const state = reading()
+      attempt.contacts?.push({ requested: cycle, applied, input: state.input })
+      if (attempt.changes.length === index) attempt.changes.push({ ms, down, applied, ...state })
+      else Object.assign(attempt.changes[index], state)
+      if (state.input !== 1 - value || (value && Math.abs(lab.reading.amps[button.id]) <= dark))
+        return fail(
+          `${down ? 'Press' : 'Release'} at ${ms} ms: check the path from D2 through ${button.id} to GND.`,
+        )
+      if (state.output !== Number(wasOn) || !validLamp(state.amps, wasOn))
+        return fail(
+          `The contact changed D8 or ${led.id} before a firmware response. Check for a direct connection.`,
+        )
+    }
+    const change = attempt.changes[index]
+    const settled = lab.cpu.cycles
+    if (filtered) change.settled = settled
+    if (ignore) continue
     const afterInput = lab.trace.length
-    const fired = lab.advance(applied + 2 * ticksPerMs, { pin: 'D8', edge: down ? 'rising' : 'falling' })
+    const fired = lab.advance(settled + deadline * ticksPerMs, {
+      pin: 'D8',
+      edge: down ? 'rising' : 'falling',
+    })
     Object.assign(change, reading())
     const interrupted = stable(afterInput, down, !down, lab.trace.length - Number(fired))
     if (interrupted) return fail(interrupted)
-    if (!fired || lab.cpu.cycles - applied > 2 * ticksPerMs || lab.drive.D8 !== Number(down))
-      return fail(`D8 did not drive ${down ? 'high' : 'low'} within 2 ms. Check the sketch and D8 load.`)
+    const delay = lab.cpu.cycles - settled
+    if (!fired || delay > deadline * ticksPerMs || lab.drive.D8 !== Number(down))
+      return fail(
+        `D8 did not drive ${down ? 'high' : 'low'} within ${deadline} ms. Check the sketch and D8 load.`,
+      )
     change.response = lab.cpu.cycles
+    if (filtered && delay < debounceWindow.minMs * ticksPerMs)
+      return fail(
+        `D8 switched too soon. Wait ${debounceWindow.minMs}–${deadline} ms from the last contact change.`,
+      )
     if (change.input !== Number(!down)) return fail('D2 changed at the output edge. Check for feedback.')
     if (!validLamp(change.amps, down)) {
       const hint = lab.reading.diagnostics.find((d) => d.branch === led.id)
@@ -154,12 +190,13 @@ function run(
     }
   }
   const tail = lab.trace.length
-  lab.advance((pattern.ms.at(-1)! + 12) * ticksPerMs)
+  lab.advance(filtered ? contactEnd(pattern) : (pattern.ms.at(-1)! + 12) * ticksPerMs)
+  if (filtered) attempt.end = lab.cpu.cycles
   const late = stable(tail, false, false)
   return late ? fail(late) : attempt
 }
 
-export function checkLamp(c: Circuit, image: string): LampCheck {
+export function checkLamp(c: Circuit, image: string, mode: CheckMode = 'immediate'): LampCheck {
   const buttons = c.parts.filter((p) => p.kind === 'button')
   const leds = c.parts.filter((p) => p.kind === 'led')
   if (
@@ -176,9 +213,10 @@ export function checkLamp(c: Circuit, image: string): LampCheck {
   const button = buttons[0],
     led = leds[0]
   const initial = { ...c, parts: c.parts.map((p) => (p === button ? { ...p, setting: 0 } : p)) }
+  const tests = mode === 'debounce' ? contactPatterns.filter((p) => p.goal !== 'explore') : patterns
   return {
     button: button.id,
     led: led.id,
-    attempts: patterns.map((pattern) => run(initial, image, button, led, pattern)),
+    attempts: tests.map((pattern) => run(initial, image, button, led, pattern)),
   }
 }

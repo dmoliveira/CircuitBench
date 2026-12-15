@@ -1,7 +1,7 @@
 import type { Project } from '../schema/project'
 import { displayCommon, example } from '../topology/examples'
 import { chatterUs, phaseTicks } from '../topology/encoder'
-import { bounceUs } from '../topology/button'
+import { contactEnd, contactPatterns, contactsAt } from './contacts'
 
 export type Experiment = {
   name: string
@@ -41,39 +41,21 @@ export const lampClass: Classroom = {
   ],
 }
 
-// Identical requested deadlines for both sketches. Replays schedule every
-// contact explicitly; the live switch's bounce setting never doubles them.
-function presses(name: string, ms: number[], noisy = true): Experiment {
-  return {
-    name,
-    build() {
-      const offsets = noisy ? [0, ...bounceUs] : [0]
-      return {
-        circuit: example('button'),
-        events: ms.flatMap((at, n) =>
-          offsets.map((us, i) => ({
-            id: 'SW1',
-            cycle: (at * 1000 + us) * 16,
-            value: 1 - ((n + i) % 2),
-          })),
-        ),
-        // Leave time for the last edge and the slower UART to finish.
-        end: (ms.at(-1)! + 100) * 16000,
-      }
-    },
-  }
-}
-
 export const contactClass: Classroom = {
   prompt:
     'Labs 08 and 09 use the same five input schedules. Compare D2, the sketch on D8 and an ideal filter. How many times does each change? In 05 the button closes twice for 19.5 ms. Will both presses count?',
-  experiments: [
-    presses('01 Clean', [45, 100], false),
-    presses('02 Bounce', [45, 100]),
-    presses('03 Short tap', [30, 42]),
-    presses('04 Double', [30, 76, 120, 178]),
-    presses('05 Phase test', [29, 48.5, 90, 109.5], false),
-  ],
+  experiments: contactPatterns.map((pattern) => ({
+    name: pattern.name,
+    build() {
+      return {
+        circuit: example('button'),
+        events: pattern.ms.flatMap((_, n) =>
+          contactsAt(pattern, n).map((edge) => ({ id: 'SW1', ...edge })),
+        ),
+        end: contactEnd(pattern),
+      }
+    },
+  })),
 }
 
 // Recorded control changes, in Uno ticks. Never substitute the expected
