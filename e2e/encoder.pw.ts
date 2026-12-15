@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+async function download(page: Page, title: string) {
+  const file = page.waitForEvent('download')
+  await page.getByTitle(title).click()
+  return readFileSync(await (await file).path(), 'utf8')
+}
+const clockwise = (p: Page) => p.getByRole('button', { name: 'ENC1 CW one click' })
+
+test('bouncing contacts leave twenty physical edges, four stable levels and one Uno click', async ({
+  page,
+}) => {
+  await page.goto('./?lab=27')
+  await page.getByTitle('Step 1 ms').click()
+  await page.getByLabel('Bounce').check()
+  await clockwise(page).click()
+  await expect(page.locator('.spiBar output')).toContainText('+4 net steps')
+  const raw = (await download(page, 'Export encoder CSV')).trim().split('\n')
+  expect(raw).toHaveLength(21)
+  expect(raw[2]).toBe('81281,D2,D3,0,0,1,1,1,-1,0,0,0')
+  await page.getByRole('button', { name: '1 ms stable 4' }).click()
+  const stable = (await download(page, 'Export encoder CSV')).trim().split('\n')
+  expect(stable.map((row) => row.split(',')[0])).toEqual(['tick', '89600', '153600', '217600', '281600'])
+  await page.getByRole('button', { name: 'Transition 2: 01 to 00' }).click()
+  await page.getByTitle('Change encoder time window').click()
+  await expect(page.locator('.spiStamp').first()).toContainText('01 → 00 · CW')
+  await page.getByRole('button', { name: 'Log reading' }).click()
+  await page.getByTitle('Mark transition in Logic analyser').click()
+  await expect(page.locator('.cursor strong')).toHaveAttribute('title', 'A: 153600 ticks')
+  await expect(page.locator('.cursor')).toContainText('D2 0')
+  await expect(page.locator('.cursor')).toContainText('D3 0')
+  expect(await download(page, 'Export VCD')).toContain(`#${153600 * 62500}\n0"`)
+  await page.getByTitle('Serial monitor').click()
+  await expect(page.locator('.terminal pre')).toHaveText('READY 0 CW 1')
+  await page.getByTitle('Lab notebook').click()
+  await expect(page.getByLabel('Lab notes')).toHaveValue(/9\.6 ms.*D2 B:D3 · 01 → 00.*1 ms stable/)
+})
+
+test('quarter clicks connect each brush to COM and carry through power, Undo and replugging', async ({
+  page,
+}) => {
+  await page.goto('./?lab=27')
+  await page.getByTitle('Multimeter').click()
+  const lcd = page.locator('.lcd')
+  await expect(lcd).toHaveText('Open')
+  const knob = page.locator('.rotor')
+  await knob.press('Shift+ArrowRight')
+  await expect(lcd).toHaveText('0.100 Ω')
+  await page.getByTitle('Undo').click()
+  await expect(lcd).toHaveText('Open')
+  await page.getByTitle('Step 1 ms').click()
+  await knob.click()
+  await page.getByRole('button', { name: 'ENC1 CW one phase' }).click()
+  await expect(lcd).toHaveText('16.667 µV')
+  await expect(page.locator('.brushes')).toContainText('A closed')
+  await page.getByRole('button', { name: 'Branch current' }).click()
+  await expect(lcd).toHaveText('166.67 µA')
+  await page.getByLabel('Current branch').selectOption('ENC1B')
+  await expect(lcd).toHaveText('0.000 mA')
+  await knob.press('Shift+ArrowRight')
+  await expect(lcd).toHaveText('166.67 µA')
+  await page.getByText('Schematic', { exact: true }).click()
+  await expect(page.locator('.schematic')).toContainText('ENC1 · B → COM')
+  await page.getByTitle('Reset and power off').click()
+  await expect(page.locator('.encoderFace')).toContainText('7.5°')
+  await page.getByRole('button', { name: 'Swap D2 and D3' }).click()
+  await page.getByTitle('Step 1 ms').click()
+  await clockwise(page).click()
+  await page.getByTitle('Serial monitor').click()
+  await expect(page.locator('.terminal pre')).toHaveText('READY 0 CCW -1')
+  await page.getByTitle('Encoder decoder').click()
+  const motion = page.locator('.spiBar output')
+  await expect(motion).toContainText('-4 net steps')
+  await page.getByLabel('Encoder A', { exact: true }).selectOption('D3')
+  await expect(page.locator('.spiStatus')).toContainText('two different probes')
+  await page.getByLabel('Encoder A', { exact: true }).selectOption('e8')
+  await page.getByLabel('Encoder B', { exact: true }).selectOption('e12')
+  await expect(motion).toContainText('+4 net steps')
+  await page.getByTitle('Undo').click()
+  await clockwise(page).click()
+  await page.getByTitle('Serial monitor').click()
+  await expect(page.locator('.terminal pre')).toHaveText('READY 0 CCW -1 CW 0')
+})
+
+test('dragging the spindle counts relative clicks, and the replay restores the same electrical trace', async ({
+  page,
+}) => {
+  await page.goto('./?lab=27')
+  await page.getByTitle('Step 1 ms').click()
+  const knob = page.locator('[data-spin]')
+  const box = (await knob.boundingBox())!
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 50, y, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.locator('.encoderFace')).toContainText('30°')
+  await knob.press('ArrowLeft')
+  await expect(page.locator('.encoderFace')).toContainText('15°')
+  await expect(page.getByTitle('Undo')).toBeDisabled()
+  const capture = await download(page, 'Export trace JSON')
+  await expect(page.locator('.saveState')).toHaveText('Saved locally')
+  await page.reload()
+  await expect(page.locator('.encoderFace')).toContainText('15°')
+  await page.getByTitle('Projects and examples').click()
+  await page.getByRole('button', { name: /Replay from reset · 12 events/ }).click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  expect(await download(page, 'Export trace JSON')).toBe(capture)
+  await page.getByTitle('Serial monitor').click()
+  await expect(page.locator('.terminal pre')).toHaveText('READY 0 CW 1 CW 2 CCW 1')
+})
+
+test.describe('encoder on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('touch turns work in SVG, through zero, with the guide closed', async ({ page }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+        apply(fn, self, args) {
+          return args[0] === 'webgl2' ? null : Reflect.apply(fn, self, args)
+        },
+      })
+    })
+    await page.goto('./?lab=27')
+    await expect(page.locator('.fallback')).toBeVisible()
+    await page.getByTitle('Step 1 ms').tap()
+    await page.getByRole('button', { name: 'ENC1 CCW one click' }).tap()
+    const pointer = page.locator('g:has(> .rotor) > g > path')
+    await expect(pointer).toHaveAttribute('transform', 'rotate(345)')
+    await page.locator('.rotor').tap()
+    await expect(page.locator('.encoderFace')).toContainText('345°')
+    await page.getByLabel('Bounce').check()
+    await page.getByTitle('Hide inspector').tap()
+    await clockwise(page).tap()
+    await expect(pointer).toHaveAttribute('transform', 'rotate(0)')
+    await page.getByRole('button', { name: '1 ms stable 8' }).tap()
+    await expect(page.locator('.spiStamp').first()).toContainText('Σ 0 steps')
+    await page.getByTitle('Serial monitor').tap()
+    await expect(page.locator('.terminal pre')).toHaveText('READY 0 CCW -1 CW 0')
+  })
+})

@@ -360,7 +360,7 @@ export function Scope({
               ? `A ${elapsed(time(cursors[0]))}`
               : `Δt ${elapsed(Math.abs(cursors[1] - cursors[0]))}`}
           </strong>
-          {(digital ? [active] : [0, 1]).map((i) => (
+          {(digital && active > 1 ? [active, 0, 1] : [0, 1]).map((i) => (
             <span key={i} style={{ color: tones[i] }}>
               {!digital && cursors.length === 2 && 'Δ'}
               {probeName(probes[i])} {reading(i)}

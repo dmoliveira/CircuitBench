@@ -134,6 +134,22 @@ export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' |
             {kind === 'cb8' ? 'CB8' : 'CB-T'}
           </text>
         </g>
+      ) : kind === 'encoder' ? (
+        <g transform="rotate(-12 44 30)">
+          {[28, 44, 60].map((x) => (
+            <path key={x} d={`M${x} 39v15l-2 4`} fill="none" stroke={metal} strokeWidth="3" />
+          ))}
+          <rect x="20" y="25" width="48" height="22" rx="4" fill={fill('grey')} />
+          <rect x="20" y="18" width="48" height="25" rx="4" fill={metal} />
+          <circle cx="24" cy="39" r="2" fill="#dd982c" />
+          <ellipse cx="44" cy="30" rx="18" ry="10" fill="#495257" />
+          <path d="M28 14h32v13c0 11-32 11-32 0Z" fill={fill('grey')} />
+          {[30, 34, 39, 44, 49, 54, 58].map((x, i) => (
+            <path key={x} d={`M${x} ${21 - Math.abs(3 - i)}v12`} stroke="#131b20" strokeWidth="2" />
+          ))}
+          <ellipse cx="44" cy="14" rx="16" ry="9.5" fill="#2a373e" stroke={metal} strokeWidth="2" />
+          <path d="M47 12l7-5" stroke="#ffb330" strokeWidth="3" strokeLinecap="round" />
+        </g>
       ) : kind === 'button' || kind === 'toggle' || kind === 'dip' ? (
         <g>
           <path

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FileDown } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import { series, signal } from '../../packages/instruments'
+import { series, signal, type Window } from '../../packages/instruments'
 import { download } from './firmware'
 import { tones } from './Scope'
 
@@ -90,8 +90,37 @@ export function BusWave({
   const { start, end, words } = transfer
   const pad = Math.max(1, Math.round((end - start) / 36))
   const w = { start: start - pad, span: end - start + 2 * pad, end: Math.min(f.cycle, end + pad) }
-  const x = (tick: number) => (1000 * (tick - w.start)) / w.span
   const points = words.flatMap((word, byte) => word.samples.map(({ cycle }, n) => ({ cycle, byte, n })))
+  return (
+    <TraceWave
+      {...{ f, w, pins, points, conditions }}
+      description={`Measured ${label} signals, ${points.length} samples. Use the byte and bit buttons to select an edge.`}
+      highlight={(p) => (p.byte === index ? (p.n === bit ? 'selected' : 'related') : undefined)}
+      pick={(p) => choose({ start, byte: p.byte, bit: p.n })}
+    />
+  )
+}
+
+export function TraceWave<T extends { cycle: number }>({
+  f,
+  w,
+  pins,
+  points,
+  description,
+  highlight,
+  pick,
+  conditions,
+}: {
+  f: Frame
+  w: Window
+  pins: string[]
+  points: T[]
+  description: string
+  highlight: (point: T) => 'selected' | 'related' | undefined
+  pick: (point: T) => void
+  conditions?: { tick: number; name: string }[]
+}) {
+  const x = (tick: number) => (1000 * (tick - w.start)) / w.span
   const lane = 100 / pins.length
   return (
     <div className="busGraph">
@@ -100,7 +129,7 @@ export function BusWave({
         viewBox="0 0 1000 100"
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Measured ${label} signals, ${points.length} samples. Use the byte and bit buttons to select an edge.`}
+        aria-label={description}
         onClick={(e) => {
           if (!points.length) return
           const rect = e.currentTarget.getBoundingClientRect()
@@ -108,7 +137,7 @@ export function BusWave({
           const best = points.reduce((a, b) =>
             Math.abs(b.cycle - tick) < Math.abs(a.cycle - tick) ? b : a,
           )
-          choose({ start, byte: best.byte, bit: best.n })
+          pick(best)
         }}
       >
         {pins.slice(1).map((_, i) => (
@@ -117,14 +146,16 @@ export function BusWave({
         {conditions?.map(({ tick }) => (
           <path key={tick} d={`M${x(tick)} 0v100`} stroke="#5ab197" vectorEffect="non-scaling-stroke" />
         ))}
-        {points.map(({ cycle, byte, n }) => {
-          const selected = byte === index && bit === n
+        {points.map((point) => {
+          const { cycle } = point
+          const style = highlight(point)
+          const selected = style === 'selected'
           return (
             <path
               key={cycle}
               d={`M${x(cycle)} 0v100`}
               vectorEffect="non-scaling-stroke"
-              stroke={selected ? '#fff4bd' : byte === index ? '#6d827e' : '#344a49'}
+              stroke={selected ? '#fff4bd' : style === 'related' ? '#6d827e' : '#344a49'}
               strokeWidth={selected ? 2 : 1}
               strokeDasharray={selected ? '' : '2 2'}
             />

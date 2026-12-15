@@ -52,13 +52,24 @@ function clock() {
   origin = lab.cpu.cycles
   rate = 0
 }
+// A paused click can span an entire revolution. Show the LED over the
+// final millisecond, so earlier clicks do not leave a frozen afterimage.
+function finishTurn(end: number) {
+  if (lab.advance(end - 16000, trigger)) return true
+  lab.beginExposure()
+  return lab.advance(end, trigger)
+}
 function tick() {
   if (!run) return
   try {
     const start = performance.now()
     const cycles = Math.max(1, Math.min(240000, Math.round((start - last) * 16000 * speed)))
     last = start
-    const stop = lab.advance(Math.min(replayEnd, lab.cpu.cycles + cycles), trigger)
+    const until = Math.min(replayEnd, lab.cpu.cycles + cycles)
+    const stop =
+      until === replayEnd && lab.c.parts.some((p) => p.kind === 'encoder')
+        ? finishTurn(until)
+        : lab.advance(until, trigger)
     if (stop) return stopOnEdge()
     if (lab.cpu.cycles >= replayEnd) {
       run = false
@@ -115,7 +126,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         if (!end) return publish({ notice: 'Turn queue full. Let the encoder finish this revolution.' })
         // A paused turn is a bounded step, leaving 4 ms for the last
         // contact to settle and the sketch to respond. Triggers still win.
-        if (!run && lab.advance(end, trigger)) return stopOnEdge()
+        if (!run && finishTurn(end)) return stopOnEdge()
         break
       }
       case 'set':

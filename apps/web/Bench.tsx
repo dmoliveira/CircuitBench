@@ -34,6 +34,7 @@ import { lift, preview, type Action, type Preview, type Point2 } from './manipul
 import PlacementLens from './PlacementLens'
 import { ControlFace, ControlReadout, ranges, setting, tune } from './LiveControl'
 import { contactName, flick, latched, SwitchPad, SwitchTargets, type Contact } from './Switches'
+import { Clicks, Rotor, spin, type Turn } from './Encoder'
 
 export type Tool = 'select' | 'pan' | 'wire' | 'probe' | 'orbit'
 export type BenchHandle = {
@@ -51,6 +52,8 @@ type Props = {
   select: (s: string) => void
   press: (id: string, on: boolean) => void
   contact: Contact
+  turn: Turn
+  quickTurn: boolean
   set: (id: string, value: number) => void
   socket: (s: string) => void
   edit: (c: Circuit) => boolean
@@ -82,6 +85,7 @@ type Gesture = {
   held?: string
   tuning?: ReturnType<typeof tune>
   contact?: ReturnType<typeof flick>
+  spin?: ReturnType<typeof spin>
   touch?: boolean
   shift?: boolean
 }
@@ -145,6 +149,7 @@ export default function Bench(props: Props) {
   )
   const drag = motion ?? hoverPreview
   const selectMode = tool === 'select' && !kind
+  const encoder = c.parts.find((p) => p.kind === 'encoder')
   const rest = useMemo<Pose>(() => ({ holes: t.holes, layout: c.layout }), [t, c])
   const pose = drag?.pose ?? rest
   const { pickup, plug } = pose
@@ -372,7 +377,7 @@ export default function Bench(props: Props) {
       return
     }
     if (first || !e.isPrimary) return
-    const { id: target, end, board, adjust, contact } = (e.target as SVGElement).dataset
+    const { id: target, end, board, adjust, contact, spin: dial } = (e.target as SVGElement).dataset
     const d: Gesture = {
       id: e.pointerId,
       start,
@@ -396,6 +401,11 @@ export default function Bench(props: Props) {
       const part = c.parts.find((p) => p.id === target),
         wire = c.wires.find((w) => w.id === target)
       if (part) {
+        if (dial !== undefined && !e.shiftKey) {
+          clear()
+          d.spin = spin(part, t, projection, start)
+          return
+        }
         if (contact !== undefined && !e.shiftKey) {
           clear()
           d.contact = flick(part, +contact, t, projection)
@@ -436,12 +446,16 @@ export default function Bench(props: Props) {
     if (!d) {
       if (e.pointerType === 'touch') return
       Touch(false)
-      const { id: target, end, board, adjust, contact } = (e.target as SVGElement).dataset
+      const { id: target, end, board, adjust, contact, spin: dial } = (e.target as SVGElement).dataset
       const pin = nearest(p)
       M(p)
       H(pin)
       props.setHover(pin)
       const part = c.parts.find((part) => part.id === target)
+      if (selectMode && dial !== undefined && !e.shiftKey) {
+        Hint(`${target} · Drag to turn · Tap to inspect`)
+        return
+      }
       if (selectMode && contact !== undefined && part && !e.shiftKey) {
         const closed = setting(part, frame) & (1 << +contact)
         Hint(`${contactName(part, +contact)} · ${closed ? 'Closed' : 'Open'} · Tap or slide`)
@@ -468,6 +482,12 @@ export default function Bench(props: Props) {
       y = p.y - d.start.y
     if (!d.active && Math.hypot(x, y) < (d.held ? Math.max(9, scale * 3) : d.touch ? 5 : 3)) return
     d.active = true
+    if (d.spin) {
+      const amount = d.spin.move(p, d.last)
+      d.last = p
+      if (amount) props.turn(d.spin.id, amount)
+      return
+    }
     if (d.contact) {
       d.last = p
       const next = d.contact.position(x, y)
@@ -724,7 +744,11 @@ export default function Bench(props: Props) {
                   cy={y}
                   r={Math.max(
                     9,
-                    (['button', 'pot', 'dip', 'toggle'].includes(p.kind) ? 5 : 3.65) * scale,
+                    (p.kind === 'encoder'
+                      ? 6.4
+                      : ['button', 'pot', 'dip', 'toggle'].includes(p.kind)
+                        ? 5
+                        : 3.65) * scale,
                   )}
                   fill={
                     fallback
@@ -744,6 +768,18 @@ export default function Bench(props: Props) {
               {selectMode && props.running && ranges[p.kind] && (
                 <ControlFace part={p} frame={frame} t={t} projection={projection} set={props.set} />
               )}
+              {p.kind === 'encoder' && (
+                <Rotor
+                  part={p}
+                  frame={frame}
+                  turn={props.turn}
+                  t={t}
+                  projection={projection}
+                  fallback={fallback}
+                  enabled={selectMode}
+                  powered={!!frame.cycle || props.running}
+                />
+              )}
               {latched(p) && (
                 <SwitchTargets
                   p={p}
@@ -755,7 +791,7 @@ export default function Bench(props: Props) {
                   enabled={selectMode}
                 />
               )}
-              {fallback && !latched(p) && !isDigit(p.kind) && (
+              {fallback && !latched(p) && !isDigit(p.kind) && p.kind !== 'encoder' && (
                 <text
                   x={x}
                   y={y + 3}
@@ -922,6 +958,9 @@ export default function Bench(props: Props) {
         )}
       </svg>
       {selectMode && !motion && <SwitchPad parts={c.parts} frame={frame} contact={props.contact} />}
+      {selectMode && !motion && props.quickTurn && encoder && !c.parts.some(latched) && (
+        <Clicks part={encoder} turn={props.turn} frame={frame} />
+      )}
       {adjusting ? (
         <ControlReadout
           part={adjusting}

@@ -95,6 +95,27 @@ svg.art{width:76%;height:68%;max-height:66px;stroke:none;filter:drop-shadow(0 4p
 .plug:hover{stroke:#f8b653;stroke-width:2.5}
 .pick:hover{filter:drop-shadow(0 0 3px #fc4);fill:#f8b65333}
 .controlFace{cursor:ns-resize;fill:transparent;outline:none}
+.controlFace.rotor{cursor:grab}
+.spinFace:active{cursor:grabbing}
+.turnPad,.phaseButtons,.encoderPad .phaseButtons label,.encoderFace,.brushes{display:flex;align-items:center;gap:6px}
+.turnPad button,.phaseButtons button{flex:1;min-height:34px;background:#2a3439;border:1px solid #465356;color:#e2e9eb}
+.turnPad button{font:600 13px var(--mono);color:var(--mint)}
+.turnPad button:last-child{color:#ffcb75}
+.bench>.turnPad{position:absolute;top:65px;left:50%;transform:translateX(-50%);padding:4px;background:#182124ec;border-radius:10px}
+.bench>.turnPad span{color:white;font:500 12px var(--mono);white-space:nowrap;min-width:37px;text-align:center}
+main.expanded .bench>.turnPad{display:none}
+@media(max-height:679px){.bench>.turnPad{top:53px}}
+@media(max-height:630px){.bench>.turnPad{display:none}}
+.encoderPad{display:grid;gap:7px}
+.paper+.encoderPad,.switchPad+.encoderPad{margin-top:12px}
+.encoderFace{gap:12px;font:500 13px var(--mono)}
+.encoderFace svg{width:55px;height:55px}
+.brushes{margin-top:5px;font-size:11px}
+.brushes span{border-radius:5px;background:#283236;color:#cad4d7;padding:3px 5px}
+.brushes span.closed{color:var(--mint);background:#234139}
+.encoderPad .phaseButtons label{flex-direction:row;cursor:pointer;font-size:12px;padding:5px 6px;gap:4px}
+.encoderPad .phaseButtons input{margin:0;width:16px;height:16px}
+.encoderPad p{font-size:12px;line-height:1.45}
 .switchFace{cursor:pointer;stroke-linejoin:round}
 .switchFace:active{fill:#fff4}
 .switchPad{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
@@ -382,7 +403,20 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .spiStamp,.spiStatus{justify-content:space-between;flex-wrap:wrap;gap:2px 5px}
 .spiStatus .fault{white-space:normal;font:inherit}
 .spiStamp{font-size:10.5px}
-.i2cInstrument .spiWires{grid-template-rows:repeat(2,1fr)}
+.i2cInstrument .spiWires,.phaseInstrument .spiWires{grid-template-rows:repeat(2,1fr)}
+.phaseInstrument .spiBar button[aria-pressed]{background:#242e32;color:#bec8c9}
+.phaseInstrument .spiBar button[aria-pressed=true]{background:#413629;color:#ffc05e;box-shadow:inset 0 0 0 1px #846237}
+.phaseInstrument .spiBar b{font:500 11px var(--mono)}
+.phaseInstrument .spiBar output{color:var(--mint)}
+.phaseInstrument .spiData{grid-template-rows:auto auto auto;gap:7px}
+.phaseInstrument .spiWords button{padding:5px 3px;gap:3px}
+.phaseInstrument .spiWords svg{flex-shrink:0}
+.phaseInstrument .spiWords button:first-child,.phaseInstrument .spiWords button:last-child{flex:0 0 26px}
+.phaseInstrument .spiStamp strong{font-size:13px}
+.phaseInstrument .spiStamp span{color:var(--mint);font-size:12px}
+.phaseInstrument .spiStatus{font:500 12px/1.4 'Inter Variable',sans-serif}
+.phaseInstrument .spiStatus .fault{background:none;padding:0;margin:0}
+.phaseInstrument .spiStatus time{font:500 11px var(--mono)}
 .i2cReply{color:var(--mint);font-size:12px;padding:0 3px;white-space:nowrap}
 .i2cInstrument .spiStatus .fault{margin:0;padding:0;background:none}
 .i2cInstrument .spiBits{grid-template-columns:repeat(8,1fr) 1.35fr}
@@ -414,6 +448,9 @@ main.expanded .spiData{gap:9px}
   .i2cInstrument .spiStatus span+span{display:none}
   .i2cInstrument .spiBar{flex-wrap:nowrap}
   .i2cInstrument .spiPanels{min-height:194px}
+  .phaseInstrument .spiPanels{min-height:198px}
+  .phaseInstrument .spiStatus time,.phaseInstrument .spiBar output{display:none}
+  .phaseInstrument .spiBar button{flex:none}
   .i2cInstrument .spiBar select[aria-label="I²C transfer"]{flex:1}
 }
 @container spi (max-width:478px){
@@ -436,7 +473,7 @@ main.expanded .spiData{gap:9px}
   main.expanded:has(.spiInstrument){--b:max(320px,47vh)}
   @media(max-width:690px){
     main:not(.expanded):not(.collapsed):has(.spiInstrument){--b:clamp(365px,46vh,420px)}
-    main:not(.expanded):not(.collapsed):has(.i2cInstrument){--b:clamp(321px,44vh,392px)}
+    main:not(.expanded):not(.collapsed):has(.i2cInstrument,.phaseInstrument){--b:clamp(321px,44vh,392px)}
     main.expanded:has(.spiInstrument){--b:max(457px,56vh)}
     .spiInstrument{padding:5px 8px;gap:4px}
   }

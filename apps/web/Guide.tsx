@@ -32,6 +32,7 @@ import { branches, mix } from './branches'
 import { isDigit } from '../../packages/topology/digit'
 import { displayReading } from '../../packages/electrical/display'
 import { DisplayFace, DisplayGuide, SegmentMap, segmentRoute, commonMove } from './Display'
+import { EncoderPad, swapPhases, type EncoderControls } from './Encoder'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
@@ -76,6 +77,7 @@ type Props = {
   running: boolean
   set: (id: string, v: number, sweep?: Sweep) => void
   contact: Contact
+  encoder: EncoderControls
   advanced: boolean
   remove: () => void
   step: (id: string) => void
@@ -89,6 +91,7 @@ export function Guide(props: Props) {
   const profile = profiles[c.board]
   const lamp = c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb')
   const sensor = c.parts.find((p) => p.kind === 'cbt')
+  const encoder = c.parts.find((p) => p.kind === 'encoder')
   const display = c.parts.find((p) => isDigit(p.kind))
   const dialLab = l.key === 'hexDial' && display?.id === 'DIS1'
   const first = button && num === 0
@@ -139,7 +142,9 @@ export function Guide(props: Props) {
                         ? 'dip'
                         : l.key === 'rc' || l.key === 'sample'
                           ? 'capacitor'
-                          : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
+                          : (encoder?.kind ??
+                            c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ??
+                            'resistor')
                 }
               />
               <svg viewBox="0 0 88 30">
@@ -165,6 +170,17 @@ export function Guide(props: Props) {
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {encoder && (
+            <>
+              <EncoderPad part={encoder} frame={f} {...props.encoder} />
+              <button className="kv" onClick={() => props.select(encoder.id)}>
+                Inspect {encoder.id}
+                <strong>
+                  Contacts <ChevronRight />
+                </strong>
+              </button>
+            </>
+          )}
           {display && (
             <DisplayGuide
               part={display}
@@ -258,6 +274,7 @@ function Inspector({
   remove,
   set,
   contact,
+  encoder,
   advanced,
   step,
   rotate,
@@ -274,6 +291,7 @@ function Inspector({
   const range = p && ranges[p.kind]
   const display = p && isDigit(p.kind)
   const reroute = display && lesson.key === 'hexDial' && commonMove(c, t, p)
+  const swapped = p?.kind === 'encoder' && lesson.key === 'turns' && swapPhases(c, p)
   const group = p?.kind === 'rgb' ? mix(p, r) : display ? displayReading(p, r) : undefined
   const chip = p?.kind === 'cb8'
   const thermometer = p?.kind === 'cbt'
@@ -311,7 +329,20 @@ function Inspector({
           </div>
         </>
       )}
-      {display ? (
+      {p?.kind === 'encoder' ? (
+        <>
+          <EncoderPad part={p} frame={f} {...encoder} />
+          {swapped && (
+            <button className="action" onClick={() => edit(swapped)}>
+              Swap D2 and D3
+            </button>
+          )}
+          <p>
+            CB-Q24 · 24 clicks per turn. The gold dot marks A. Connect COM to ground and use a pull-up on
+            each signal.
+          </p>
+        </>
+      ) : display ? (
         <>
           <DisplayFace part={p} frame={f} />
           <SegmentMap key={id} part={p} frame={f} c={c} t={t} select={select} />
@@ -481,12 +512,12 @@ function Inspector({
       {p?.kind === 'led' && (
         <Palette value={p.colour ?? '#ff2419'} pick={(colour) => update({ colour })} />
       )}
-      {p && (group || p.kind === 'dip' || p.kind === 'pot') && (
+      {p && (group || p.kind === 'dip' || p.kind === 'pot' || p.kind === 'encoder') && (
         <div className="branchList">
           {branches(p, value).map((ch) => (
             <div className="kv" key={ch.id}>
               {ch.label} ·{' '}
-              {display
+              {display || p.kind === 'encoder'
                 ? `${ch.from} → ${ch.to}`
                 : p.kind === 'dip'
                   ? `${ch.from} ↔ ${ch.to}`
@@ -510,7 +541,7 @@ function Inspector({
           <strong>{f.cycle ? (u(k) == null ? 'Floating' : voltage(u(k))) : 'Off'}</strong>
         </button>
       ))}
-      {p && !group && !['dip', 'pot'].includes(p.kind) && (
+      {p && !group && !['dip', 'pot', 'encoder'].includes(p.kind) && (
         <div className="kv">
           {chip ? 'Into MISO' : thermometer ? 'Into SDA' : 'Branch current'}
           <strong>{current(r.amps[id])}</strong>
@@ -564,11 +595,13 @@ function Inspector({
       {p && (
         <>
           <p>
-            {latched(p)
-              ? 'Tap a switch or slide towards ON (I) to close. Drag the rim to move the part.'
-              : range
-                ? 'While running, drag the centre up or right to adjust. Drag the rim to move, or pause to lift from anywhere.'
-                : 'Drag on the bench or use the arrow keys to nudge.'}
+            {p.kind === 'encoder'
+              ? 'With power on, drag the cap or focus it and use the arrow keys. Shift + arrows steps one phase. Drag the case to move the part.'
+              : latched(p)
+                ? 'Tap a switch or slide towards ON (I) to close. Drag the rim to move the part.'
+                : range
+                  ? 'While running, drag the centre up or right to adjust. Drag the rim to move, or pause to lift from anywhere.'
+                  : 'Drag on the bench or use the arrow keys to nudge.'}
           </p>
           <button className="action" onClick={() => step(id)}>
             Move to another strip

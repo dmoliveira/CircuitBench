@@ -14,6 +14,7 @@ import {
 import { breadSkin, pcbSkin, label, glowTexture } from './textures'
 import { inputSetting, type Frame } from '../runtime'
 import { displayPaths, isDigit } from '../topology/digit'
+import { positions } from '../topology/encoder'
 import { lens as digitLens } from './digit'
 
 const silver = '#b7c2c3',
@@ -537,6 +538,49 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
     update.push((f) => {
       plunger.position.z = f.inputs[p.id] ? 9.5 : 11
       cap.position.z = plunger.position.z + 1.55
+    })
+  } else if (p.kind === 'encoder') {
+    // CB-Q24. The stamped can and index marks stay with the three pins;
+    // the knurled cap and its pointer turn about the central spindle.
+    turn(k.box(x, y, 7.9, 13.2, 12.6, 3.6, '#293237', 0.8))
+    turn(k.box(x, y, 9.7, 13, 12.4, 1.1, silver, 0.65))
+    for (const dx of [-5.56, 5.56])
+      for (const dy of [-5.25, 5.25]) {
+        const hx = x + dx * Math.cos(angle) + dy * Math.sin(angle)
+        const hy = y - dx * Math.sin(angle) + dy * Math.cos(angle)
+        k.disk(hx, hy, 10.28, 0.57, 0.24, dx < 0 && dy > 0 ? gold : '#59646b')
+      }
+    k.disk(x, y, 10.56, 5.95, 0.8, '#313b40')
+    for (let i = 0; i < 24; i++) {
+      const a = angle + (i * Math.PI) / 12
+      const tick = k.box(
+        x + 5.48 * Math.cos(a),
+        y - 5.48 * Math.sin(a),
+        11,
+        i % 6 ? 0.47 : 0.85,
+        0.21,
+        0.11,
+        i % 6 ? '#dfe0db' : gold,
+      )
+      tick.rotation.z = a
+    }
+    k.disk(x, y, 11.5, 3.55, 1.3, silver)
+    k.disk(x, y, 12.23, 4.54, 0.68, '#11191d')
+    k.disk(x, y, 14.56, 4.27, 4.2, '#344249')
+    k.disk(x, y, 16.67, 4.14, 0.43, '#7e8b8e')
+    k.disk(x, y, 16.94, 3.86, 0.23, '#253139')
+    const rim = new T.Group()
+    k.group.add(rim)
+    rim.position.set(x, -y, 0)
+    for (let i = 0; i < 30; i++) {
+      const a = (i * Math.PI) / 15
+      const groove = k.box(4.26 * Math.cos(a), -4.26 * Math.sin(a), 14.63, 0.38, 0.43, 4.12, black, 0.1)
+      groove.rotation.z = a
+      rim.add(groove)
+    }
+    rim.add(k.box(0, -2.48, 17.09, 0.86, 3.12, 0.16, '#ffb330', 0.08))
+    update.push((f) => {
+      rim.rotation.z = angle - (2 * Math.PI * (inputSetting(p, f) ?? 0)) / positions
     })
   } else if (p.kind === 'pot') {
     turn(k.box(x, y, 7, 11, 10, 4, '#236dd5', 0.7))

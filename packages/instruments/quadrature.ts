@@ -6,6 +6,7 @@ export type RotationEdge = {
   after: string
   delta: number
   total: number
+  gaps: number
 }
 export type PhaseProbes = { a: string; b: string }
 export const unoPhases: PhaseProbes = { a: 'D2', b: 'D3' }
@@ -31,7 +32,7 @@ export function quadrature(trace: Sample[], end: number, { a, b }: PhaseProbes, 
       const delta = diff === 2 ? 0 : diff === 1 ? 1 : -1
       if (!delta) skips++
       total += delta
-      edges.push({ cycle: since, before: order[stable], after: order[raw], delta, total })
+      edges.push({ cycle: since, before: order[stable], after: order[raw], delta, total, gaps })
     }
     stable = raw
   }
@@ -60,13 +61,13 @@ export function quadrature(trace: Sample[], end: number, { a, b }: PhaseProbes, 
 export const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 export function phaseNote(pins: PhaseProbes, edge: RotationEdge, hold: number, clipped: boolean) {
   const direction = edge.delta === 0 ? 'ambiguous' : edge.delta > 0 ? 'CW' : 'CCW'
-  return `[${edge.cycle / 16000} ms] A:${pins.a} B:${pins.b} · ${edge.before} → ${edge.after} · ${direction} · ${signed(edge.total)} net quarter-steps${clipped ? ' (retained)' : ''} · ${hold ? '1 ms stable' : 'raw'}`
+  return `[${edge.cycle / 16000} ms] A:${pins.a} B:${pins.b} · ${edge.before} → ${edge.after} · ${direction} · ${signed(edge.total)} net quarter-steps${clipped ? ' (retained)' : ''}${edge.gaps ? ` · ${edge.gaps} signal gaps` : ''} · ${hold ? '1 ms stable' : 'raw'}`
 }
 
 export function phaseCsv(pins: PhaseProbes, edges: RotationEdge[], hold: number, clipped: boolean) {
   return (
     [
-      'tick,probe_a,probe_b,hold_ticks,from_a,from_b,to_a,to_b,delta,net_quarters,clipped',
+      'tick,probe_a,probe_b,hold_ticks,from_a,from_b,to_a,to_b,delta,net_quarters,clipped,gaps_before',
       ...edges.map((e) =>
         [
           e.cycle,
@@ -78,6 +79,7 @@ export function phaseCsv(pins: PhaseProbes, edges: RotationEdge[], hold: number,
           e.delta || 'SKIP',
           e.total,
           +clipped,
+          e.gaps,
         ].join(','),
       ),
     ].join('\n') + '\n'

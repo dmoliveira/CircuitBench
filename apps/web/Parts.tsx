@@ -5,7 +5,7 @@ import PartArt from './PartArt'
 export type Choice = Kind | 'wire'
 const groups: { label: string; items: Choice[] }[] = [
   { label: 'Essentials', items: ['resistor', 'led', 'button', 'wire', 'capacitor', 'pot'] },
-  { label: 'Inputs & outputs', items: ['toggle', 'ldr', 'ntc', 'rgb', 'dip', 'diode'] },
+  { label: 'Inputs & outputs', items: ['toggle', 'ldr', 'ntc', 'rgb', 'dip', 'diode', 'encoder'] },
   { label: 'Displays & ICs', items: ['digit', 'cb8', 'cbt'] },
 ]
 const terms: Partial<Record<Choice, string>> = {
@@ -13,6 +13,7 @@ const terms: Partial<Record<Choice, string>> = {
   ntc: 'temperature sensor',
   led: 'lamp red',
   pot: 'dial knob wiper variable resistor',
+  encoder: 'CB-Q24 quadrature click turn knob mechanical switch detent gray code',
   cb8: 'digital chip IC DIP8 MOSI MISO',
   cbt: 'CB-T digital chip IC DIP8 i2c temperature sensor SCL SDA',
   digit: 'seven segment LED display digit common anode cathode CC CA hexadecimal decimal point',
@@ -22,6 +23,7 @@ const shortName: Partial<Record<Choice, string>> = {
   cb8: 'CB8 · SPI',
   cbt: 'CB-T · I²C',
   digit: '7-segment',
+  encoder: 'Encoder',
 }
 export function Parts({
   onPick,

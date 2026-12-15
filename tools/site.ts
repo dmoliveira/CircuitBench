@@ -414,7 +414,7 @@ if path.exists():
             print("Check tick", edge["tick"])
     print(len(edges), "retained transitions;", falls, "A falls;", ambiguous, "ambiguous")
     print("Net observed steps:", net, "equivalent to", net/4, "clicks")
-    if ambiguous or any(e["clipped"] == "1" for e in edges):
+    if ambiguous or any(e["clipped"] == "1" or int(e["gaps_before"]) for e in edges):
         print("Incomplete motion: compare only observed steps, not absolute position.")
 else:
     print("Save encoder.csv here. With bounce on, compare Raw and 1 ms stable exports.")`,

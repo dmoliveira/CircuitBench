@@ -14,6 +14,7 @@ import {
   SquareTerminal,
   Waypoints,
   Cable,
+  RotateCw,
   TriangleAlert,
   Clock3,
 } from 'lucide-react'
@@ -43,6 +44,7 @@ import { initialMonitor, Serial, SerialDetails } from './Serial'
 import { Adc } from './Adc'
 import { Spi, useSpi } from './Spi'
 import { I2c, useI2c } from './I2c'
+import { Quadrature, useQuadrature } from './Quadrature'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
@@ -56,6 +58,7 @@ const tabs = [
   ['ADC samples', Cpu],
   ['SPI decoder', Waypoints],
   ['I²C decoder', Cable],
+  ['Encoder decoder', RotateCw],
 ] as const
 type Props = {
   f: Frame
@@ -173,6 +176,12 @@ export function Instruments({
   const adcTab = tab === 5
   const spiTab = tab === 6
   const i2cTab = tab === 7
+  const encoderTab = tab === 8
+  const encoder = useQuadrature(f, encoderTab, c.board === 'uno')
+  const phaseCursor =
+    f.paused && encoder.edge
+      ? locateEvent(f.trace, f.cycle, encoder.edge.cycle, encoder.detail ? 0.2 : 2, preset?.anchored)
+      : undefined
   const spi = useSpi(f, spiTab)
   const i2c = useI2c(
     f,
@@ -191,15 +200,34 @@ export function Instruments({
           preset?.anchored,
         )
       : undefined
-  function markBus() {
-    if (!samples || !busCursor) return
-    const required = i2cTab
-      ? [i2c.config.scl, i2c.config.sda]
-      : [spi.config.clock, spi.config.select, spi.config.mosi, spi.config.miso]
+  function connectLogic(required: string[]) {
     if (armed && b !== required[1]) trigger()
     A(required[0])
     B(required[1])
     Additional([...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8))
+  }
+  function markPhase() {
+    if (!phaseCursor || !encoder.edge) return
+    connectLogic([encoder.config.a, encoder.config.b])
+    const view = windowAt(f.cycle, phaseCursor.scale * 160000, preset?.anchored)
+    const span = (encoder.detail ? 2 : 20) * 16000
+    const start = Math.max(view.start, Math.min(view.end - span, encoder.edge.cycle - span / 2))
+    S(phaseCursor.scale)
+    setDetail(
+      span < view.span
+        ? { cycle: f.cycle, window: { start, span, end: Math.min(start + span, view.end) } }
+        : undefined,
+    )
+    setMarks([phaseCursor.offset])
+    show(2)
+  }
+  function markBus() {
+    if (!samples || !busCursor) return
+    connectLogic(
+      i2cTab
+        ? [i2c.config.scl, i2c.config.sda]
+        : [spi.config.clock, spi.config.select, spi.config.mosi, spi.config.miso],
+    )
     const view = windowAt(f.cycle, busCursor.scale * 160000, preset?.anchored)
     const word = cursorWindow(
       view,
@@ -214,7 +242,13 @@ export function Instruments({
   const sample = adcTab ? conversion(f, adcIndex) : undefined
   const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
   const loggable =
-    adcTab || spiTab || i2cTab || tab === 1 || tab === 3 || ((digital || tab === 0) && cursor.length > 0)
+    adcTab ||
+    spiTab ||
+    i2cTab ||
+    encoderTab ||
+    tab === 1 ||
+    tab === 3 ||
+    ((digital || tab === 0) && cursor.length > 0)
   const serialReading =
     tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
   const timing = tab === 1 && monitor.view === 'Timing'
@@ -225,7 +259,10 @@ export function Instruments({
       : undefined
   const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
   function log() {
-    if (spiTab || i2cTab) {
+    if (encoderTab) {
+      if (!encoder.note) return
+      logReading(encoder.note)
+    } else if (spiTab || i2cTab) {
       if (!bus.note) return
       logReading(bus.note)
     } else if (adcTab) {
@@ -262,7 +299,7 @@ export function Instruments({
       <div className="trayNav">
         <div className="trayTabs" ref={tabStrip}>
           {tabs.map(([name, Icon], i) =>
-            i >= 5 && c.board !== 'uno' ? null : (
+            i >= 5 && i <= 7 && c.board !== 'uno' ? null : (
               <button
                 key={name}
                 title={name}
@@ -295,6 +332,7 @@ export function Instruments({
                 noCurrent ||
                 (tab === 1 && !serialReading) ||
                 (adcTab && !sample) ||
+                (encoderTab && !encoder.note) ||
                 ((spiTab || i2cTab) && !bus.note)
               }
             >
@@ -477,7 +515,9 @@ export function Instruments({
               </p>
             </div>
           )}
-          {i2cTab ? (
+          {encoderTab ? (
+            <Quadrature f={f} pins={pins} state={encoder} mark={phaseCursor ? markPhase : undefined} />
+          ) : i2cTab ? (
             <I2c f={f} pins={pins} state={i2c} mark={busCursor ? markBus : undefined} />
           ) : spiTab ? (
             <Spi f={f} pins={pins} state={spi} mark={busCursor ? markBus : undefined} />

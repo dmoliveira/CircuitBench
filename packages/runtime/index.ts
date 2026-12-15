@@ -347,6 +347,13 @@ export class Lab {
     }
     return false
   }
+  beginExposure() {
+    this.energy = {}
+    this.lastFrame = this.cpu.cycles
+    // Start a fresh display integral without altering the capacitor clock.
+    for (const [id, i] of Object.entries(this.reading.amps))
+      if (i > 0) this.energy[id] = -i * (this.lastFrame - this.time)
+  }
   frame(): Frame {
     const cycle = this.cpu.cycles
     for (const sensor of this.sensors) sensor.convert(cycle)
@@ -361,11 +368,7 @@ export class Lab {
           : this.reading.amps[id]
       brightness[id] = Math.sqrt(Math.max(0, Math.min(1, avg / 0.003)))
     }
-    this.energy = {}
-    this.lastFrame = cycle
-    // Start a fresh display integral without altering the capacitor clock.
-    for (const [id, i] of Object.entries(this.reading.amps))
-      if (i > 0) this.energy[id] = -i * (cycle - this.time)
+    this.beginExposure()
     return {
       cycle,
       brightness,

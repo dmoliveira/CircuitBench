@@ -56,6 +56,7 @@ import {
   type Part,
 } from '../../packages/topology'
 import { footprint, followPlugs } from '../../packages/topology/placement'
+import { brush } from '../../packages/topology/encoder'
 import {
   begin,
   commit,
@@ -137,6 +138,7 @@ function frameView(c: Circuit, name = 'Top view') {
 const narrow = () => innerWidth < 1000
 function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === key)
+  if (lesson?.quadrature) return 8
   if (lesson?.i2c && board === 'uno') return 7
   if (lesson?.spi && board === 'uno') return 6
   if (lesson?.adc && board === 'uno') return 5
@@ -246,6 +248,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [dest, Dest] = useState('')
   const bench = useRef<BenchHandle>(null)
   const [bounce, Bounce] = useState(key === 'bounce' || key === 'debounce')
+  const [chatter, changeChatter] = useState(false)
   const [follow, Follow] = useState(false)
   const worker = useRef<Worker | null>(null),
     runId = useRef(0),
@@ -383,6 +386,13 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   }
   function press(id: string, on: boolean) {
     set(id, Number(on))
+  }
+  function turn(id: string, quarters: number) {
+    if (started.current) post({ type: 'turn', id, quarters, bounce: chatter })
+    else {
+      const part = c.parts.find((p) => p.id === id && p.kind === 'encoder')
+      if (part) set(id, brush((part.setting ?? 0) + quarters))
+    }
   }
   function contact(id: string, bit: number, closed?: boolean) {
     if (started.current) {
@@ -562,6 +572,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     View('Bench')
     Tab(lessonTab(k, next.board))
     Bounce(k === 'bounce' || k === 'debounce')
+    changeChatter(false)
     if (narrow()) {
       Side(false)
       Right(false)
@@ -709,7 +720,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         (e.target as Element)?.closest(
           'input,textarea,select,[contenteditable=true],.terminal pre,.byteList,.uartBits',
         ) ||
-        (e.code === 'Space' && (e.target as Element)?.closest('[role=switch]'))
+        (e.code === 'Space' &&
+          (e.target as Element)?.closest('[role=switch],.rotor,.encoderPad,.turnPad'))
       )
         return
       if (e.code === 'Space' && button) {
@@ -985,6 +997,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                 showNets: nets,
                 setHover: Hover,
                 contact,
+                turn,
+                quickTurn: !right,
               }}
               bend={(p) => Bends((bs) => [...bs.slice(0, 11), p])}
             />
@@ -1113,6 +1127,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             running,
             set,
             contact,
+            encoder: { turn, chatter, changeChatter },
             advanced,
             remove,
           }}
@@ -1404,7 +1419,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             </label>
             <label>
               <input type="checkbox" checked={bounce} onChange={(e) => Bounce(e.target.checked)} />{' '}
-              Contact bounce · 6.36 ms
+              Pushbutton bounce · 6.36 ms
             </label>
             <label>
               <input type="checkbox" checked={nets} onChange={(e) => Nets(e.target.checked)} /> Show
