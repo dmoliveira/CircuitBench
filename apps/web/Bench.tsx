@@ -660,28 +660,49 @@ export default function Bench(props: Props) {
         </g>
         {parts
           .filter(({ p }) => p.id !== pickup?.part.id)
-          .map(({ p, x, y }) => (
+          .map(({ p, x, y, ends }) => (
             <g key={p.id} pointerEvents={selectMode ? 'auto' : 'none'}>
-              <circle
-                data-id={p.id}
-                className="pick grab"
-                cx={x}
-                cy={y}
-                r={Math.max(9, (['button', 'pot', 'dip', 'toggle'].includes(p.kind) ? 5 : 3.65) * scale)}
-                fill={
-                  fallback
-                    ? p.kind === 'led'
-                      ? frame.reading.amps[p.id]
-                        ? '#ff372a'
-                        : '#971c13'
-                      : p.kind === 'rgb'
-                        ? `rgb(${['', 'G', 'B'].map((s) => Math.round(40 + 215 * (frame.brightness[p.id + s] ?? 0))).join(',')})`
-                        : '#323e46'
-                    : 'transparent'
-                }
-                stroke={selected === p.id ? '#ffb846' : 'none'}
-                strokeWidth={2}
-              />
+              {p.kind === 'cb8' ? (
+                <>
+                  <polygon
+                    data-id={p.id}
+                    className="pick grab"
+                    points={[0, 3, 4, 7]
+                      .map((i) => `${x + 1.27 * (ends[i].x - x)},${y + 1.27 * (ends[i].y - y)}`)
+                      .join(' ')}
+                    fill={fallback ? '#2a3336' : 'transparent'}
+                    stroke={selected === p.id ? '#ffb846' : 'none'}
+                    strokeWidth={2}
+                  />
+                  {fallback && (
+                    <circle cx={ends[0].x} cy={ends[0].y} r={2.3} fill="#ffca74" pointerEvents="none" />
+                  )}
+                </>
+              ) : (
+                <circle
+                  data-id={p.id}
+                  className="pick grab"
+                  cx={x}
+                  cy={y}
+                  r={Math.max(
+                    9,
+                    (['button', 'pot', 'dip', 'toggle'].includes(p.kind) ? 5 : 3.65) * scale,
+                  )}
+                  fill={
+                    fallback
+                      ? p.kind === 'led'
+                        ? frame.reading.amps[p.id]
+                          ? '#ff372a'
+                          : '#971c13'
+                        : p.kind === 'rgb'
+                          ? `rgb(${['', 'G', 'B'].map((s) => Math.round(40 + 215 * (frame.brightness[p.id + s] ?? 0))).join(',')})`
+                          : '#323e46'
+                      : 'transparent'
+                  }
+                  stroke={selected === p.id ? '#ffb846' : 'none'}
+                  strokeWidth={2}
+                />
+              )}
               {selectMode && props.running && ranges[p.kind] && (
                 <ControlFace part={p} frame={frame} t={t} projection={projection} set={props.set} />
               )}
@@ -819,7 +840,7 @@ export default function Bench(props: Props) {
               const s = pose.holes[id],
                 a = xy(position(s)),
                 b = xy([s.x, s.y, s.z + (pickup?.lift ?? 2)])
-              const sign = drag.labels?.[i]?.slice(-1)
+              const sign = drag.pins.length === 8 ? String(i + 1) : drag.labels?.[i]?.slice(-1)
               const r = Math.max(3.4, scale * 0.88)
               return (
                 <g key={id} data-lead={id}>
@@ -833,7 +854,7 @@ export default function Bench(props: Props) {
                     strokeDasharray="2 2"
                   />
                   <circle cx={a.x} cy={a.y} r={r} fill={colourMark} stroke="#142625" strokeWidth={1.5} />
-                  {(sign === '+' || sign === '−' || drag.error) && (
+                  {(drag.pins.length === 8 || sign === '+' || sign === '−' || drag.error) && (
                     <text
                       x={a.x}
                       y={a.y}

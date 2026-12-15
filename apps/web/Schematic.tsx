@@ -5,6 +5,7 @@ import type {Frame} from '../../packages/runtime'
 import {voltage} from './Guide'
 import {branches as paths} from './branches'
 import { setting } from './LiveControl'
+import { leadNames } from '../../packages/topology/placement'
 
 // Each row terminates in net labels rather than ambiguous crossing lines.
 export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pick:(id:string)=>void}){
@@ -15,18 +16,36 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
     // alias, or A4 rather than SDA). The label is shared by the whole net.
     return t.groups[net].find(s=>t.holes[s].header && t.used.has(s))??net
   }
-  const branches=c.parts.flatMap(p=>paths(p,setting(p,f)).map((path,i)=>({...path,p,i})))
+  const chips=c.parts.filter(p=>p.kind==='cb8')
+  const branches=c.parts.filter(p=>p.kind!=='cb8').flatMap(p=>paths(p,setting(p,f)).map((path,i)=>({...path,p,i})))
   return <div className="schematic">
     <h2>Electrical schematic</h2>
     <p>Matching labels share a conductor. Select a branch or terminal to inspect it.</p>
-    <svg viewBox={`0 0 620 ${Math.max(1,branches.length)*88}`}>
+    <svg viewBox={`0 0 620 ${Math.max(88,branches.length*88+chips.length*202)}`}>
+      {chips.map((p,j)=><g key={p.id} transform={`translate(0 ${j*202})`}>
+        <g className="node" onClick={()=>pick(p.id)}>
+          <rect x="216" y="5" width="188" height="193" rx="7" fill="#272f32" stroke="#a6bdba" strokeWidth="2"/>
+          <text x="310" y="27">{p.id} · CB8</text>
+          <text className="minor" x="310" y="184">MISO driver · {f.registers?.[p.id]?.output ?? 'Off'}</text>
+        </g>
+        {p.pins.map((pin,i)=>{
+          const left=i<4, x=left?100:520, v=potential(f.reading,t,pin)
+          return <g key={pin} transform={`translate(0 ${53+(left?i:7-i)*34})`} className="node" onClick={()=>pick(pin)} onMouseEnter={()=>H(label(pin))} onMouseLeave={()=>H('')} style={{color:hover===label(pin)?'#ffbe55':'#82dcbc'}}>
+            <path d={`M${x} 0H${left?216:404}`} stroke="currentColor" strokeWidth="2"/>
+            <circle cx={x} r="4" fill="currentColor"/>
+            <text x={left?55:565} y="5">{label(pin)}</text>
+            <text x={left?158:462} y="-8" className="minor">{pin} · {!f.cycle?'Off':v==null?'Floating':voltage(v)}</text>
+            <text x={left?261:359} y="4">{leadNames(p.kind)[i]}</text>
+          </g>
+        })}
+      </g>)}
       {branches.map(({p,from,to,i,id,label:channel,value},j)=>{
         const closed=setting(p,f)&(1<<i)
         const symbol=p.kind==='button'||p.kind==='toggle'||p.kind==='dip'?`M270 0h12m0 0 53 ${closed?0:-20}M335 0h15`:
           p.kind==='capacitor'?'M270 0h34m0-18v36m12-36v36m0-18h34':
           ['led','diode','rgb'].includes(p.kind)?'M270 0h26v-15l28 15-28 15V0m28-15v30m0-15h26':
           'M270 0h9l5-10 10 20 10-20 10 20 10-20 10 20 6-10h10'
-        return <g key={j} transform={`translate(0 ${j*88+44})`}>
+        return <g key={j} transform={`translate(0 ${chips.length*202+j*88+44})`}>
           {[from,to].map((pin,side)=>{
             const x=side?520:100
             const v=potential(f.reading,t,pin)

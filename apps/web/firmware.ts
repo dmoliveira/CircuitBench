@@ -25,6 +25,7 @@ const programs: Partial<Record<Example, keyof typeof manifest>> = {
   debounce: 'Debounce',
   pwm: 'Dial',
   filter: 'Dial',
+  shift: 'ShiftLab',
   serial: 'Echo',
   mixer: 'ColourMixer',
   driver: 'ColourMixer',

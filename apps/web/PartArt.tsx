@@ -97,6 +97,19 @@ export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' |
           <path d="M30 31q15 3 28 0" stroke="#fff6" strokeWidth="1" fill="none" />
           <ellipse cx="48" cy="20" rx="6" ry="8" fill="#fff2" />
         </g>
+      ) : kind === 'cb8' ? (
+        <g transform="rotate(-17 44 30)">
+          {[23, 37, 51, 65].map((x) => (
+            <path key={x} d={`M${x} 7v41l-2 5`} stroke={metal} strokeWidth="5" fill="none" />
+          ))}
+          <rect x="16" y="14" width="56" height="30" rx="4" fill="#0e1417" />
+          <rect x="16" y="11" width="56" height="29" rx="3" fill="#394246" stroke="#556266" />
+          <path d="M16 21a4.5 4.5 0 0 1 0 9" fill="#111618" />
+          <circle cx="23" cy="34" r="2.4" fill="#ffca74" />
+          <text x="31" y="29.5" fontSize="14" fill="#e4e6df" fontFamily="var(--mono)">
+            CB8
+          </text>
+        </g>
       ) : kind === 'button' || kind === 'toggle' || kind === 'dip' ? (
         <g>
           <path

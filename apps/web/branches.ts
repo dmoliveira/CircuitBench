@@ -13,6 +13,8 @@ export function branches(p: Part, input = p.setting) {
     value,
   })
   switch (p.kind) {
+    case 'cb8':
+      return [path(p.pins[5], p.id, '', 'MISO driver')]
     case 'dip':
       return [path(a, b, '', 'Switch 1'), path(c, d, 'B', 'Switch 2')]
     case 'rgb': {

@@ -53,7 +53,7 @@ export default function PlacementLens({
                 fontSize={gap * 0.68}
                 fontWeight={700}
               >
-                {busy ? '×' : (drag.labels?.[i]?.slice(-1) ?? '•')}
+                {busy ? '×' : pins.length === 8 ? i + 1 : (drag.labels?.[i]?.slice(-1) ?? '•')}
               </text>
             )}
           </g>

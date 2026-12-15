@@ -148,6 +148,7 @@ export function solve(
   input: Inputs = {},
   history: Inputs = {},
   dt = 1e-5,
+  outputs?: Record<string, Driver>,
 ): Reading {
   const { net } = t,
     supply = profiles[c.board].logic
@@ -170,8 +171,8 @@ export function solve(
     if (k in fixed) throw Error(`Supply short at ${id}. Disconnect the bridge before running.`)
     fixed[k] = strong[k] = v
   }
-  for (const [pin, d] of Object.entries(drive)) {
-    if (d === 'Z' || d === 'open') continue
+  function output(pin: string, d: Driver, id: string) {
+    if (d === 'Z' || d === 'open') return
     const k = net(pin),
       v = d === 0 ? 0 : supply
     if (d !== 'pull') {
@@ -180,8 +181,9 @@ export function solve(
     }
     // A legacy diode can be named D8 as well. Driver and component
     // currents must stay distinct even when they share a printed label.
-    branch(`I:${pin}`, pin, 'GND', d === 'pull' ? 30000 : 25, v)
+    branch(id, pin, 'GND', d === 'pull' ? 30000 : 25, v)
   }
+  for (const [pin, d] of Object.entries(drive)) output(pin, d, `I:${pin}`)
   for (const part of c.parts) {
     const {
       id,
@@ -189,6 +191,12 @@ export function solve(
       kind,
       value,
     } = part
+    if (kind === 'cb8') {
+      if (new Set(part.pins.map((pin) => t.holes[pin].strip)).size !== 8)
+        faults.push(`${id} · Pins share a strip. Seat the chip across the centre gap.`)
+      output(part.pins[5], outputs?.[id] ?? 'Z', id)
+      continue
+    }
     if (kind === 'dip') {
       if (net(a) === net(b)) faults.push(`${id}.1 · Same strip. Switch 1 is bypassed.`)
       if (net(d) === net(e)) faults.push(`${id}.2 · Same strip. Switch 2 is bypassed.`)

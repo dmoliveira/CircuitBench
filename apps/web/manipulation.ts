@@ -130,7 +130,10 @@ export function preview(
     : seat.blocked
       ? `${seat.blocked} holds ${t.used.get(seat.blocked)}`
       : undefined
-  const same = pins.length > 1 && t.net(pins[0]) === t.net(pins[part.kind === 'button' ? 2 : 1])
+  const same =
+    part.kind === 'cb8'
+      ? new Set(pins.map((pin) => t.holes[pin].strip)).size < pins.length
+      : pins.length > 1 && t.net(pins[0]) === t.net(pins[part.kind === 'button' ? 2 : 1])
   const change =
     !error && t.used.get(part.pins[0]) === part.id ? followPlugs(t, c.wires, part, pins) : undefined
   const affected = change?.affected ?? []
@@ -150,7 +153,10 @@ export function preview(
     turns,
     lift: error ? 6 : 3.8,
   }
-  const leads = pins.map((pin, i) => `${labels[i]} ${pin}`).join('  ·  ')
+  const leads =
+    part.kind === 'cb8' && pins.length
+      ? `CB8 · Pin 1 ${pins[0]} · Pin 8 ${pins[7]}`
+      : pins.map((pin, i) => `${labels[i]} ${pin}`).join('  ·  ')
   return {
     pose,
     pins,
@@ -160,7 +166,9 @@ export function preview(
     title: leads || part.id,
     warning: same,
     note: same
-      ? 'Same conductor · contacts bypassed'
+      ? part.kind === 'cb8'
+        ? 'Pins share a strip · straddle the centre gap'
+        : 'Same conductor · contacts bypassed'
       : affected.length
         ? pose.replug
           ? `Moving ${affected.join(', ')} with ${part.id}`

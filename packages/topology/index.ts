@@ -13,6 +13,7 @@ export const catalogue = {
   diode: ['Diode', 'VD', 0.7, 'V', 2],
   rgb: ['RGB LED', 'RGB', 2, 'V', 4],
   dip: ['DIP switch', 'DS', 0.1, 'Ω', 4],
+  cb8: ['SPI shift register', 'U', 150, 'byte', 8],
 } as const
 export type Kind = keyof typeof catalogue
 export type Wire = { id: string; pins: string[]; colour: string; bends?: number[][] }
@@ -173,8 +174,7 @@ export function compile(c: Circuit) {
       p.pins.length !== catalogue[p.kind][4] ||
       p.pins.some((id) => holes[id].header) ||
       !Number.isFinite(p.value) ||
-      p.value < 0.001 ||
-      p.value > 1e8 ||
+      !validValue(p.kind, p.value) ||
       (p.setting !== undefined && (!Number.isFinite(p.setting) || Math.abs(p.setting) > 1e5))
     )
       throw Error(`Invalid ${p.id} footprint or value`)
@@ -189,6 +189,12 @@ export function compile(c: Circuit) {
 }
 export type Topology = ReturnType<typeof compile>
 
+export function validValue(kind: Kind, value: number) {
+  return kind === 'cb8'
+    ? Number.isInteger(value) && value >= 0 && value <= 255
+    : value >= 0.001 && value <= 1e8
+}
+
 export function switchSetting(value: number, bit: number, closed?: boolean) {
   return closed === undefined ? value ^ bit : closed ? value | bit : value & ~bit
 }
@@ -199,12 +205,14 @@ export function component(c: Circuit, kind: Kind): Part {
   while (c.parts.some((p) => p.id === prefix + i)) i++
   // Reference holes define lead order and physical spacing, including the centre gap.
   const pins =
-    kind === 'button' || kind === 'dip'
-      ? ['e11', 'f11', 'e14', 'f14']
-      : kind === 'pot'
-        ? ['e11', 'e13', 'e15']
-        : kind === 'rgb'
-          ? ['e11', 'e12', 'e13', 'e14']
-          : ['e11', kind === 'resistor' || kind === 'diode' ? 'e17' : 'e13']
+    kind === 'cb8'
+      ? ['f11', 'f12', 'f13', 'f14', 'e14', 'e13', 'e12', 'e11']
+      : kind === 'button' || kind === 'dip'
+        ? ['e11', 'f11', 'e14', 'f14']
+        : kind === 'pot'
+          ? ['e11', 'e13', 'e15']
+          : kind === 'rgb'
+            ? ['e11', 'e12', 'e13', 'e14']
+            : ['e11', kind === 'resistor' || kind === 'diode' ? 'e17' : 'e13']
   return { id: prefix + i, kind, value, pins }
 }

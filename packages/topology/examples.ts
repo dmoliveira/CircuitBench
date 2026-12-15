@@ -23,6 +23,7 @@ export const examples = {
   latency: 'Serial latency',
   sample: 'ADC sample and hold',
   filter: 'PWM low-pass filter',
+  shift: 'SPI shift register',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -34,6 +35,68 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
+  if (key === 'shift') {
+    // Pin 1 is the dotted corner, on f16. Active-low mode straps
+    // share D2/D3 with the two DIP contacts and their MCU pull-ups.
+    c.parts = [
+      part('U1', 'cb8', 0x96, 'f16', 'f17', 'f18', 'f19', 'e19', 'e18', 'e17', 'e16'),
+      part('DS1', 'dip', 0.1, 'e4', 'f4', 'e7', 'f7'),
+      part('S1', 'toggle', 0.1, 'e11', 'f11'),
+    ]
+    c.wires = []
+    w('D13', 'a19', '#ffac24', [
+      [-44, -42],
+      [36, -42],
+      [55, -34],
+    ])
+    w('D10', 'a16', '#54bdec', [
+      [-36, -31],
+      [36, -31],
+      [47, -27],
+    ])
+    w('D11', 'a17', '#24ae86', [
+      [-38, -34.5],
+      [36, -34.5],
+      [50, -29],
+    ])
+    w('D12', 'a18', '#d562a2', [
+      [-41, -38],
+      [36, -38],
+      [52, -32],
+    ])
+    w('5V', 'j18', '#ef4939')
+    w('GND2', 'j19', '#394452')
+    w('D2', 'a4', '#af84e2', [
+      [-12, -20],
+      [7, -20],
+    ])
+    w('D3', 'a7', '#8585e6', [
+      [-15, -24],
+      [12, -24],
+    ])
+    w('D4', 'a11', '#f48456', [
+      [-18, -28],
+      [21, -28],
+    ])
+    w('c4', 'i16', '#af84e2', [
+      [8, -8],
+      [8, 6],
+      [15, 11],
+      [43, 11],
+    ])
+    w('c7', 'h17', '#8585e6', [
+      [23, -9],
+      [27, -4],
+      [27, 5],
+      [32, 8],
+    ])
+    w('j4', 'j7', '#394452')
+    w('i7', 'i11', '#394452')
+    w('j11', 'i19', '#394452', [
+      [39, 21],
+      [57, 20],
+    ])
+  }
   if (key === 'filter') {
     // S1 bypasses only R2. R1 stays in series with D9 at both settings.
     // The blue jumper crosses the trench so A1 can probe C1 directly.

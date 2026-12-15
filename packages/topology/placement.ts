@@ -101,6 +101,8 @@ export function leadNames(kind: Part['kind']) {
       return ['A1', 'A2', 'B1', 'B2']
     case 'dip':
       return ['1A', '1B', '2A', '2B']
+    case 'cb8':
+      return ['1 /PHA', '2 /POL', '3 VCC', '4 GND', '5 SCK', '6 MISO', '7 MOSI', '8 /CS']
     default:
       return ['1', '2', '3', '4']
   }

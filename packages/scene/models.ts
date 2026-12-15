@@ -99,6 +99,7 @@ export function centre(p: Part, holes: Record<string, Socket>): Point {
     capacitor: 12,
     toggle: 10,
     dip: 10,
+    cb8: 9,
   }[p.kind]
   return [s.reduce((v, p) => v + p.x, 0) / s.length, s.reduce((v, p) => v + p.y, 0) / s.length, z]
 }
@@ -401,7 +402,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
   for (const pin of p.pins) {
     const h = holes[pin]
     k.disk(h.x, h.y, 6, 0.31, 2.2, silver)
-    if (!['button', 'dip', 'toggle'].includes(p.kind))
+    if (!['button', 'dip', 'toggle', 'cb8'].includes(p.kind))
       k.tube(
         curve([
           [h.x, h.y, 5.3],
@@ -447,6 +448,34 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       halo.material.opacity = level
       cap.visible = true
     })
+  } else if (p.kind === 'cb8') {
+    // The notch and pin-one dot follow the package, including a half-turn.
+    for (const pin of p.pins) {
+      const h = holes[pin]
+      const dx = (x - h.x) * 0.14,
+        dy = (y - h.y) * 0.14
+      turn(k.box(h.x, h.y, 6.3, 0.86, 0.38, 2.25, silver, 0.08))
+      turn(k.box(h.x + dx, h.y + dy, 7.32, 0.87, 1.45, 0.35, silver, 0.09))
+    }
+    turn(k.box(x, y, 7.45, 10.05, 6.4, 3.4, '#191d20', 0.4))
+    turn(k.box(x, y, 9.14, 9.64, 5.96, 0.16, '#303438', 0.14))
+    k.disk(x + (a.x - x) * 0.79, y + (a.y - y) * 0.55, 9.25, 0.42, 0.08, '#e1cd91')
+    k.disk(x - 4.42 * Math.cos(angle), y + 4.42 * Math.sin(angle), 9.26, 0.72, 0.1, '#171b1e')
+    for (const [s, offset, w, h] of [
+      ['CB8', -0.65, 5.1, 2.45],
+      ['SPI   •   01', 1.21, 5.4, 1.3],
+    ] as const) {
+      turn(
+        k.decal(
+          x + offset * Math.sin(angle),
+          y + offset * Math.cos(angle),
+          9.32,
+          w,
+          h,
+          label(s, w, h, '#e2e0cf'),
+        ),
+      )
+    }
   } else if (p.kind === 'resistor' || p.kind === 'diode') {
     const band = (off: number, r: number, w: number, col: string) => {
       const m = k.disk(x + off * Math.cos(angle), y - off * Math.sin(angle), 8, r, w, col)

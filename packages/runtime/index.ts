@@ -1,6 +1,7 @@
 import { Uno } from '../board-uno'
 import type { Conversion } from '../board-uno/adc'
 import { TeachingC3 } from '../board-c3'
+import { CB8, type ShiftStatus } from '../electrical/cb8'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import {
   blank,
@@ -37,6 +38,7 @@ export type Frame = {
   adcDropped: number
   trace: Sample[]
   drive: Record<string, Driver>
+  registers?: Record<string, ShiftStatus>
   inputs: Inputs
   brightness: Inputs
   baud: number
@@ -80,6 +82,8 @@ export class Lab {
   topology: ReturnType<typeof compile>
   reading = blank
   drive: Record<string, Driver> = {}
+  private chips: CB8[] = []
+  private outputs: Record<string, Driver> = {}
   history: Inputs = {}
   inputs: Inputs = {}
   trace: Sample[] = []
@@ -132,6 +136,8 @@ export class Lab {
     this.c = c
     this.topology = compile(c)
     this.cap = c.parts.some((p) => p.kind === 'capacitor')
+    this.chips = c.parts.filter((p) => p.kind === 'cb8').map((p) => new CB8(p, this.topology, c.board))
+    this.outputs = {}
     this.deadline = this.cap ? this.cpu.cycles + 160 : Infinity
     // A topology change discharges stored energy; editing never rewinds the CPU.
     this.history = {}
@@ -156,11 +162,33 @@ export class Lab {
       if (i > 0) this.energy[id] = (this.energy[id] ?? 0) + i * (to - this.time)
     this.time = to
   }
+  private electrical(dt: number) {
+    return solve(this.c, this.topology, this.drive, this.inputs, this.history, dt || 1e-12, this.outputs)
+  }
   private resolve(at = this.cpu.cycles, edited = false, probe = false) {
     this.integrate(at)
     if (this.cpu.dirty) this.drive = this.cpu.drivers()
     const dt = this.cap ? (at - this.chargeAt) / 16e6 : 0
-    const r = solve(this.c, this.topology, this.drive, this.inputs, this.history, dt || 1e-12)
+    let r = this.electrical(dt)
+    if (this.chips.length && !probe) {
+      // Clock all chips from one solved state before any of their new
+      // outputs load the bus. Only the settled state reaches GPIO or the
+      // trace. Re-solving this instant must not integrate a capacitor twice.
+      for (let pass = 0; ; pass++) {
+        let changed = false
+        for (const chip of this.chips) {
+          chip.update(r)
+          const id = chip.part.id
+          if ((this.outputs[id] ?? 'Z') !== chip.status.output) changed = true
+          this.outputs[id] = chip.status.output
+        }
+        if (!changed) break
+        if (pass >= 8) throw Error('CB8 outputs did not settle. Check for clock or select feedback.')
+        r = this.electrical(dt)
+      }
+    }
+    for (const { part, status } of this.chips)
+      if (status.fault) r.faults.push(`${part.id} · ${status.fault}`)
     // An ADC observation between integration ticks must not move the grid
     // or change subsequent voltages by subdividing a backward-Euler step.
     if (dt && !probe) {
@@ -278,6 +306,9 @@ export class Lab {
       cycle,
       brightness,
       drive: this.drive,
+      registers: this.chips.length
+        ? Object.fromEntries(this.chips.map(({ part, status }) => [part.id, { ...status }]))
+        : undefined,
       reading: warnings.length
         ? { ...this.reading, faults: [...warnings, ...this.reading.faults] }
         : this.reading,

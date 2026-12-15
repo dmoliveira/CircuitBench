@@ -12,7 +12,14 @@ import {
   Trash2,
   Unplug,
 } from 'lucide-react'
-import { catalogue, profiles, type Circuit, type Part, type Topology } from '../../packages/topology'
+import {
+  catalogue,
+  profiles,
+  validValue,
+  type Circuit,
+  type Part,
+  type Topology,
+} from '../../packages/topology'
 import { leadNames } from '../../packages/topology/placement'
 import type { Timeline } from '../../packages/topology/history'
 import { potential } from '../../packages/electrical'
@@ -136,7 +143,11 @@ export function Guide(props: Props) {
                   strokeLinecap="round"
                 />
               </svg>
-              <PartArt kind={l.key === 'filter' ? 'capacitor' : (lamp?.kind ?? 'uno')} />
+              <PartArt
+                kind={
+                  l.key === 'filter' ? 'capacitor' : l.key === 'shift' ? 'cb8' : (lamp?.kind ?? 'uno')
+                }
+              />
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
@@ -229,6 +240,8 @@ function Inspector({
     edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, ...changes } : x)) })
   const range = p && ranges[p.kind]
   const rgb = p?.kind === 'rgb' ? mix(p, r) : undefined
+  const chip = p?.kind === 'cb8'
+  const register = f.registers?.[id]
   const value = p ? setting(p, f) : 0
   const sweep = useRef<Sweep | undefined>(undefined)
   const release = () => {
@@ -309,31 +322,57 @@ function Inspector({
       )}
       {p && (
         <label>
-          {p.kind === 'rgb'
-            ? 'Red forward knee'
-            : p.kind === 'capacitor'
-              ? 'Capacitance'
-              : p.kind === 'led' || p.kind === 'diode'
-                ? 'Forward knee'
-                : 'Resistance'}{' '}
+          {chip
+            ? 'Preload (0–255)'
+            : p.kind === 'rgb'
+              ? 'Red forward knee'
+              : p.kind === 'capacitor'
+                ? 'Capacitance'
+                : p.kind === 'led' || p.kind === 'diode'
+                  ? 'Forward knee'
+                  : 'Resistance'}{' '}
           · {catalogue[p.kind][3]}
           <input
             key={id + p.value}
             type="number"
-            min=".001"
-            max="100000000"
-            step="any"
+            min={chip ? 0 : 0.001}
+            max={chip ? 255 : 100000000}
+            step={chip ? 1 : 'any'}
             defaultValue={p.value}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur()
             }}
             onBlur={(e) => {
               const v = Number(e.target.value)
-              if (v !== p.value && v >= 0.001 && v <= 1e8) update({ value: v })
+              if (e.target.value && v !== p.value && validValue(p.kind, v)) update({ value: v })
               else e.target.value = String(p.value)
             }}
           />
         </label>
+      )}
+      {chip && (
+        <>
+          <p>
+            CB8 · Pin 1 has a gold dot. Pull /CS low to load the byte, then clock MOSI in and MISO out.
+            Ground /PHA for trailing-edge sampling or /POL for idle high.
+          </p>
+          <div className="kv">
+            MISO driver<strong>{register?.output ?? 'Off'}</strong>
+          </div>
+          {register && (
+            <>
+              <div className="kv">
+                {register.selected ? 'Selected' : 'Released'}
+                <strong>
+                  {register.mode == null ? '—' : `Mode ${register.mode} · ${register.bits} bits`}
+                </strong>
+              </div>
+              <div className="kv">
+                Shift register<strong>{register.register.toString(2).padStart(8, '0')}</strong>
+              </div>
+            </>
+          )}
+        </>
       )}
       {wire && (
         <Palette
@@ -375,13 +414,14 @@ function Inspector({
       ))}
       {p && !['dip', 'rgb', 'pot'].includes(p.kind) && (
         <div className="kv">
-          Branch current<strong>{current(r.amps[id])}</strong>
+          {chip ? 'Into MISO' : 'Branch current'}
+          <strong>{current(r.amps[id])}</strong>
         </div>
       )}
       {p && (
         <button className="action" onClick={() => rotate(p)}>
           <RotateCw />
-          Rotate 90° <kbd>R</kbd>
+            Rotate {chip ? 180 : 90}° <kbd>R</kbd>
         </button>
       )}
       {p && p.pins.length === 2 && (
