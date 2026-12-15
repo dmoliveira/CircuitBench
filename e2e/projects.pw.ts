@@ -5,6 +5,35 @@ import { strToU8, unzipSync, zipSync } from 'fflate'
 const projects = (p: Page) => p.getByTitle('Projects and examples').click()
 const stored = (p: Page) => expect(p.locator('.saveState')).toHaveText('Saved locally')
 
+test('one setup sweep takes one undo and local copies can be renamed and removed', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=7')
+  const dial = p.locator('circle[data-id=RV1]')
+  await dial.click()
+  const wiper = p.getByLabel('Wiper', { exact: true })
+  const box = (await wiper.boundingBox())!
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2, { steps: 12 })
+  await p.mouse.up()
+  expect(Number(await wiper.inputValue())).toBeGreaterThan(80)
+  await expect(p.getByTitle('Undo')).toHaveText('1')
+  await p.getByTitle('Undo').click()
+  await dial.click()
+  await expect(wiper).toHaveValue('50')
+  await stored(p)
+  await projects(p)
+  await p.getByLabel('Project name').fill('Custom probe')
+  await expect(p.locator('.openLocal b')).toHaveText('Custom probe')
+  await p.getByTitle('Remove local copy of Custom probe').click()
+  await p.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(p.locator('.localList')).toHaveCount(0)
+  await expect(p.locator('.saveInfo')).not.toContainText('Saved locally')
+  await p.reload()
+  await expect(p.getByTitle('Redo')).toBeDisabled()
+})
+
 test('resuming in a new tab restores both sides of history and the sketch, without changing lesson links', async ({
   page: p,
   context,

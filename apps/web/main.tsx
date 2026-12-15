@@ -14,6 +14,8 @@ import {
   Box,
   Cable,
   Check,
+  CircleAlert,
+  Save,
   ChevronDown,
   CodeXml,
   Cpu,
@@ -63,7 +65,8 @@ import { parseHex } from '../../packages/board-uno/hex'
 import { TeachingC3 } from '../../packages/board-c3'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import { Parts, type Choice } from './Parts'
-import { Guide, Palette } from './Guide'
+import { Guide, Palette, type Sweep } from './Guide'
+import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import Schematic from './Schematic'
 import Notebook from './Notebook'
@@ -321,12 +324,19 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       Run(true)
     }
   }
-  function set(id: string, value: number) {
+  function set(id: string, value: number, sweep?: Sweep) {
     if (!started.current) {
       const p = c.parts.find((p) => p.id === id)
-      if (p && p.kind !== 'button')
-        edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, setting: value } : x)) })
-      else if (value) Message('Press Run to power the board first.')
+      if (p && p.kind !== 'button') {
+        if (setting(p, emptyFrame) === value) return
+        const next = { ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, setting: value } : x)) }
+        // Render every detent, but start each preview from the same undo
+        // boundary. Returning to the initial value also restores any redo branch.
+        if (sweep) {
+          const before = (sweep.before ??= timeline)
+          applyTimeline(value === sweep.initial ? before : commit(before, next))
+        } else edit(next)
+      } else if (value) Message('Press Run to power the board first.')
       return
     }
     post({
@@ -1099,9 +1109,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         {status && (
           <button
             className={'saveState' + (status.startsWith('Not') ? ' failed' : '')}
+            title={status}
             onClick={() => P('project')}
           >
-            {status}
+            {status.startsWith('Not') ? <CircleAlert /> : status === 'Saving…' ? <Save /> : <Check />}
+            <span>{status}</span>
           </button>
         )}
         <span>{hover || `${c.parts.length} parts · ${c.wires.length} wires`}</span>
@@ -1177,7 +1189,16 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                 still be saved.
               </p>
             )}
-            <LocalBenches open={(entry) => openProject(undefined, entry)} />
+            <LocalBenches
+              saving={status === 'Saving…'}
+              open={(entry) => openProject(undefined, entry)}
+              removed={(id) => {
+                if (window.history.state?.circuitbench === id) {
+                  window.history.replaceState(null, '')
+                  Slot(session())
+                }
+              }}
+            />
             <div className="eyebrow">Load a circuit</div>
             <div className="examples">
               {Object.entries(examples).map(([k, name]) => (

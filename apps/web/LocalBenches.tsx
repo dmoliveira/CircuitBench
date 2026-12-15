@@ -2,18 +2,36 @@ import { useEffect, useState } from 'react'
 import { History, Bookmark, Trash2 } from 'lucide-react'
 import { library, removeWork, type Entry } from '../../packages/schema/library'
 
-export function LocalBenches({ open }: { open: (entry: Entry) => void }) {
+export function LocalBenches({
+  open,
+  saving,
+  removed,
+}: {
+  open: (entry: Entry) => void
+  saving: boolean
+  removed: (id: string) => void
+}) {
   const [items, Items] = useState<Entry[]>([])
   const [remove, Remove] = useState('')
   const [error, ErrorText] = useState('')
   useEffect(() => {
+    if (saving) return
+    let active = true
     library()
-      .then(Items)
-      .catch(() => ErrorText('Browser storage unavailable. Export a .cbench file to keep your work.'))
-  }, [])
+      .then((items) => {
+        if (active) Items(items)
+      })
+      .catch(() => {
+        if (active) ErrorText('Browser storage unavailable. Export a .cbench file to keep your work.')
+      })
+    return () => {
+      active = false
+    }
+  }, [saving])
   async function forget(entry: Entry) {
     try {
       await removeWork(entry.id)
+      removed(entry.id)
       Items((list) => list.filter((item) => item.id !== entry.id))
       Remove('')
     } catch {

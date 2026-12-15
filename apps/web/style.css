@@ -247,7 +247,8 @@ footer{grid-area:status;background:#171c1f;border-top:1px solid var(--line);colo
 footer button{font:500 11px var(--mono);padding:3px 0}
 footer button svg{width:14px;height:14px}
 footer .dropdown>button{color:#d6dedd}
-footer button.saveState{color:var(--mint)}
+footer button.saveState{color:var(--mint);gap:4px}
+footer button.saveState svg{width:14px}
 footer button.saveState.failed{color:var(--gold)}
 footer .menu{left:0;right:auto;top:auto;bottom:calc(100% + 8px)}
 .spacer{flex:1}
@@ -328,7 +329,7 @@ dialog.wide{width:min(875px,96vw)}
   footer{gap:12px}.partGrid button{font-size:12px}
 }
 @media(max-width:760px){
-  .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2),footer .saveState{display:none}
+  .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2),footer .saveState span{display:none}
   .project{border:none;padding-left:0}.project svg:last-child{display:none}.rightControls .notebtn{padding:6px!important}
   .viewportBase{justify-content:space-between}.channelControls{min-width:105px}.scope{gap:16px}
   header{gap:3px;padding:0 10px}.trayTabs button{padding:0 9px}

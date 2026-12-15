@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   BookOpen,
   Check,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { catalogue, profiles, type Circuit, type Part, type Topology } from '../../packages/topology'
 import { leadNames } from '../../packages/topology/placement'
+import type { Timeline } from '../../packages/topology/history'
 import { potential } from '../../packages/electrical'
 import type { Frame } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
@@ -44,6 +45,7 @@ export function Palette({ value, pick }: { value: string; pick: (v: string) => v
     </div>
   )
 }
+export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
   t: Topology
@@ -60,7 +62,7 @@ type Props = {
   press: (id: string, on: boolean) => void
   progress: number
   running: boolean
-  set: (id: string, v: number) => void
+  set: (id: string, v: number, sweep?: Sweep) => void
   advanced: boolean
   remove: () => void
   step: (id: string) => void
@@ -190,6 +192,10 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
     edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, ...changes } : x)) })
   const range = p && ranges[p.kind]
   const value = p ? setting(p, f) : 0
+  const sweep = useRef<Sweep | undefined>(undefined)
+  const release = () => {
+    sweep.current = undefined
+  }
   return (
     <div className="guideBody inspector">
       <div className="eyebrow">
@@ -232,7 +238,15 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
               max={range.max}
               value={value}
               aria-valuetext={`${value} ${range.unit}`}
-              onChange={(e) => set(id, +e.target.value)}
+              onPointerDown={() => {
+                sweep.current = { initial: value }
+              }}
+              onPointerUp={release}
+              onLostPointerCapture={release}
+              onPointerCancel={release}
+              onKeyDown={release}
+              onBlur={release}
+              onChange={(e) => set(id, +e.target.value, sweep.current)}
             />
           </label>
           <div className="tagList">
