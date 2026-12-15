@@ -36,6 +36,16 @@ The [movement checks](../e2e/movement.pw.ts) drive real pointer events against a
 
 The snap grid uses actual socket coordinates. It rejects occupied holes and incomplete footprints and warns about a shared conductor. It does not model insertion force, wire strain, full body collision or mechanical wear. Only jumper ends on the same physical strips can follow a part. An ordinary move leaves jumpers seated. The touch test uses Chromium's emulated touch events at 390 × 844.
 
+## Cycle 5 · live inputs and project history
+
+In lab 07, a 50 CSS pixel horizontal drag from the centre of RV1 at 1440 × 900 used to move its pins to h12/h18/h24, pause the CPU and leave A0 floating. [fc2d6b5](https://github.com/dmoliveira/CircuitBench/actions/runs/49530731112) keeps the pins seated. The same motion took the wiper from 50% to 75%, A0 from 2.500 V to 3.750 V and `ReadA0` printed 768. The [desktop and touch checks](../e2e/controls.pw.ts) passed on Pages.
+
+The [history check](../tests/history.test.ts) commits 520 distinct board translations and compares each restored position, including after a structured clone. A manual Chromium SVG run made 507 alternating keyboard moves, reloaded at 500 undo / 0 redo, undid all 500, reloaded at 0 / 500 and redid all 500. The library contained one draft. The earlier build lost the entire stack after reloading 84 moves.
+
+**Offline recovery.** In a fresh Chromium profile against the production build, 503 keyboard moves, 12 undos and a sketch edit produced a 488 / 12 history split. After closing the browser process and reopening the same profile offline, the root URL restored both counts and the edited sketch in a single draft, powered off. The [browser tests](../e2e/projects.pw.ts) also cover concurrent tabs, explicit snapshots and a rejected modified file while the original simulation remains responsive.
+
+The [archive checks](../tests/project.test.ts) include independent changes to the placement, source and replay. A v1 archive exported from Pages at 75% reopened and re-exported with a v2 lock, identical circuit and identical source. See [project format and limits](../docs/projects.md).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

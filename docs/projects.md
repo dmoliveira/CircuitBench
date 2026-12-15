@@ -1,0 +1,31 @@
+# Saving, sharing and recovering a circuit
+
+## Continue a lab
+
+1. Open [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7), press **Run** and turn the dial to 75%. A0 should read 3.75 V.
+2. Open the folder menu, give the project a name and choose **Save in browser**. This pins a snapshot. Change the dial or the wiring to continue experimenting.
+3. Once the status reads **Saved locally**, close the tab. Open the [workbench](https://dmoliveira.github.io/CircuitBench/) in the same browser profile. The latest local work opens with power off. Reloading a tab returns to that tab's own project. A new `?lab=` link starts a fresh example.
+4. To compare versions, open the folder menu. Choose an **Autosave** (recent working copy) or a **Snapshot** (explicit save). **Open saved bench** opens the latest snapshot. Deleting one copy does not delete the others.
+
+The library uses IndexedDB on the current site. It retains 12 recent automatic drafts. Named snapshots are kept separately until removed or browser storage is cleared. Editing a snapshot starts a new draft. If two tabs edit the same revision, the second writer gets a separate draft. The browser can deny storage, evict site data or erase private sessions. Use **Export .cbench** for a copy you control. Offline application assets are a separate cache.
+
+## History and replay
+
+**Undo** (`Ctrl/⌘ Z`) and **Redo** (`Ctrl/⌘ Shift Z` or `Ctrl Y`) move through the most recent 500 circuit edits. The counters on the toolbar show how many are available. Dropping a part with its jumpers counts as one edit. A new edit after Undo starts a branch and clears Redo. Local snapshots and autosaves retain both stacks. The source editor handles its own text undo.
+
+Live control changes are timestamped inputs. A normal **Run** after opening a project uses the last dial, sensor and latching switch settings. Momentary buttons start released. **Replay from reset** uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or sending host serial data during a run invalidates that run's replay. CPU registers, capacitor charge and instrument displays are not restored as a running process.
+
+## Portable `.cbench` format
+
+Use **Export .cbench** (`Ctrl/⌘ Shift S`) on one device and **Import .cbench** on another. Export contains the current experiment, without the browser's edit stacks, other projects or private notebook notes. The ZIP has exactly four entries:
+
+| Entry | Contents |
+| --- | --- |
+| `project.json` | Version, project name, board, placement, parts, jumpers, lesson and eligible input sequence |
+| `part-lock.json` | Board and part model identifiers, SHA-256 of the compiled topology, project document, source and firmware |
+| `Sketch.ino` | Editor text, including a draft that has not been compiled |
+| `application.hex` or `teaching.txt` | Uno application or bounded C3 teaching program |
+
+Version 2 checks all four entries before replacing the bench. The reader also accepts version 1 archives with their original topology and image checks. Hashes detect accidental changes; they are not signatures. Import never starts the program or invokes a compiler. For an unassociated source draft, review **Code** before choosing a saved image.
+
+The [reader](../packages/schema/project.ts) bounds the archive at 600,000 bytes, the manifest at 380,000 bytes and the source at 180,000 bytes. It rejects extra or repeated entries, invalid UTF-8, unknown device fields, invalid sockets, conflicting placements, invalid firmware and out-of-range or unordered inputs. The replay limit is 4,096 events and 30 virtual minutes.

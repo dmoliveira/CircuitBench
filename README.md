@@ -65,6 +65,18 @@ The notebook includes predictions, explanations, modifications, printable worksh
 | Pushbutton, toggle, two-way DIP switch | Contact pairs, finite closed resistance, optional repeatable bounce |
 | Photoresistor, thermistor | Adjustable light and temperature with explicit generic transfer laws |
 
+## 💾 Pick up where you left off
+
+The [workbench](https://dmoliveira.github.io/CircuitBench/) resumes your latest local project with the power off. The folder menu lists **12 recent autosaves** and your named snapshots. Direct lesson links open clean experiments.
+
+| Action | Keyboard | Result |
+| --- | --- | --- |
+| Undo / Redo | `Ctrl/⌘ Z` · `Ctrl/⌘ Shift Z` | Up to 500 circuit edits, including grouped wire moves. Both stacks survive reloading. |
+| Save in browser | `Ctrl` or `⌘` + `S` | Keep a separate named snapshot. Later edits continue in a draft. |
+| Export .cbench | `Ctrl` or `⌘` + `Shift` + `S` | Download a portable circuit, source, firmware and eligible replay. Open with **Import .cbench**. |
+
+Local work stays in this browser profile. Export a copy before clearing site data or changing devices. [How recovery, history and file checks work](docs/projects.md).
+
 ## ⚙️ Firmware and physics
 
 **Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Six sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
