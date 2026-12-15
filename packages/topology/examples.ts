@@ -1,0 +1,69 @@
+import { buttonCircuit, type Circuit, type Kind, type Part } from '.'
+
+export const examples = {
+  button: 'Button & LED',
+  open: 'Broken return',
+  reverse: 'Reversed LED',
+  first: 'First light',
+  divider: 'Voltage divider',
+  loaded: 'Loaded divider',
+  rc: 'RC charging',
+  pot: 'Analogue dial',
+  pwm: 'PWM dimmer',
+  light: 'Light sensor',
+  heat: 'Temperature sensor',
+  bounce: 'Contact bounce',
+  debounce: 'Debounced button',
+  blink: 'Blink',
+  serial: 'Serial echo',
+  empty: 'Blank bench',
+}
+export type Example = keyof typeof examples
+function part(id: string, kind: Kind, value: number, ...pins: string[]): Part {
+  return { id, kind, value, pins }
+}
+export function example(key: Example): Circuit {
+  const c = structuredClone(buttonCircuit)
+  if (key === 'open') c.wires.splice(1, 1)
+  if (key === 'reverse') c.parts[1].pins.reverse()
+  if (['first', 'blink', 'pwm'].includes(key)) {
+    c.parts.pop()
+    c.wires.splice(2)
+    c.wires[0].pins[0] = key === 'first' ? '5V' : key === 'pwm' ? 'D9' : 'D8'
+  }
+  if (['divider', 'loaded', 'rc', 'pot', 'light', 'heat', 'pwm'].includes(key)) {
+    const pwm = key === 'pwm'
+    if (!pwm) {
+      c.wires = []
+      c.parts = []
+    }
+    const w = (a: string, b: string, colour: string) =>
+      c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour })
+    w('5V', 'j8', '#f3503a')
+    w(pwm ? 'GND2' : 'GND', 'j20', '#394452')
+    w('A0', 'j14', '#42c7fd')
+    if (key === 'pot' || pwm) c.parts.push(part('RV1', 'pot', 10000, 'h8', 'h14', 'h20'))
+    else {
+      c.parts.push(
+        part(
+          'R1',
+          key === 'light' ? 'ldr' : key === 'heat' ? 'ntc' : 'resistor',
+          key === 'rc' ? 1000 : 10000,
+          'f8',
+          'f14',
+        ),
+      )
+      c.parts.push(
+        key === 'rc'
+          ? part('C1', 'capacitor', 1, 'g14', 'g20')
+          : part('R2', 'resistor', 10000, 'g14', 'g20'),
+      )
+      if (key === 'loaded') c.parts.push(part('R3', 'resistor', 10000, 'i14', 'i20'))
+    }
+  }
+  if (key === 'empty' || key === 'serial') {
+    c.wires = []
+    c.parts = []
+  }
+  return c
+}

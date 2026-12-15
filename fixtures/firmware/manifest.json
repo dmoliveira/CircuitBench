@@ -1,0 +1,32 @@
+{
+  "Blink": {
+    "source": "7c9311f8bf24abb2c47c3d373e05a7c029e8af1ecb9cb6bb84104894710b5132",
+    "hex": "42595f021b26a786af907217308533bcf4e79ce15c7964c54ae55524a0c3edf2",
+    "elf": "8c1e1bcd3fb5a2bc5ba4b372c3229cebe3130d9d8e3a97098e4fe7ef394dca50"
+  },
+  "ButtonLamp": {
+    "source": "618aa7597da7512644b382399924d3b28a6b1d6b57bbd6cb747668cbb7bda506",
+    "hex": "ec59d9aa63d98d2fe9ef6174a6f266273dfa13d0652e3e8a6a4edd826027570d",
+    "elf": "e5ea465c07b30e16b6e3b88d7d7867c5297e871f8e7bbdd97a34d74955ee4b17"
+  },
+  "Debounce": {
+    "source": "69d8bc14d856452c08e91afced5d8b08940d414ad37be6f7498925c6e0c5b654",
+    "hex": "db66f04ba1ef81f66ccd314bdfe4e89a4a5442114db447c8f97b30e00939aa5d",
+    "elf": "876d74e8bf347740575167fcddff7c1da17561c067ff6aad81db10f5f50ae0bf"
+  },
+  "Dial": {
+    "source": "ba3d8e08fea425eaf060d861a52740f3e46bc60e4bf8ef61084c9c2ce1f51adf",
+    "hex": "c5ab663ad15b1facca9aa13eeaed4191387aeaff0c167e638752561da061f753",
+    "elf": "9788df3839bcb57ac488f9a3a3ddc35c60917ed4c951cf2045ab88afc4f7e9a7"
+  },
+  "Echo": {
+    "source": "d897f2105881bd02122328d2156c41c85c10d2774de8179c0713ddbc76f3750d",
+    "hex": "f2c3f143603a8289c62a3b9f673ed34e201ff09eb666ae948ffa3a13a3ebc817",
+    "elf": "44d369ee212594ae605a76b2fc0b3c0401d317986fbbe59eab575495e362b4e8"
+  },
+  "ReadA0": {
+    "source": "87f1a9de1353d84627cfbca061b2e82655dff7fbda62b52841eb770414585267",
+    "hex": "1677a80a6379755a168e458676d1657a12b90130a3defcaba219f601c8c51447",
+    "elf": "6a6537a79b5c801faadaabd1394c7a335dbc5dde5a4bb3beaf0da55e3d079b52"
+  }
+}

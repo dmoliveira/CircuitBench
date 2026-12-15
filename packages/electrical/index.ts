@@ -1,0 +1,240 @@
+import { type Circuit, type Topology, profiles } from '../topology'
+
+export type Level = 0 | 1 | 'X' | 'Z'
+export type Driver = 0 | 1 | 'pull' | 'Z' | 'open'
+export type Inputs = Record<string, number>
+export type Reading = {
+  volts: Record<string, number | null>
+  amps: Record<string, number>
+  logic: Record<string, Level>
+  faults: string[]
+  residual: number
+}
+export const blank: Reading = { volts: {}, amps: {}, logic: {}, faults: [], residual: 0 }
+type Branch = { id: string; a: string; b: string; g: number; offset: number; diode: boolean }
+
+// Partial-pivot Gaussian elimination. Fixed-voltage rows are eliminated during stamping.
+function eliminate(m: Float64Array[]) {
+  const n = m.length
+  for (let k = 0; k < n; k++) {
+    let pivot = k
+    for (let i = k + 1; i < n; i++) if (Math.abs(m[i][k]) > Math.abs(m[pivot][k])) pivot = i
+    ;[m[k], m[pivot]] = [m[pivot], m[k]]
+    const d = m[k][k]
+    if (!d || !Number.isFinite(d))
+      throw Error('Singular circuit; inspect the reference and component values.')
+    for (let i = k + 1; i < n; i++) {
+      if (!m[i][k]) continue
+      const f = m[i][k] / d
+      for (let j = k + 1; j <= n; j++) m[i][j] -= f * m[k][j]
+    }
+  }
+  const result = new Float64Array(n)
+  for (let i = n - 1; i >= 0; i--) {
+    let v = m[i][n]
+    for (let j = i + 1; j < n; j++) v -= m[i][j] * result[j]
+    result[i] = v / m[i][i]
+    if (!Number.isFinite(result[i])) throw Error('Non-finite node potential')
+  }
+  return result
+}
+
+// Only branches conducting in this active set establish an absolute reference.
+function linear(fixed: Record<string, number>, paths: Branch[]) {
+  const known = new Set(Object.keys(fixed))
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const { a, b } of paths)
+      if (known.has(a) !== known.has(b)) {
+        known.add(a)
+        known.add(b)
+        grew = true
+      }
+  }
+  const nodes = [...known].filter((x) => fixed[x] === undefined)
+  const index = new Map(nodes.map((x, i) => [x, i]))
+  const n = nodes.length,
+    m = nodes.map(() => new Float64Array(n + 1))
+  for (const { a, b, g, offset } of paths) {
+    const ia = index.get(a),
+      ib = index.get(b)
+    if (ia !== undefined) {
+      m[ia][ia] += g
+      if (ib !== undefined) m[ia][ib] -= g
+      m[ia][n] += g * (offset + (fixed[b] ?? 0))
+    }
+    if (ib !== undefined) {
+      m[ib][ib] += g
+      if (ia !== undefined) m[ib][ia] -= g
+      m[ib][n] += g * (-offset + (fixed[a] ?? 0))
+    }
+  }
+  const solution = eliminate(m)
+  const v = { ...fixed }
+  nodes.forEach((x, i) => (v[x] = solution[i]))
+  return { v, nodes }
+}
+
+export function solve(
+  c: Circuit,
+  t: Topology,
+  drive: Record<string, Driver>,
+  input: Inputs = {},
+  history: Inputs = {},
+  dt = 1e-5,
+): Reading {
+  const { net } = t,
+    supply = profiles[c.board].logic
+  const fixed: Record<string, number> = {},
+    strong: Record<string, number> = {},
+    conflict = new Set<string>()
+  const paths: Branch[] = [],
+    diodes: Branch[] = [],
+    faults: string[] = []
+  const branch = (id: string, a: string, b: string, r: number, offset = 0, diode = false) => {
+    if (!Number.isFinite(r) || r <= 0) throw Error(`${id}: resistance must be positive`)
+    ;(diode ? diodes : paths).push({ id, a: net(a), b: net(b), g: 1 / r, offset, diode })
+  }
+  for (const [id, v] of [
+    ['GND', 0],
+    ['5V', 5],
+    ['3V3', 3.3],
+  ] as const) {
+    const k = net(id)
+    if (k in fixed) throw Error(`Supply short at ${id}. Disconnect the bridge before running.`)
+    fixed[k] = strong[k] = v
+  }
+  for (const [pin, d] of Object.entries(drive)) {
+    if (d === 'Z' || d === 'open') continue
+    const k = net(pin),
+      v = d === 0 ? 0 : supply
+    if (d !== 'pull') {
+      if (k in strong && strong[k] !== v) conflict.add(k)
+      strong[k] = v
+    }
+    branch(pin, pin, 'GND', d === 'pull' ? 30000 : 25, v)
+  }
+  for (const {
+    id,
+    pins: [a, b, d, e],
+    kind,
+    value,
+    setting,
+  } of c.parts) {
+    const x = input[id] ?? setting
+    if (net(a) === net(kind === 'button' ? d : b))
+      faults.push(`${id} · Same strip. Separate the two contacts.`)
+    switch (kind) {
+      case 'resistor':
+        branch(id, a, b, value)
+        break
+      case 'led':
+      case 'diode':
+        branch(id, a, b, kind === 'led' ? 10 : 2, value, true)
+        break
+      case 'rgb':
+        branch(id, a, b, 10, value, true)
+        branch(id + 'G', d, b, 10, 2.9, true)
+        branch(id + 'B', e, b, 10, 3.1, true)
+        break
+      case 'button':
+      case 'toggle':
+        if (x) branch(id, a, kind === 'button' ? d : b, value)
+        break
+      case 'dip':
+        if ((x ?? 0) & 1) branch(id, a, b, value)
+        if ((x ?? 0) & 2) branch(id + 'B', d, e, value)
+        break
+      case 'pot': {
+        const pos = Math.max(0, Math.min(1, (x ?? 50) / 100))
+        branch(id, a, b, Math.max(1, value * (1 - pos)))
+        branch(id + 'B', b, d, Math.max(1, value * pos))
+        break
+      }
+      case 'ldr':
+        branch(id, a, b, value * Math.pow(Math.max(0.1, x ?? 10) / 10, -0.7))
+        break
+      case 'ntc':
+        branch(id, a, b, value * Math.exp(3950 * (1 / (273.15 + (x ?? 25)) - 1 / 298.15)))
+        break
+      case 'capacitor':
+        branch(id, a, b, dt / (value * 1e-6), history[id] ?? 0)
+        break
+    }
+  }
+  // Start conducting so that series strings with a floating middle can turn on.
+  let active = diodes
+  for (let iteration = 0; iteration < 32; iteration++) {
+    const all = paths.concat(active)
+    const { v, nodes } = linear(fixed, all)
+    const next = diodes.filter((p) => v[p.a] - v[p.b] - p.offset > 1e-10)
+    if (next.length !== active.length || next.some((p, i) => p !== active[i])) {
+      active = next
+      continue
+    }
+    const balance: Inputs = {},
+      amps: Inputs = {},
+      volts: Reading['volts'] = {},
+      logic: Reading['logic'] = {}
+    for (const p of c.parts) amps[p.id] = 0
+    for (const { id, a, b, g, offset } of all) {
+      const i = v[a] === undefined ? 0 : g * (v[a] - v[b] - offset)
+      amps[id] = i
+      balance[a] = (balance[a] ?? 0) + i
+      balance[b] = (balance[b] ?? 0) - i
+      if (Math.abs(i) > 0.020001)
+        faults.push(`${id} · ${Math.abs(i * 1000).toFixed(1)} mA outside the 20 mA teaching range.`)
+    }
+    const residual = Math.max(0, ...nodes.map((k) => Math.abs(balance[k] ?? 0)))
+    if (!Number.isFinite(residual) || residual > 1e-7)
+      throw Error(`KCL residual ${residual} A; reduce the component range.`)
+    const low = c.board === 'uno' ? 0.3 : 0.25,
+      high = c.board === 'uno' ? 0.6 : 0.75
+    for (const pin of [...t.headers.map((s) => s.id), ...t.used.keys()]) {
+      const k = net(pin),
+        u = v[k]
+      volts[pin] = u ?? null
+      logic[pin] = conflict.has(k)
+        ? 'X'
+        : u === undefined
+          ? 'Z'
+          : u <= low * supply
+            ? 0
+            : u >= high * supply
+              ? 1
+              : 'X'
+      if (t.holes[pin].header && pin in drive && u > supply + 0.1)
+        faults.push(`${pin} · Voltage exceeds the ${supply} V logic domain.`)
+    }
+    for (const k of conflict)
+      faults.push(`Drive conflict · ${t.groups[k].join(', ')} have opposing drivers.`)
+    for (const p of diodes) {
+      if (v[p.a] - v[p.b] < -0.2) faults.push(`${p.id} · Reverse bias. Check the anode and cathode.`)
+      if (v[p.a] > p.offset && v[p.b] === undefined)
+        faults.push(`${p.id} · Open return. Where can the current return?`)
+    }
+    for (const s of t.headers)
+      if (drive[s.id] === 'Z' && t.used.has(s.id) && typeof logic[s.id] === 'string')
+        faults.push(
+          `${s.id} · ${logic[s.id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
+        )
+    return { volts, amps, logic, faults, residual }
+  }
+  throw Error('Diode network did not converge in 32 iterations. Check polarity and series resistance.')
+}
+export function potential(reading: Reading, t: Topology, id: string) {
+  const key = t.net(id)
+  return (
+    reading.volts[id] ??
+    reading.volts[t.groups[key]?.find((s) => reading.volts[s] != null) ?? ''] ??
+    null
+  )
+}
+export function commitCapacitors(c: Circuit, r: Reading, h: Inputs) {
+  for (const p of c.parts)
+    if (p.kind === 'capacitor') {
+      const [a, b] = p.pins.map((k) => r.volts[k])
+      if (a !== null && b !== null) h[p.id] = a - b
+    }
+}
