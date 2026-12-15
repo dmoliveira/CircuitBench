@@ -1,0 +1,39 @@
+import type { Part } from '../../packages/topology'
+import { rgbKnees, segments, type Reading } from '../../packages/electrical'
+
+// The solver names the first path after the component. Extra paths have
+// their own current and, for the RGB LED, a different forward knee.
+export function branches(p: Part, input = p.setting) {
+  const [a, b, c, d] = p.pins
+  const path = (from: string, to: string, suffix = '', label = '', value = p.value) => ({
+    from,
+    to,
+    id: p.id + suffix,
+    label,
+    value,
+  })
+  switch (p.kind) {
+    case 'dip':
+      return [path(a, b, '', 'Switch 1'), path(c, d, 'B', 'Switch 2')]
+    case 'rgb': {
+      const [red, green, blue] = rgbKnees(p.value)
+      return [path(a, b, '', 'Red', red), path(c, b, 'G', 'Green', green), path(d, b, 'B', 'Blue', blue)]
+    }
+    case 'pot': {
+      const [first, second] = segments(p.value, input)
+      return [path(a, b, '', '1 → W', first), path(b, c, 'B', 'W → 3', second)]
+    }
+    case 'button':
+      return [path(a, c)]
+    default:
+      return [path(a, b)]
+  }
+}
+
+export function mix(p: Part, reading: Reading) {
+  const channels = branches(p)
+  const sum = channels.reduce((total, ch) => total + (reading.amps[ch.id] ?? 0), 0)
+  const active = channels.filter((ch) => reading.amps[ch.id] > 1e-9)
+  const name = active.map((ch) => ch.label).join(' + ') || 'Off'
+  return { sum, name }
+}

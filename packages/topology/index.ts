@@ -189,6 +189,10 @@ export function compile(c: Circuit) {
 }
 export type Topology = ReturnType<typeof compile>
 
+export function switchSetting(value: number, bit: number, closed?: boolean) {
+  return closed === undefined ? value ^ bit : closed ? value | bit : value & ~bit
+}
+
 export function component(c: Circuit, kind: Kind): Part {
   const [, prefix, value] = catalogue[kind]
   let i = 1

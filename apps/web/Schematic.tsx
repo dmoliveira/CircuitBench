@@ -3,6 +3,8 @@ import {catalogue,type Circuit,type Topology} from '../../packages/topology'
 import {potential} from '../../packages/electrical'
 import type {Frame} from '../../packages/runtime'
 import {voltage} from './Guide'
+import {branches as paths} from './branches'
+import { setting } from './LiveControl'
 
 // Each row terminates in net labels rather than ambiguous crossing lines.
 export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pick:(id:string)=>void}){
@@ -11,17 +13,13 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
     const net=t.net(k)
     return t.groups[net].find(s=>t.holes[s].header)??net
   }
-  const branches=c.parts.flatMap(p=>{
-    const [a,b,d,e]=p.pins
-    const paths=p.kind==='pot'?[[a,b],[b,d]]:p.kind==='rgb'?[[a,b],[d,b],[e,b]]:p.kind==='dip'?[[a,b],[d,e]]:[[a,p.kind==='button'?d:b]]
-    return paths.map(([from,to],i)=>({from,to,p,i}))
-  })
+  const branches=c.parts.flatMap(p=>paths(p,f.inputs[p.id]).map((path,i)=>({...path,p,i})))
   return <div className="schematic">
     <h2>Electrical schematic</h2>
     <p>Matching labels share a conductor. Select a branch or terminal to inspect it.</p>
     <svg viewBox={`0 0 620 ${Math.max(1,branches.length)*88}`}>
-      {branches.map(({p,from,to,i},j)=>{
-        const closed=(f.inputs[p.id]??0)&(1<<i)
+      {branches.map(({p,from,to,i,id,label:channel,value},j)=>{
+        const closed=setting(p,f)&(1<<i)
         const symbol=p.kind==='button'||p.kind==='toggle'||p.kind==='dip'?`M270 0h12m0 0 53 ${closed?0:-20}M335 0h15`:
           p.kind==='capacitor'?'M270 0h34m0-18v36m12-36v36m0-18h34':
           ['led','diode','rgb'].includes(p.kind)?'M270 0h26v-15l28 15-28 15V0m28-15v30m0-15h26':
@@ -39,8 +37,8 @@ export default function Schematic({c,t,f,pick}:{c:Circuit;t:Topology;f:Frame;pic
           <g className="node" onClick={()=>pick(p.id)}>
             <path d={symbol} fill="none" stroke="#fff8de" strokeWidth="2.6"/>
             {['led','rgb'].includes(p.kind)&&<path d="M327-6l10-10m-6 0h6v6m-3 10 10-10m-6 0h6v6" fill="none" stroke="#ffc661" strokeWidth="1.7"/>}
-            <text x="310" y="-24">{p.id} · {p.value} {catalogue[p.kind][3]}</text>
-            <text x="310" y="30" className="minor">{f.cycle?((f.reading.amps[p.id+(!i?'':p.kind==='rgb'&&i===1?'G':'B')]??0)*1000).toFixed(4)+' mA':catalogue[p.kind][0]}</text>
+            <text x="310" y="-24">{p.id}{channel && ` · ${channel}`} · {Number(value.toPrecision(6))} {catalogue[p.kind][3]}</text>
+            <text x="310" y="30" className="minor">{f.cycle?((f.reading.amps[id]??0)*1000).toFixed(4)+' mA':catalogue[p.kind][0]}</text>
           </g>
         </g>
       })}

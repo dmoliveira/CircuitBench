@@ -20,6 +20,8 @@ import type { Frame } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
 import PartArt from './PartArt'
 import { ranges, setting } from './LiveControl'
+import { SwitchPad, latched, type Contact } from './Switches'
+import { branches, mix } from './branches'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
@@ -63,6 +65,7 @@ type Props = {
   progress: number
   running: boolean
   set: (id: string, v: number, sweep?: Sweep) => void
+  contact: Contact
   advanced: boolean
   remove: () => void
   step: (id: string) => void
@@ -74,7 +77,7 @@ export function Guide(props: Props) {
   const [hint, H] = useState(false)
   const button = c.parts.find((p) => p.kind === 'button')
   const profile = profiles[c.board]
-  const lamp = c.parts.find((p) => p.kind === 'led')
+  const lamp = c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb')
   const steps = button
     ? [
         ['Run the simulation', 'Power up the board with Run.'],
@@ -118,7 +121,7 @@ export function Guide(props: Props) {
                     ? 'button'
                     : l.key === 'rc'
                       ? 'capacitor'
-                      : (c.parts.find((p) => ranges[p.kind])?.kind ?? 'resistor')
+                      : (c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ?? 'resistor')
                 }
               />
               <svg viewBox="0 0 88 30">
@@ -130,9 +133,16 @@ export function Guide(props: Props) {
                   strokeLinecap="round"
                 />
               </svg>
-              <PartArt kind={lamp ? 'led' : 'uno'} />
+              <PartArt kind={lamp?.kind ?? 'uno'} />
             </div>
           </button>
+          <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {lamp?.kind === 'rgb' && (
+            <button className="kv" onClick={() => props.select(lamp.id)}>
+              {lamp.id}
+              <strong>{mix(lamp, f.reading).name}</strong>
+            </button>
+          )}
           <div className="stepsLabel">Lab steps {button && <span>{progress} / 3</span>}</div>
           {steps.map(([title, sub], i) => (
             <div key={title} className={`step ${i < progress ? 'done' : i === progress ? 'next' : ''}`}>
@@ -181,7 +191,20 @@ export function Guide(props: Props) {
     </aside>
   )
 }
-function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced, step, rotate }: Props) {
+function Inspector({
+  c,
+  t,
+  f,
+  selected: id,
+  select,
+  edit,
+  remove,
+  set,
+  contact,
+  advanced,
+  step,
+  rotate,
+}: Props) {
   const p = c.parts.find((p) => p.id === id),
     wire = c.wires.find((w) => w.id === id)
   const socket = t.holes[id]
@@ -191,6 +214,7 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
   const update = (changes: Partial<Part>) =>
     edit({ ...c, parts: c.parts.map((x) => (x.id === id ? { ...x, ...changes } : x)) })
   const range = p && ranges[p.kind]
+  const rgb = p?.kind === 'rgb' ? mix(p, r) : undefined
   const value = p ? setting(p, f) : 0
   const sweep = useRef<Sweep | undefined>(undefined)
   const release = () => {
@@ -263,25 +287,21 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
           </div>
         </div>
       )}
-      {p &&
-        p.kind === 'dip' &&
-        [1, 2].map((bit) => (
-          <button className="action" key={bit} onClick={() => set(id, value ^ bit)}>
-            Switch {bit} · {value & bit ? 'closed' : 'open'}
-          </button>
-        ))}
-      {p && ['toggle', 'button'].includes(p.kind) && (
+      {p && latched(p) && <SwitchPad parts={[p]} frame={f} contact={contact} />}
+      {p?.kind === 'button' && (
         <button className="action" onClick={() => set(id, value ? 0 : 1)}>
           {value ? 'Open contact' : 'Close contact'}
         </button>
       )}
       {p && (
         <label>
-          {p.kind === 'capacitor'
-            ? 'Capacitance'
-            : p.kind === 'led' || p.kind === 'diode' || p.kind === 'rgb'
-              ? 'Forward knee'
-              : 'Resistance'}{' '}
+          {p.kind === 'rgb'
+            ? 'Red forward knee'
+            : p.kind === 'capacitor'
+              ? 'Capacitance'
+              : p.kind === 'led' || p.kind === 'diode'
+                ? 'Forward knee'
+                : 'Resistance'}{' '}
           · {catalogue[p.kind][3]}
           <input
             key={id + p.value}
@@ -312,6 +332,25 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
       {p?.kind === 'led' && (
         <Palette value={p.colour ?? '#ff2419'} pick={(colour) => update({ colour })} />
       )}
+      {p && (p.kind === 'rgb' || p.kind === 'dip' || p.kind === 'pot') && (
+        <div className="branchList">
+          {branches(p, value).map((ch) => (
+            <div className="kv" key={ch.id}>
+              {ch.label} ·{' '}
+              {p.kind === 'dip'
+                ? `${ch.from} ↔ ${ch.to}`
+                : `${Number(ch.value.toPrecision(6))} ${catalogue[p.kind][3]}`}
+              <strong>{current(r.amps[ch.id])}</strong>
+            </div>
+          ))}
+          {rgb && (
+            <div className="kv">
+              Total · {rgb.name}
+              <strong>{f.cycle ? current(rgb.sum) : '—'}</strong>
+            </div>
+          )}
+        </div>
+      )}
       {(p ?? wire)?.pins.map((k, i) => (
         <button className="kv" key={k} onClick={() => select(k)}>
           <span>
@@ -320,7 +359,7 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
           <strong>{f.cycle ? (u(k) == null ? 'Floating' : voltage(u(k))) : 'Off'}</strong>
         </button>
       ))}
-      {p && (
+      {p && !['dip', 'rgb', 'pot'].includes(p.kind) && (
         <div className="kv">
           Branch current<strong>{current(r.amps[id])}</strong>
         </div>
@@ -373,9 +412,11 @@ function Inspector({ c, t, f, selected: id, select, edit, remove, set, advanced,
       {p && (
         <>
           <p>
-            {range
-              ? 'While running, drag the centre up or right to adjust. Drag the rim to move, or pause to lift from anywhere.'
-              : 'Drag on the bench or use the arrow keys to nudge.'}
+            {latched(p)
+              ? 'Tap a switch or slide towards ON (I) to close. Drag the rim to move the part.'
+              : range
+                ? 'While running, drag the centre up or right to adjust. Drag the rim to move, or pause to lift from anywhere.'
+                : 'Drag on the bench or use the arrow keys to nudge.'}
           </p>
           <button className="action" onClick={() => step(id)}>
             Move to another strip

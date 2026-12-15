@@ -13,6 +13,12 @@ export type Reading = {
 export const blank: Reading = { volts: {}, amps: {}, logic: {}, faults: [], residual: 0 }
 type Branch = { id: string; a: string; b: string; g: number; offset: number; diode: boolean }
 
+export const rgbKnees = (red: number) => [red, 2.9, 3.1]
+export function segments(resistance: number, wiper = 50) {
+  const fraction = Math.max(0, Math.min(1, wiper / 100))
+  return [Math.max(1, resistance * (1 - fraction)), Math.max(1, resistance * fraction)]
+}
+
 // Partial-pivot Gaussian elimination. Fixed-voltage rows are eliminated during stamping.
 function eliminate(m: Float64Array[]) {
   const n = m.length
@@ -136,11 +142,13 @@ export function solve(
       case 'diode':
         branch(id, a, b, kind === 'led' ? 10 : 2, value, true)
         break
-      case 'rgb':
-        branch(id, a, b, 10, value, true)
-        branch(id + 'G', d, b, 10, 2.9, true)
-        branch(id + 'B', e, b, 10, 3.1, true)
+      case 'rgb': {
+        const [red, green, blue] = rgbKnees(value)
+        branch(id, a, b, 10, red, true)
+        branch(id + 'G', d, b, 10, green, true)
+        branch(id + 'B', e, b, 10, blue, true)
         break
+      }
       case 'button':
       case 'toggle':
         if (x) branch(id, a, kind === 'button' ? d : b, value)
@@ -150,9 +158,9 @@ export function solve(
         if ((x ?? 0) & 2) branch(id + 'B', d, e, value)
         break
       case 'pot': {
-        const pos = Math.max(0, Math.min(1, (x ?? 50) / 100))
-        branch(id, a, b, Math.max(1, value * (1 - pos)))
-        branch(id + 'B', b, d, Math.max(1, value * pos))
+        const [first, second] = segments(value, x)
+        branch(id, a, b, first)
+        branch(id + 'B', b, d, second)
         break
       }
       case 'ldr':
@@ -226,7 +234,9 @@ export function solve(
     for (const s of t.headers)
       if (drive[s.id] === 'Z' && t.used.has(s.id) && typeof logic[s.id] === 'string')
         faults.push(
-          `${s.id} · ${logic[s.id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
+          logic[s.id] === 'X' && /^A[0-5]$/.test(s.id)
+            ? `${s.id} · Valid analogue voltage, indeterminate digital bit. The ADC still samples the voltage.`
+            : `${s.id} · ${logic[s.id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
         )
     return { volts, amps, logic, faults, residual }
   }

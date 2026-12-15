@@ -103,6 +103,24 @@ export function centre(p: Part, holes: Record<string, Socket>): Point {
   return [s.reduce((v, p) => v + p.x, 0) / s.length, s.reduce((v, p) => v + p.y, 0) / s.length, z]
 }
 
+// The mesh, projected hit targets and flick direction share the same local
+// axes. The first contact stays above its own pins after a quarter turn.
+export function switchDeck(p: Part, holes: Record<string, Socket>) {
+  const [x, y] = centre(p, holes)
+  const [a, b, c] = p.pins.map((id) => holes[id])
+  const angle = Math.atan2(b.y - a.y, a.x - b.x)
+  const co = Math.cos(angle),
+    si = Math.sin(angle)
+  const side = c && (c.x - a.x) * si + (c.y - a.y) * co < 0 ? -1 : 1
+  const lanes = p.kind === 'dip' ? [-2.38 * side, 2.38 * side] : [0]
+  const at = (along: number, across: number, z: number): Point => [
+    x + along * co + across * si,
+    y - along * si + across * co,
+    z,
+  ]
+  return { angle, lanes, at }
+}
+
 class Kit {
   group = new T.Group()
   pigments = new Map<string, T.MeshPhongMaterial>()
@@ -397,7 +415,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
   if (p.kind === 'led' || p.kind === 'rgb') {
     const colour = p.colour ?? '#f12515'
     const lens = new T.MeshPhongMaterial({ color: colour, shininess: 80, specular: '#f6d4b4' })
-    k.disk(x, y, 8.8, 3.18, 0.88, '#87170f')
+    k.disk(x, y, 8.8, 3.18, 0.88, p.kind === 'rgb' ? '#abb4bd' : '#87170f')
     k.disk(x, y, 10.55, 2.85, 3.6, lens)
     k.mesh(new T.SphereGeometry(2.85, 40, 24), lens, x, y, 12.35)
     const cap = k.disk(x, y, 8.25, 3.3, 0.48, '#b7b0a0')
@@ -416,11 +434,17 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
     update.push((f) => {
       const [r, g, b] = [p.id, p.id + 'G', p.id + 'B'].map((id) => f.brightness[id] ?? 0)
       const level = Math.max(r, g, b)
-      if (p.kind === 'rgb') lens.color.setRGB(0.25 + r, 0.25 + g, 0.25 + b)
-      halo.material.color.copy(lens.color)
+      if (p.kind === 'rgb') {
+        const base = level ? 0.018 : 0.38
+        lens.color.setRGB(base + 0.6 * r, base + 0.6 * g, base + 0.6 * b)
+        lens.emissive.setRGB(r, g, b)
+        halo.material.color.setRGB(r, g, b)
+      } else {
+        halo.material.color.copy(lens.color)
+        lens.emissive.copy(lens.color).multiplyScalar(level * 2)
+        lens.emissive.g += level * 0.15
+      }
       halo.material.opacity = level
-      lens.emissive.copy(lens.color).multiplyScalar(level * 2)
-      lens.emissive.g += level * 0.15
       cap.visible = true
     })
   } else if (p.kind === 'resistor' || p.kind === 'diode') {
@@ -490,14 +514,49 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       dot.position.set(x + 2.67 * Math.cos(a), -y + 2.67 * Math.sin(a), 13.06)
     })
   } else if (p.kind === 'toggle' || p.kind === 'dip') {
-    turn(k.box(x, y, 7.4, 8, p.kind === 'dip' ? 9 : 5, 4, p.kind === 'dip' ? '#c53720' : black, 0.45))
-    for (let i = 0; i < (p.kind === 'dip' ? 2 : 1); i++) {
-      const s = turn(k.box(x, y, 10, 2.7, 1.75, 1.8, '#eee6d2', 0.28))
+    const deck = switchDeck(p, holes)
+    const print = (s: string, u: number, v: number, z: number, w: number) => {
+      const mark = k.decal(...deck.at(u, v, z), w, 1.86, label(s, w, 1.86, '#fff9e9'))
+      mark.rotation.z = deck.angle - Math.PI / 2
+    }
+    if (p.kind === 'dip') {
+      turn(k.box(x, y, 7.45, 10.2, 10.1, 4.1, '#bd2e21', 0.48))
+      turn(k.box(x, y, 9.43, 9.83, 9.85, 0.34, '#ec4128', 0.18))
+      print('ON', 4, 0, 9.63, 4.5)
+      for (const [i, lane] of deck.lanes.entries()) {
+        print(String(i + 1), -4, lane, 9.63, 2.25)
+        turn(k.box(...deck.at(0, lane, 9.62), 6.05, 3.15, 0.19, '#711e1c', 0.17))
+        turn(k.box(...deck.at(0, lane, 9.72), 5.59, 2.68, 0.15, black, 0.12))
+        const slider = turn(k.box(0, 0, 10.31, 2.74, 2.52, 1.16, '#fff6df', 0.24))
+        for (const dx of [-0.59, 0, 0.59]) {
+          const grip = k.box(0, 0, 0, 0.22, 2.03, 0.18, '#deceb2', 0.08)
+          grip.position.set(dx, 0, 0.58)
+          slider.add(grip)
+        }
+        update.push((f) => {
+          const closed = (f.inputs[p.id] ?? p.setting ?? 0) & (1 << i)
+          const [sx, sy] = deck.at(closed ? 1.39 : -1.39, lane, 0)
+          slider.position.set(sx, -sy, 10.31)
+        })
+      }
+    } else {
+      turn(k.box(x, y, 7.15, 9.4, 6.1, 3.9, '#19252c', 0.48))
+      turn(k.box(x, y, 9.16, 9.45, 6.18, 0.52, '#454e56', 0.24))
+      for (const end of [-1, 1]) print(end > 0 ? 'I' : 'O', end * 3.59, 0, 9.46, 1.85)
+      k.disk(x, y, 9.69, 2.43, 0.55, silver)
+      k.disk(x, y, 10.16, 1.89, 0.61, '#526372')
+      k.disk(x, y, 10.57, 1.32, 0.42, black)
+      const lever = k.disk(x, y, 12.1, 0.79, 4.65, silver)
+      const cap = k.mesh(new T.SphereGeometry(1.42, 24, 16), '#dde5eb', x, y, 14.15)
       update.push((f) => {
-        const dx = (f.inputs[p.id] ?? p.setting ?? 0) & (1 << i) ? 1.8 : -1.8
-        const dy = p.kind === 'dip' ? 2 - i * 4 : 0
-        s.position.x = x + dx * Math.cos(angle) - dy * Math.sin(angle)
-        s.position.y = -y + dx * Math.sin(angle) + dy * Math.cos(angle)
+        const dx = (f.inputs[p.id] ?? p.setting ?? 0) ? 2.55 : -2.55
+        const [sx, sy] = deck.at(dx, 0, 0)
+        cap.position.set(sx, -sy, 14.15)
+        lever.position.set((x + sx) / 2, -(y + sy) / 2, 12.22)
+        lever.quaternion.setFromUnitVectors(
+          new T.Vector3(0, 1, 0),
+          new T.Vector3(sx - x, y - sy, 3.86).normalize(),
+        )
       })
     }
   } else {

@@ -95,6 +95,23 @@ svg.art{width:76%;height:68%;max-height:66px;stroke:none;filter:drop-shadow(0 4p
 .plug:hover{stroke:#f8b653;stroke-width:2.5}
 .pick:hover{filter:drop-shadow(0 0 3px #fc4);fill:#f8b65333}
 .controlFace{cursor:ns-resize;fill:transparent;outline:none}
+.switchFace{cursor:pointer;stroke-linejoin:round}
+.switchFace:active{fill:#fff4}
+.switchPad{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.paper+.switchPad{margin-top:14px}
+.switchPad button{flex:1;min-width:70px;flex-direction:column;align-items:center;gap:4px;background:#283034;border:1px solid #455054;padding:7px 4px;font:500 12px var(--mono);color:#e3e8e8}
+.switchPad button span+span{display:flex;align-items:center;gap:4px;color:#b9c3c8;font:500 11px 'Inter Variable',sans-serif}
+.switchPad i{display:block;width:15px;height:8px;border-radius:5px;background:#69757b;padding:1px}
+.switchPad i:after{content:"";display:block;border-radius:50%;width:6px;height:6px;background:white}
+.switchPad button[aria-checked=true]{background:#213e36;border-color:#569989}
+.switchPad button[aria-checked=true] span+span{color:var(--mint)}
+.switchPad button[aria-checked=true] i{background:var(--mint)}
+.switchPad button[aria-checked=true] i:after{margin-left:auto;background:#142827}
+.bench>.switchPad{display:none}
+@media(max-width:999px) and (min-height:680px){
+  .bench>.switchPad{display:flex;position:absolute;top:68px;left:50%;transform:translateX(-50%);max-width:95%;z-index:2;background:#182124ea;gap:5px;padding:4px;border-radius:10px}
+  main.expanded .bench>.switchPad{display:none}
+}
 .controlFace:hover,.controlFace:focus-visible{stroke:var(--gold);stroke-width:2;outline:none}
 polyline.pick:hover{fill:none;stroke:#f8b65333}
 .viewRow{position:absolute;top:17px;left:18px;right:18px;z-index:4;pointer-events:none;gap:8px}

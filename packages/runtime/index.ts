@@ -1,6 +1,6 @@
 import { Uno } from '../board-uno'
 import { TeachingC3 } from '../board-c3'
-import { type Circuit, compile, profiles } from '../topology'
+import { type Circuit, compile, profiles, switchSetting } from '../topology'
 import { blank, solve, commitCapacitors, type Driver, type Inputs, type Reading } from '../electrical'
 
 export type Sample = {
@@ -147,6 +147,13 @@ export class Lab {
         this.events.push({ id, value: i % 2 ? value : 1 - value, cycle: this.cpu.cycles + us * 16 })
     this.events.sort((a, b) => a.cycle - b.cycle)
     this.resolve()
+  }
+  // Different DIP sliders can arrive before the next display frame. Apply
+  // each operation against the worker's actual bits, then log the full mask.
+  contact(id: string, bit: number, closed?: boolean) {
+    const value = this.inputs[id] ?? 0
+    const next = switchSetting(value, bit, closed)
+    if (value !== next) this.set(id, next)
   }
   private apply(id: string, value: number) {
     this.inputs[id] = value

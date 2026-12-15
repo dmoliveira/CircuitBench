@@ -26,8 +26,8 @@ function part(id: string, kind: Kind, value: number, ...pins: string[]): Part {
 }
 export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
-  const w = (a: string, b: string, colour: string) =>
-    c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour })
+  const w = (a: string, b: string, colour: string, bends?: number[][]) =>
+    c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
   if (key === 'mixer') {
     c.parts = [
       part('DS1', 'dip', 0.1, 'e4', 'f4', 'e7', 'f7'),
@@ -57,7 +57,14 @@ export function example(key: Example): Circuit {
       part('R3', 'resistor', 10000, 'i17', 'i23'),
     ]
     c.wires = []
-    w('5V', 'a9', '#f3503a')
+    w('5V', 'a9', '#f3503a', [
+      [-33, 32],
+      [-6, 29],
+      [0, 13],
+      [1, -13],
+      [10, -22],
+      [26, -22],
+    ])
     w('b9', 'b12', '#f3503a')
     w('GND2', 'j23', '#394452')
     w('A0', 'g17', '#42c7fd')

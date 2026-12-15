@@ -19,6 +19,7 @@ import { channels, signal, vcd, capture } from '../../packages/instruments'
 import { potential } from '../../packages/electrical'
 import { download } from './firmware'
 import { voltage, current } from './Guide'
+import { mix } from './branches'
 
 const tabs = [
   ['Oscilloscope', Activity],
@@ -93,7 +94,11 @@ export function Instruments({
   const plus = volts(probe),
     minus = volts(ref)
   const value = (id: string) => (!f.cycle ? '—' : volts(id) == null ? 'Z' : volts(id)!.toFixed(2))
-  const lamp = c.parts.find((p) => p.kind === 'led') ?? c.parts[0]
+  const lamp =
+    c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb') ??
+    c.parts.find((p) => p.kind !== 'dip') ??
+    c.parts[0]
+  const rgb = lamp?.kind === 'rgb' ? mix(lamp, f.reading) : undefined
   const bytes = f.serial.map((u) => u.byte)
   const tones = ['#ffc05e', '#61caff', '#8be6c1', '#e798bc', '#c1b1fd', '#8ed3eb', '#eee6cf', '#ff916e']
   const path = (samples: Frame['trace'], id: string, i: number, from: number) =>
@@ -112,7 +117,14 @@ export function Instruments({
       <div className="trayNav">
         <div className="trayTabs">
           {tabs.map(([name, Icon], i) => (
-            <button key={name} onClick={() => show(i)} className={tab === i ? 'active' : ''}>
+            <button
+              key={name}
+              title={name}
+              aria-label={name}
+              aria-pressed={tab === i}
+              onClick={() => show(i)}
+              className={tab === i ? 'active' : ''}
+            >
               <Icon />
               <span>{name}</span>
               {i === 4 && f.reading.faults.length > 0 && <em>{f.reading.faults.length}</em>}
@@ -397,11 +409,13 @@ export function Instruments({
               </button>
             ))}
             {lamp && (
-              <button onClick={() => select(lamp.id)}>
+              <button onClick={() => select(lamp.id)} title={rgb && `Total current · ${rgb.name}`}>
                 <i />
                 {lamp.id}
+                {rgb && ' ∑'}
                 <strong>
-                  {f.cycle ? current(f.reading.amps[lamp.id]).split(' ')[0] : '—'} <small>mA</small>
+                  {f.cycle ? current(rgb?.sum ?? f.reading.amps[lamp.id]).split(' ')[0] : '—'}{' '}
+                  <small>mA</small>
                 </strong>
               </button>
             )}

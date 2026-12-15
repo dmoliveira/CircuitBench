@@ -30,7 +30,8 @@ import type { Frame } from '../../packages/runtime'
 import { potential } from '../../packages/electrical'
 import { lift, preview, type Action, type Preview, type Point2 } from './manipulation'
 import PlacementLens from './PlacementLens'
-import { ControlFace, ControlReadout, ranges, tune } from './LiveControl'
+import { ControlFace, ControlReadout, ranges, setting, tune } from './LiveControl'
+import { contactName, flick, latched, SwitchPad, SwitchTargets, type Contact } from './Switches'
 
 export type Tool = 'select' | 'pan' | 'wire' | 'probe' | 'orbit'
 export type BenchHandle = {
@@ -47,6 +48,7 @@ type Props = {
   tool: Tool
   select: (s: string) => void
   press: (id: string, on: boolean) => void
+  contact: Contact
   set: (id: string, value: number) => void
   socket: (s: string) => void
   edit: (c: Circuit) => boolean
@@ -76,6 +78,7 @@ type Gesture = {
   socket?: string
   held?: string
   tuning?: ReturnType<typeof tune>
+  contact?: ReturnType<typeof flick>
   touch?: boolean
   shift?: boolean
 }
@@ -356,7 +359,7 @@ export default function Bench(props: Props) {
       return
     }
     if (first || !e.isPrimary) return
-    const { id: target, end, board, adjust } = (e.target as SVGElement).dataset
+    const { id: target, end, board, adjust, contact } = (e.target as SVGElement).dataset
     const d: Gesture = {
       id: e.pointerId,
       start,
@@ -380,6 +383,11 @@ export default function Bench(props: Props) {
       const part = c.parts.find((p) => p.id === target),
         wire = c.wires.find((w) => w.id === target)
       if (part) {
+        if (contact !== undefined && !e.shiftKey) {
+          clear()
+          d.contact = flick(part, +contact, t, projection)
+          return
+        }
         if (adjust !== undefined && !e.shiftKey) {
           clear()
           d.tuning = tune(part, frame)
@@ -415,12 +423,17 @@ export default function Bench(props: Props) {
     if (!d) {
       if (e.pointerType === 'touch') return
       Touch(false)
-      const { id: target, end, board, adjust } = (e.target as SVGElement).dataset
+      const { id: target, end, board, adjust, contact } = (e.target as SVGElement).dataset
       const pin = nearest(p)
       M(p)
       H(pin)
       props.setHover(pin)
       const part = c.parts.find((part) => part.id === target)
+      if (selectMode && contact !== undefined && part && !e.shiftKey) {
+        const closed = setting(part, frame) & (1 << +contact)
+        Hint(`${contactName(part, +contact)} · ${closed ? 'Closed' : 'Open'} · Tap or slide`)
+        return
+      }
       const text = target
         ? end !== undefined
           ? `${target} · Drag plug to reconnect`
@@ -442,6 +455,13 @@ export default function Bench(props: Props) {
       y = p.y - d.start.y
     if (!d.active && Math.hypot(x, y) < (d.held ? Math.max(9, scale * 3) : d.touch ? 5 : 3)) return
     d.active = true
+    if (d.contact) {
+      d.last = p
+      const next = d.contact.position(x, y)
+      M(p)
+      Hint(`${d.contact.name} · ${next === undefined ? 'Cancel' : next ? 'Close' : 'Open'}`)
+      return
+    }
     if (d.tuning) {
       const value = d.tuning.move(p.x - d.last.x, p.y - d.last.y)
       d.last = p
@@ -473,6 +493,13 @@ export default function Bench(props: Props) {
     const at = point(e)
     const { action, held } = d
     finish(false)
+    if (d.contact) {
+      if (at.x < 0 || at.x > w || at.y < 0 || at.y > h) return
+      const { id, bit, position } = d.contact
+      const next = position(at.x - d.start.x, at.y - d.start.y)
+      if (!d.active || next !== undefined) props.contact(id, bit, d.active ? next : undefined)
+      return
+    }
     if (d.active && action) {
       if (at.x < 0 || at.x > w || at.y < 0 || at.y > h) return
       const result = preview(action, at, c, t, projection, props.follow || e.shiftKey, d.touch)
@@ -489,8 +516,6 @@ export default function Bench(props: Props) {
       if (action.type === 'board') props.edit({ ...c, layout: result.pose.layout })
     } else if (!d.active && !held) {
       if (d.target) {
-        const part = c.parts.find((p) => p.id === d.target)
-        if (part?.kind === 'toggle') press(part.id, !(frame.inputs[part.id] ?? part.setting))
         select(d.target)
       } else if (d.socket) socket(d.socket)
       else if (pending) {
@@ -613,35 +638,44 @@ export default function Bench(props: Props) {
             )}
           </g>
         ))}
+        {/* Oblique views can project a lead across a raised control or LED.
+            Body targets take priority regardless of component insertion order. */}
+        <g pointerEvents={selectMode ? 'auto' : 'none'}>
+          {parts
+            .filter(({ p }) => p.id !== pickup?.part.id && ['resistor', 'diode'].includes(p.kind))
+            .map(({ p, ends }) => (
+              <line
+                key={p.id}
+                x1={ends[0].x}
+                y1={ends[0].y}
+                x2={ends[1].x}
+                y2={ends[1].y}
+                stroke={fallback ? 'tan' : 'transparent'}
+                strokeWidth={scale * 3.5}
+                data-id={p.id}
+                className="pick grab"
+              />
+            ))}
+        </g>
         {parts
           .filter(({ p }) => p.id !== pickup?.part.id)
-          .map(({ p, x, y, ends }) => (
+          .map(({ p, x, y }) => (
             <g key={p.id} pointerEvents={selectMode ? 'auto' : 'none'}>
-              {['resistor', 'diode'].includes(p.kind) && (
-                <line
-                  x1={ends[0].x}
-                  y1={ends[0].y}
-                  x2={ends[1].x}
-                  y2={ends[1].y}
-                  stroke={fallback ? 'tan' : 'transparent'}
-                  strokeWidth={scale * 3.5}
-                  data-id={p.id}
-                  className="pick grab"
-                />
-              )}
               <circle
                 data-id={p.id}
                 className="pick grab"
                 cx={x}
                 cy={y}
-                r={Math.max(9, (['button', 'pot', 'dip'].includes(p.kind) ? 5 : 3.65) * scale)}
+                r={Math.max(9, (['button', 'pot', 'dip', 'toggle'].includes(p.kind) ? 5 : 3.65) * scale)}
                 fill={
                   fallback
                     ? p.kind === 'led'
                       ? frame.reading.amps[p.id]
                         ? '#ff372a'
                         : '#971c13'
-                      : '#323e46'
+                      : p.kind === 'rgb'
+                        ? `rgb(${['', 'G', 'B'].map((s) => Math.round(40 + 215 * (frame.brightness[p.id + s] ?? 0))).join(',')})`
+                        : '#323e46'
                     : 'transparent'
                 }
                 stroke={selected === p.id ? '#ffb846' : 'none'}
@@ -650,7 +684,18 @@ export default function Bench(props: Props) {
               {selectMode && props.running && ranges[p.kind] && (
                 <ControlFace part={p} frame={frame} t={t} projection={projection} set={props.set} />
               )}
-              {fallback && (
+              {latched(p) && (
+                <SwitchTargets
+                  p={p}
+                  frame={frame}
+                  t={t}
+                  projection={projection}
+                  contact={props.contact}
+                  fallback={fallback}
+                  enabled={selectMode}
+                />
+              )}
+              {fallback && !latched(p) && (
                 <text
                   x={x}
                   y={y + 3}
@@ -759,6 +804,7 @@ export default function Bench(props: Props) {
           />
         )}
       </svg>
+      {selectMode && !motion && <SwitchPad parts={c.parts} frame={frame} contact={props.contact} />}
       {adjusting ? (
         <ControlReadout
           part={adjusting}

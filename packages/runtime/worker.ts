@@ -5,6 +5,7 @@ export type Command =
   | { type: 'load'; c: Circuit; firmware: string }
   | { type: 'edit'; c: Circuit }
   | { type: 'set'; id: string; value: number; bounce?: boolean }
+  | { type: 'contact'; id: string; bit: number; closed?: boolean }
   | { type: 'send'; text: string }
   | { type: 'speed'; speed: number }
   | { type: 'trigger'; pin: string }
@@ -75,7 +76,9 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         rate = 0
         replayEnd = Infinity
         lab = new Lab(cmd.c, cmd.firmware)
-        break
+        // The following play, step or replay owns the first frame; a paused
+        // cycle-zero frame here would briefly overwrite the recovered draft.
+        return
       case 'edit':
         run = false
         lab.edit(cmd.c)
@@ -93,6 +96,9 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         break
       case 'set':
         lab.set(cmd.id, cmd.value, cmd.bounce)
+        break
+      case 'contact':
+        lab.contact(cmd.id, cmd.bit, cmd.closed)
         break
       case 'speed':
         speed = cmd.speed

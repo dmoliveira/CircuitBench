@@ -49,6 +49,7 @@ import {
   component,
   profiles,
   pitch,
+  switchSetting,
   type Circuit,
   type Kind,
   type Part,
@@ -303,8 +304,9 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   }
   function run(step = false) {
     if (running && !step) {
+      // Only the worker knows the final cycle and serial bytes. Let its
+      // acknowledgement drive both "Paused" and the last recovery write.
       post({ type: 'pause' })
-      Run(false)
       return
     }
     if (stale) {
@@ -348,6 +350,14 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   }
   function press(id: string, on: boolean) {
     set(id, Number(on))
+  }
+  function contact(id: string, bit: number, closed?: boolean) {
+    if (started.current) {
+      post({ type: 'contact', id, bit, closed })
+    } else {
+      const value = c.parts.find((p) => p.id === id)?.setting ?? 0
+      set(id, switchSetting(value, bit, closed))
+    }
   }
   function select(s: string) {
     Select(s)
@@ -644,7 +654,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       if (
         popup ||
         view === 'Code' ||
-        (e.target as Element)?.closest('input,textarea,select,[contenteditable=true]')
+        (e.target as Element)?.closest('input,textarea,select,[contenteditable=true]') ||
+        (e.code === 'Space' && (e.target as Element)?.closest('[role=switch]'))
       )
         return
       if (e.code === 'Space' && button) {
@@ -888,6 +899,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                 colour,
                 showNets: nets,
                 setHover: Hover,
+                contact,
               }}
               bend={(p) => Bends((bs) => [...bs.slice(0, 11), p])}
             />
@@ -1028,6 +1040,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             progress,
             running,
             set,
+            contact,
             advanced,
             remove,
           }}
