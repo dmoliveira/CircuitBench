@@ -22,6 +22,7 @@ export const examples = {
   bridge: 'Wheatstone bridge',
   latency: 'Serial latency',
   sample: 'ADC sample and hold',
+  filter: 'PWM low-pass filter',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -33,6 +34,34 @@ export function example(key: Example): Circuit {
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>
     c.wires.push({ id: 'W' + (c.wires.length + 1), pins: [a, b], colour, ...(bends ? { bends } : {}) })
+  if (key === 'filter') {
+    // S1 bypasses only R2. R1 stays in series with D9 at both settings.
+    // The blue jumper crosses the trench so A1 can probe C1 directly.
+    c.parts = [
+      part('R1', 'resistor', 1000, 'c6', 'c12'),
+      part('R2', 'resistor', 9000, 'b12', 'b18'),
+      part('C1', 'capacitor', 1, 'c18', 'c22'),
+      { ...part('S1', 'toggle', 0.1, 'e12', 'e15'), setting: 1 },
+      part('RV1', 'pot', 10000, 'h6', 'h10', 'h14'),
+    ]
+    c.wires = []
+    w('D9', 'a6', '#ffac24')
+    w('GND', 'a22', '#394452', [
+      [-20, -32],
+      [12, -32],
+      [58, -29],
+    ])
+    w('a15', 'a18', '#ac7aee')
+    w('e18', 'f18', '#54bdec')
+    w('5V', 'j6', '#f3503a')
+    w('GND2', 'j14', '#394452')
+    w('A0', 'j10', '#10b36f')
+    w('A1', 'j18', '#54bdec', [
+      [-5, 32],
+      [26, 32],
+      [50, 26],
+    ])
+  }
   if (key === 'mixer' || key === 'driver') {
     c.parts = [
       part('DS1', 'dip', 0.1, 'e4', 'f4', 'e7', 'f7'),

@@ -18,7 +18,7 @@ writeFileSync(
   `<!doctype html><html lang="en-AU"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arduino electronics lessons &amp; interactive circuit worksheets | CircuitBench</title>
-<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM, RC timing, a Wheatstone bridge and UART frames. Use a virtual meter, scope and serial monitor.">
+<meta name="description" content="Explore ${lessons.length} Arduino labs: breadboard wiring, RGB LEDs, ADC sampling, PWM filters, RC timing, a Wheatstone bridge and UART frames. Use a virtual meter, scope and serial monitor.">
 <link rel="canonical" href="${site}notebook/"><link rel="icon" href="../mark.svg">
 <style>body{font:16px/1.55 system-ui;background:#182123;color:#f2eee4;margin:0 auto;padding:36px 5%;max-width:1120px}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.1}h2{letter-spacing:-.04em;margin:8px 0}small{font:600 12px monospace;letter-spacing:.1em;color:#fac164}
@@ -185,6 +185,8 @@ def inspect_conversion(data):
     print("Captured:", voltage, "V; predicted code", min(1023,max(0,math.floor(1024*voltage/ref))),
           "reported", sample["code"])
     # Compare only with the matching lab 22 circuit: 1 kΩ and a 5 V step.
+    if not sample["first"] or not data["signals"] or not {"g14","C1","R1"} <= data["signals"][0]["values"].keys():
+        return
     for uf in (1,2):
         tau = 1000*uf*1e-6
         analytic = 5*(1-math.exp(-t/tau))
@@ -197,6 +199,59 @@ if path.exists():
     inspect_conversion(json.loads(path.read_text()))
 else:
     print("Export lab 22 trace JSON as circuitbench.json beside this notebook.")`,
+  `import json, math, pathlib
+# At steady state the end of one discharge is the next starting voltage.
+# A 25 Ω output resistance is in series with the filter for both levels.
+def filter_prediction(compare, closed):
+    r2 = 1 / (1/9000 + 1/0.1) if closed else 9000
+    tau = (25 + 1000 + r2) * 1e-6
+    period = 510 * 64 / 16e6
+    duty = compare / 255
+    a = math.exp(-period * duty / tau)
+    b = math.exp(-period * (1-duty) / tau)
+    high = 5 * (1-a) / (1-a*b)
+    low = high * b
+    return tau*1000, 5*duty, low, high, high-low
+
+print("Wiper / S1 / tau (ms) / mean / minimum / maximum / Vpp (V)")
+for percent, compare in [(25,64), (50,128), (75,192)]:
+    for closed in (True,False):
+        print(percent, "closed" if closed else "open", *(round(x,4) for x in filter_prediction(compare,closed)))
+
+# Recompute from raw events, without reading the scope's summary.
+# Include each held voltage for its actual duration, excluding the right edge.
+def between_cursors(data):
+    scope = data.get("scope", {})
+    marks = sorted(map(int, scope.get("cursorPs", [])))
+    if len(marks) != 2 or marks[0] == marks[1] or marks[1] > int(scope["endPs"]):
+        return
+    start, end = marks
+    rows = data["signals"]
+    samples = []
+    for i, row in enumerate(rows):
+        t = int(row["tPs"])
+        if t >= end:
+            break
+        next_t = int(rows[i+1]["tPs"]) if i+1 < len(rows) else end
+        duration = min(next_t,end) - max(t,start)
+        if duration > 0:
+            value = row["values"].get("A1")
+            if value is None:
+                return
+            samples.append((duration,value))
+    if sum(dt for dt,v in samples) != end-start:
+        return
+    mean = sum(dt*v for dt,v in samples)/(end-start)
+    rms = math.sqrt(sum(dt*v*v for dt,v in samples)/(end-start))
+    values = [v for dt,v in samples]
+    return mean, max(values)-min(values), rms
+
+path = pathlib.Path("circuitbench.json")
+stats = between_cursors(json.loads(path.read_text())) if path.exists() else None
+if stats:
+    print("Captured A1 to ground: mean %.6f V, Vpp %.6f V, RMS %.6f V" % stats)
+else:
+    print("Pause lab 23, mark one period with T and export circuitbench.json beside this notebook.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

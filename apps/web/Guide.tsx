@@ -136,7 +136,7 @@ export function Guide(props: Props) {
                   strokeLinecap="round"
                 />
               </svg>
-              <PartArt kind={lamp?.kind ?? 'uno'} />
+              <PartArt kind={l.key === 'filter' ? 'capacitor' : (lamp?.kind ?? 'uno')} />
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />

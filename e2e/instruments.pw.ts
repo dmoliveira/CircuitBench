@@ -275,6 +275,51 @@ test('the GPIO driver lesson recovers the unrounded output resistance from two d
 
 test.describe('touch oscilloscope', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('lab 23 measures one PWM cycle, changes the filter and fits the smaller ripple', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=23')
+    const toggle = page.getByRole('switch', { name: 'S1', exact: true })
+    const run = page.locator('.run')
+    const stats = page.getByRole('group', { name: 'Voltages between cursors' })
+    const output = stats.locator(':scope > div').last()
+    await expect(toggle).toBeChecked()
+    for (const closed of [true, false]) {
+      if (!closed) {
+        await page.getByTitle('Clear cursors').tap()
+        await toggle.tap()
+        await expect(toggle).not.toBeChecked()
+      }
+      const previous = parseFloat(await page.locator('.timer').innerText())
+      await run.tap()
+      await page.waitForFunction(
+        (t) => parseFloat(document.querySelector('.timer')!.textContent!) > t + 0.12,
+        previous,
+      )
+      await run.tap()
+      await expect(page.locator('.power')).toHaveText('Paused')
+      await page.getByTitle('Mark one period').tap()
+      // Instruction-boundary jitter moves some full periods across a 1 mV rounding boundary.
+      await expect(output).toContainText(/Mean 2\.5(?:09|10) V/)
+      await expect(output).toContainText(closed ? /Vpp 2\.29[12] V/ : 'Vpp 0.254 V')
+      await expect(output).toContainText(closed ? /RMS 2\.60[01] V/ : 'RMS 2.511 V')
+      await page.getByRole('button', { name: 'Log reading' }).tap()
+    }
+    const original = JSON.parse(await download(page, 'Export trace JSON'))
+    await page.getByTitle('Fit A1 vertically').tap()
+    await expect(page.locator('.scopeGrid')).toContainText('2.35 V')
+    await page.getByTitle('Zoom to cursors').tap()
+    const fitted = JSON.parse(await download(page, 'Export trace JSON'))
+    expect(fitted.scope.cursorPs).toEqual(original.scope.cursorPs)
+    expect(fitted.scope.interval).toEqual(original.scope.interval)
+    expect(fitted.scope.interval.channels[1].peakToPeak).toBeCloseTo(0.254, 3)
+    await page.getByTitle('Restore A1 scale').tap()
+    await expect(page.locator('.scopeGrid')).not.toContainText('2.35 V')
+    await page.getByTitle('Lab notebook').tap()
+    await expect(page.getByLabel('Lab notes')).toHaveValue(
+      /A1 · Mean 2\.5(?:09|10) V · Vpp 2\.29[12] V[\s\S]*A1 · Mean 2\.510 V · Vpp 0\.254 V/,
+    )
+  })
   test('lab 22 links an ADC word, its hold and the later conversion result to a single RC step', async ({
     page,
   }) => {

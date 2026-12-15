@@ -277,4 +277,23 @@ export const lessons: Lesson[] = [
       'Step four more times and read the complete line in Serial. Double C1 to 2 µF, reset and repeat. Expand ADC to see where the sample falls between code thresholds.',
     scope: { msPerDiv: 0.1, anchored: true, channel: 0 },
   },
+  {
+    key: 'filter',
+    name: 'PWM low-pass filter',
+    level: 'Advanced',
+    question: 'Can digital pulses make a steady voltage?',
+    predict: 'D9 sends about 490 pulses per second. Will the blue trace follow every pulse?',
+    test: 'Run at 50%. When the trace settles, pause and tap T below the scope. Log the mean and peak-to-peak ripple (Vpp) on A1. Clear the cursors, open S1 and repeat.',
+    why: 'C1 charges through R1 and discharges between pulses. Opening S1 adds R2 in series, slowing both changes. At steady state the average stays close to 5 V × duty, but the ripple shrinks.',
+    change:
+      'Tap Fit beside A1 to magnify the ripple. Reset the scale. Turn RV1 to 75%, run and repeat. Which setting settles sooner after a change?',
+    scope: {
+      probes: [
+        ['D9', 'GND'],
+        ['A1', 'GND'],
+      ],
+      channel: 0,
+      msPerDiv: 1,
+    },
+  },
 ]
