@@ -1,14 +1,16 @@
 import {lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {BookOpen,Box,Cable,Check,ChevronDown,CodeXml,Cpu,FileCode2,FlaskConical,FolderOpen,Hand,Layers3,Minus,MousePointer2,Network,PanelLeftOpen,PanelRightOpen,Pause,Pipette,Play,Plus,Redo2,Rotate3D,RotateCcw,Scan,Settings2,StepForward,Undo2,X,Zap} from 'lucide-react'
-import {compile,catalogue,footprint,component,profiles,type Circuit,type Kind} from '../../packages/topology'
+import {compile,catalogue,component,profiles,pitch,type Circuit,type Kind,type Part} from '../../packages/topology'
+import {footprint} from '../../packages/topology/placement'
+import {centre} from '../../packages/scene/models'
 import {example,examples,type Example} from '../../packages/topology/examples'
 import {lessons} from '../../packages/lessons'
 import {emptyFrame,type Frame} from '../../packages/runtime'
 import type {Command} from '../../packages/runtime/worker'
 import {parseHex} from '../../packages/board-uno/hex'
 import {TeachingC3} from '../../packages/board-c3'
-import Bench,{home,type Tool} from './Bench'
+import Bench,{home,type Tool,type BenchHandle} from './Bench'
 import {Parts,type Choice} from './Parts'
 import {Guide,Palette} from './Guide'
 import {Instruments} from './Instruments'
@@ -53,6 +55,7 @@ function App(){
   const [hover,Hover]=useState(''),[tab,Tab]=useState(0),[big,Big]=useState(false),[probe,Probe]=useState('D2')
   const [progress,Progress]=useState(0),[message,Message]=useState(''),[moving,Moving]=useState('')
   const [entry,Entry]=useState(''),[dest,Dest]=useState('')
+  const bench=useRef<BenchHandle>(null)
   const [bounce,Bounce]=useState(key==='bounce'||key==='debounce')
   const worker=useRef<Worker|null>(null),input=useRef<HTMLInputElement>(null),started=useRef(false)
   const profile=profiles[c.board],advanced=level==='Advanced',stale=draft!==program.source
@@ -114,8 +117,13 @@ function App(){
   function edit(next:Circuit,history=true){
     try{compile(next)}catch(e){Message(String(e));return false}
     if(history){Undo(x=>[...x.slice(-79),c]);Redo([])}
-    if(started.current){post({type:'edit',c:next});Run(false)}
-    C(next);mode('select');Record(undefined)
+    // A board translation is purely mechanical. Do not reset a running
+    // experiment, discharge its capacitors or invalidate replay.
+    if(next.parts!==c.parts||next.wires!==c.wires){
+      if(started.current){post({type:'edit',c:next});Run(false)}
+      Record(undefined)
+    }
+    C(next);mode('select')
     return true
   }
   function history(back:boolean){
@@ -140,14 +148,33 @@ function App(){
     while(c.wires.some(w=>w.id==='W'+n))n++
     return edit({...c,wires:[...c.wires,{id:'W'+n,pins:[a,b],colour,bends}]})
   }
+  function mark(id:string){
+    Select(id);Inspect(true)
+  }
+  function seat(part:Part,pins:string[]){
+    const existing=c.parts.find(x=>x.id===part.id)
+    if(existing&&existing.pins.every((pin,i)=>pin===pins[i])){mode('select');mark(part.id);return true}
+    const next={...part,pins}
+    const parts=existing?c.parts.map(x=>x.id===part.id?next:x):[...c.parts,next]
+    if(!edit({...c,parts}))return false
+    mark(part.id)
+    return true
+  }
+  function adjust(p:Part,dx:number,dy:number,turns=0){
+    const [x,y]=centre(p,t.holes)
+    const target=footprint(t,p,turns).nearest(x+dx*pitch,y+dy*pitch)
+    if(!target||(!turns&&Math.hypot(target.x-x-dx*pitch,target.y-y-dy*pitch)>.1)){
+      Message('No holes at that position. Drag to another strip.');return
+    }
+    seat(p,target.pins)
+  }
   function socket(s:string,choice=kind){
     if(!t.holes[s]){Message('Select a valid socket name.');return false}
     if(choice){
-      if(!Object.hasOwn(catalogue,choice)||t.holes[s].header){Message('Choose a breadboard strip, a1 to j30.');return false}
-      const pins=footprint(s,choice,angle),old=c.parts.find(p=>p.id===moving)
-      const p=old?{...old,pins}:component(c,choice,pins)
-      if(edit({...c,parts:[...c.parts.filter(x=>x.id!==moving),p]})){select(p.id);return true}
-      return false
+      const p=c.parts.find(p=>p.id===moving)??component(c,choice)
+      const target=footprint(t,p,angle).at(t.holes[s])
+      if(!target){Message('Choose a breadboard socket where all leads fit.');return false}
+      return seat(p,target.pins)
     }
     if(tool==='probe'){Probe(s);Tab(3);return true}
     if(t.used.has(s)){
@@ -219,6 +246,7 @@ function App(){
   }
   useEffect(()=>{
     const button=c.parts.find(p=>p.kind==='button')
+    const part=c.parts.find(p=>p.id===selected)
     function keys(e:KeyboardEvent){
       if(popup||view==='Code'||(e.target as Element)?.closest('input,textarea,select,[contenteditable=true]'))return
       if(e.code==='Space'&&button){
@@ -227,7 +255,14 @@ function App(){
       if(e.type==='keyup'||e.repeat)return
       if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();history(!e.shiftKey)}
       else if(e.key==='Escape'){mode('select');select('')}
-      else if(e.code==='KeyR'&&kind)Angle(x=>(x+1)%4)
+      else if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey){
+        if(kind)Angle(x=>(x+1)%4)
+        else if(part&&tool==='select')adjust(part,0,0,1)
+      }
+      else if(e.key.startsWith('Arrow')&&view==='Bench'&&tool==='select'&&part&&!kind){
+        e.preventDefault()
+        adjust(part,Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'),Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'))
+      }
       else if(e.key==='Delete'||e.key==='Backspace')remove()
       else if(e.code==='KeyW')place('wire')
       else if(e.code==='Home')move(home)
@@ -262,7 +297,8 @@ function App(){
         <button title="Lab settings" onClick={()=>P('settings')}><Settings2/></button>
       </div>
     </header>
-    {side&&<Parts chosen={tool==='wire'?'wire':kind} onPick={place} close={()=>Side(false)}/>}
+    {side&&<Parts chosen={tool==='wire'?'wire':kind} onPick={place} close={()=>Side(false)}
+      take={view==='Bench'?(kind,id,x,y)=>{mode('select');if(narrow())Side(false);bench.current?.take(kind,id,x,y)}:undefined}/>}
     <section className="workspace">
       <div className="viewRow">
         <button className={'showSide '+(side?'mobileOnly':'')} title="Components" onClick={()=>{Side(!side);if(narrow())Right(false)}}><PanelLeftOpen/></button>
@@ -274,9 +310,9 @@ function App(){
         <button className={'showGuide '+(right?'mobileOnly':'')} title="Lab guide and inspector" onClick={()=>{Right(!right);if(narrow())Side(false)}}><PanelRightOpen/></button>
       </div>
       {view==='Bench'?<>
-        <Bench {...{c,t,frame:f,camera,move,tool,select,press,socket,selected,pending,kind,angle,bends,colour,showNets:nets,setHover:Hover}} bend={p=>Bends(bs=>[...bs.slice(0,11),p])}/>
+        <Bench ref={bench} {...{c,t,frame:f,camera,move,tool,select,press,socket,mark,seat,edit,moving,selected,pending,kind,angle,bends,colour,showNets:nets,setHover:Hover}} bend={p=>Bends(bs=>[...bs.slice(0,11),p])}/>
         {kind||tool==='wire'||tool==='probe'?<div className="taskBar">
-          <span>{kind?`Place ${catalogue[kind][0]}`:tool==='probe'?'Select a probe point':pending?`${pending} → choose end`:'Select first socket'}</span>
+          <span>{kind?`${moving?'Move '+moving:'Place '+catalogue[kind][0]} · first lead`:tool==='probe'?'Select a probe point':pending?`${pending} → choose end`:'Select first socket'}</span>
           {kind?<button onClick={()=>Angle(x=>(x+1)%4)}>Rotate {angle*90}°</button>:tool==='wire'?<Palette value={colour} pick={Colour}/>:null}
           <button onClick={con}>By name</button><button title="Cancel" onClick={()=>mode('select')}><X/></button>
         </div>:null}
@@ -289,7 +325,7 @@ function App(){
       </>:view==='Schematic'?<Schematic c={c} t={t} f={f} pick={select}/>:<Suspense fallback={<p>Opening editor…</p>}><Code program={program} draft={draft} compiler={services.uno} compiled={prog=>{reset();Record(undefined);Program(prog);Draft(prog.source);Message(`Compiled · ${prog.hash.slice(0,12)}`)}} write={s=>{if(started.current)reset();Draft(s)}} c3={c.board==='c3'} load={()=>input.current?.click()} reset={()=>{reset();Record(undefined);const orig=firmware(key,c.board);Program(orig);Draft(orig.source)}} apply={()=>{try{new TeachingC3(draft,()=>{});reset();Record(undefined);Program({...program,image:draft,source:draft});Message('Teaching sketch applied.')}catch(e){Message(String(e))}}}/></Suspense>}
     </section>
     {right&&<Guide {...{c,t,f,select,selected,edit,lesson,num,inspect,press,progress,running,set,advanced,remove}} tab={Inspect} open={()=>P('notebook')} close={()=>Right(false)}
-      step={id=>{const p=c.parts.find(p=>p.id===id)!;place(p.kind);Moving(id)}} changeLab={()=>{const i=(num+1)%lessons.length;load(lessons[i].key,i)}}/>}
+      rotate={p=>adjust(p,0,0,1)} step={id=>{const p=c.parts.find(p=>p.id===id)!;place(p.kind);Moving(id)}} changeLab={()=>{const i=(num+1)%lessons.length;load(lessons[i].key,i)}}/>}
     <Instruments key={`${key}${c.board}${epoch}`} {...{c,f,t,tab,probe,advanced,big,select}} hash={program.hash} show={n=>{Tab(n);if(n<0)Big(false)}} setProbe={Probe}
       send={text=>post({type:'send',text})} trigger={pin=>post({type:'trigger',pin})} rc={key==='rc'} pwm={key==='pwm'} expand={()=>{if(tab<0)Tab(0);Big(!big)}}/>
     <footer>
@@ -338,7 +374,8 @@ function App(){
       <label><input type="checkbox" checked={bounce} onChange={e=>Bounce(e.target.checked)}/> Contact bounce · 6.36 ms</label>
       <label><input type="checkbox" checked={nets} onChange={e=>Nets(e.target.checked)}/> Show connected sockets</label>
       <label><input type="checkbox" checked={high} onChange={e=>High(e.target.checked)}/> Classroom contrast</label>
-      <p>W · wire, R · rotate part, Space · hold button, Home · fit, Esc · cancel. Drag to pan, right-drag to orbit. Edits pause the CPU and discharge capacitors.</p>
+      <p>Drag parts, jumper ends or either board. Drag the mat to pan, right-drag to orbit. Scroll to zoom at the pointer.</p>
+      <p>Arrows · nudge selection, W · wire, R · rotate part, Space · hold button, Home · fit, Esc · cancel. Circuit edits pause the CPU and discharge capacitors.</p>
       <button className="action" onClick={con}><Zap/>Connect by name</button>
       <a href={repo+'/blob/main/capabilities.json'} target="_blank" rel="noreferrer">Model coverage and evidence ↗</a>
     </div></Modal>}

@@ -1,12 +1,39 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+  type PointerEvent,
+} from 'react'
 import { BenchRenderer, home, project, type Camera } from '../../packages/scene/view'
-import { centre, curve, position, route, type Point } from '../../packages/scene/models'
-import { type Circuit, type Topology, type Kind, footprint } from '../../packages/topology'
+import {
+  centre,
+  curve,
+  position,
+  route,
+  terminals,
+  type Point,
+  type Pose,
+} from '../../packages/scene/models'
+import {
+  component,
+  type Circuit,
+  type Topology,
+  type Kind,
+  type Part,
+  type Layout,
+} from '../../packages/topology'
 import type { Frame } from '../../packages/runtime'
 import { potential } from '../../packages/electrical'
+import { lift, preview, type Action, type Preview, type Point2 } from './manipulation'
 
 export type Tool = 'select' | 'pan' | 'wire' | 'probe' | 'orbit'
+export type BenchHandle = { take: (kind: Kind, id: number, x: number, y: number) => void }
 type Props = {
+  ref: Ref<BenchHandle>
   c: Circuit
   t: Topology
   frame: Frame
@@ -15,7 +42,11 @@ type Props = {
   tool: Tool
   select: (s: string) => void
   press: (id: string, on: boolean) => void
-  socket: (s: string, kind?: Kind) => void
+  socket: (s: string) => void
+  edit: (c: Circuit) => boolean
+  seat: (p: Part, pins: string[]) => void
+  mark: (id: string) => void
+  moving: string
   selected: string
   pending: string
   kind?: Kind
@@ -26,6 +57,19 @@ type Props = {
   showNets: boolean
   setHover: (s: string) => void
 }
+type Gesture = {
+  id: number
+  start: Point2
+  last: Point2
+  active: boolean
+  action?: Action
+  cam?: Camera
+  orbit?: boolean
+  target?: string
+  socket?: string
+  held?: string
+}
+
 export default function Bench(props: Props) {
   const {
     c,
@@ -44,56 +88,68 @@ export default function Bench(props: Props) {
     colour,
     bends,
   } = props
-  const ref = useRef<HTMLCanvasElement>(null),
-    renderer = useRef<BenchRenderer | null>(null)
-  const [size, setSize] = useState([860, 540]),
-    [w, h] = size
-  const [fallback, setFallback] = useState(false),
-    [hover, H] = useState(''),
-    [mouse, M] = useState({ x: 0, y: 0 })
-  const drag = useRef<{ x: number; y: number; cam: Camera; orbit: boolean } | null>(null)
-  const [dragKind, setDragKind] = useState<Kind>()
-  const candidate = kind ?? dragKind
+  const canvas = useRef<HTMLCanvasElement>(null),
+    surface = useRef<SVGSVGElement>(null)
+  const renderer = useRef<BenchRenderer | null>(null)
+  const [[w, h], setSize] = useState([860, 540])
+  const [fallback, setFallback] = useState(false)
+  const [hover, H] = useState(''),
+    [mouse, M] = useState<Point2>(),
+    [hint, Hint] = useState('')
+  const gesture = useRef<Gesture | undefined>(undefined),
+    [motion, Motion] = useState<Preview>()
   const projection = useMemo(() => project(w, h, camera), [w, h, camera])
   const { xy, scale } = projection
+  const candidate = useMemo(
+    () =>
+      kind
+        ? lift(t, c.parts.find((p) => p.id === props.moving) ?? component(c, kind), angle, true)
+        : undefined,
+    [kind, t, c, props.moving, angle],
+  )
+  const hoverPreview = useMemo(
+    () => (candidate && mouse ? preview(candidate, mouse, c, t, projection) : undefined),
+    [candidate, mouse, c, t, projection],
+  )
+  const drag = motion ?? hoverPreview
+  const selectMode = tool === 'select' && !kind
+  const rest = useMemo<Pose>(() => ({ holes: t.holes, layout: c.layout }), [t, c])
+  const pose = drag?.pose ?? rest
+  const { pickup, plug } = pose
   const holes = useMemo(
-    () => Object.values(t.holes).map((s) => ({ ...xy(position(s)), s })),
-    [t, projection],
+    () => Object.values(pose.holes).map((s) => ({ ...xy(position(s)), s })),
+    [pose.holes, projection],
   )
   const tracks = useMemo(
     () =>
       c.wires.map((wire) => {
-        const line = curve(route(wire, c.board))
-        return {
-          wire,
-          points: line
-            .getPoints(80)
-            .map((v) => {
-              const p = xy([v.x, -v.y, v.z])
-              return `${p.x},${p.y}`
-            })
-            .join(' '),
-        }
+        const points = curve(route(wire, pose))
+          .getPoints(80)
+          .map((v) => {
+            const p = xy([v.x, -v.y, v.z])
+            return `${p.x},${p.y}`
+          })
+          .join(' ')
+        const ends = terminals(wire, pose).map((s) => xy([s.x, s.y, s.z + 1.4]))
+        return { wire, points, ends }
       }),
-    [c, projection],
+    [c, projection, pose.holes, plug],
   )
   const parts = useMemo(
     () =>
       c.parts.map((p) => {
-        const pt = centre(p, t.holes)
-        const centrePoint = xy([pt[0], pt[1], p.kind === 'led' ? 14 : pt[2]])
-        const ends = p.pins.map((id) => xy(position(t.holes[id])))
-        return { p, ...centrePoint, ends }
+        const ends = p.pins.map((id) => xy(position(pose.holes[id])))
+        return { p, ...xy(centre(p, pose.holes)), ends }
       }),
-    [c, t, projection],
+    [c, pose.holes, projection],
   )
   useLayoutEffect(() => {
-    const canvas = ref.current!
-    const ro = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect
+    const el = canvas.current!
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
       if (width > 0 && height > 0) setSize([width, height])
     })
-    ro.observe(canvas)
+    ro.observe(el)
     const lost = (e: Event) => {
       e.preventDefault()
       setFallback(true)
@@ -102,21 +158,21 @@ export default function Bench(props: Props) {
       setFallback(false)
       renderer.current?.render()
     }
-    canvas.addEventListener('webglcontextlost', lost)
-    canvas.addEventListener('webglcontextrestored', restored)
+    el.addEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
     try {
-      if (canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true }))
-        renderer.current = new BenchRenderer(canvas, c)
+      if (el.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true }))
+        renderer.current = new BenchRenderer(el, c)
       else setFallback(true)
-    } catch (error) {
-      console.error(error)
+    } catch (err) {
+      console.error(err)
       setFallback(true)
     }
     return () => {
       ro.disconnect()
       renderer.current?.destroy()
-      canvas.removeEventListener('webglcontextlost', lost)
-      canvas.removeEventListener('webglcontextrestored', restored)
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
     }
   }, [])
   const previous = useRef(c)
@@ -125,15 +181,17 @@ export default function Bench(props: Props) {
       renderer.current?.replace(c)
       previous.current = c
     }
-  }, [c])
-  useLayoutEffect(() => {
-    renderer.current?.resize(w, h, projection.cam)
-  }, [projection])
+    renderer.current?.pose(pose, frame)
+  }, [c, pose])
+  useLayoutEffect(() => renderer.current?.resize(w, h, projection.cam), [projection])
   useEffect(() => renderer.current?.update(frame), [frame, c])
-  function pointer(e: { currentTarget: SVGSVGElement; clientX: number; clientY: number }) {
-    const r = e.currentTarget.getBoundingClientRect()
-    const x = e.clientX - r.left,
-      y = e.clientY - r.top
+
+  function local(clientX: number, clientY: number) {
+    const r = surface.current!.getBoundingClientRect()
+    return { x: clientX - r.left, y: clientY - r.top }
+  }
+  const point = (e: PointerEvent) => local(e.clientX, e.clientY)
+  function nearest({ x, y }: Point2) {
     let closest = '',
       dist = Math.max(6, scale * 1.29)
     for (const p of holes) {
@@ -143,28 +201,196 @@ export default function Bench(props: Props) {
         dist = d
       }
     }
-    M({ x, y })
-    H(closest)
-    props.setHover(closest)
     return closest
   }
-  const leads = hover && candidate ? footprint(hover, candidate, angle) : []
-  const invalid = leads.some((id) => !t.holes[id] || t.used.has(id))
-  const pin = t.holes[hover],
-    highlight = pin ?? t.holes[pending] ?? t.holes[selected]
+  function clear() {
+    H('')
+    M(undefined)
+    Hint('')
+    props.setHover('')
+  }
+  function cancel() {
+    const d = gesture.current
+    gesture.current = undefined
+    if (d?.held) press(d.held, false)
+    if (d && surface.current?.hasPointerCapture(d.id)) surface.current.releasePointerCapture(d.id)
+    Motion(undefined)
+    clear()
+  }
+  function show(d: Gesture) {
+    if (!d.action) return
+    if (d.held) {
+      press(d.held, false)
+      d.held = undefined
+    }
+    const next = preview(d.action, d.last, c, t, projection)
+    Motion(next)
+    M(d.last)
+    Hint('')
+    H('')
+    props.setHover(next.pins.join(' → '))
+  }
+  useImperativeHandle(props.ref, () => ({
+    take(kind, id, x, y) {
+      if (gesture.current) return
+      const start = local(x, y)
+      surface.current!.setPointerCapture(id)
+      const d = { id, start, last: start, active: true, action: lift(t, component(c, kind)) }
+      gesture.current = d
+      show(d)
+    },
+  }))
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      const d = gesture.current
+      if (!d) return
+      if (e.key === 'Escape') {
+        cancel()
+      } else if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && d.action?.type === 'lift') {
+        const a = d.action
+        d.action = lift(t, a.part, (a.turns + 1) % 4, a.first, a.from)
+        d.active = true
+        show(d)
+      } else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('blur', cancel)
+    }
+  })
+  useEffect(
+    () => () => {
+      if (gesture.current?.held) press(gesture.current.held, false)
+    },
+    [],
+  )
+
+  function down(e: PointerEvent<SVGSVGElement>) {
+    if (gesture.current || !e.isPrimary) return
+    const start = point(e)
+    const { id: target, end, board } = (e.target as SVGElement).dataset
+    const d: Gesture = { id: e.pointerId, start, last: start, active: false }
+    gesture.current = d
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (tool === 'pan' || tool === 'orbit' || e.button === 1 || e.button === 2) {
+      d.cam = camera
+      d.orbit = tool === 'orbit' || e.button === 2
+    } else if (candidate) {
+      d.action = candidate
+      d.active = true
+      show(d)
+    } else if (selectMode && target) {
+      d.target = target
+      const part = c.parts.find((p) => p.id === target),
+        wire = c.wires.find((w) => w.id === target)
+      if (part) {
+        d.action = lift(t, part, 0, false, start)
+        if (part.kind === 'button' && frame.cycle) {
+          const top = xy(centre(part, t.holes))
+          if (Math.hypot(top.x - start.x, top.y - start.y) <= Math.max(6, scale * 3.1)) {
+            press(part.id, true)
+            d.held = part.id
+          }
+        }
+      } else if (wire && end !== undefined) d.action = { type: 'plug', wire, end: +end, from: start }
+    } else {
+      d.socket = nearest(start)
+      if (selectMode && board) d.action = { type: 'board', board: board as keyof Layout, from: start }
+      else if (!d.socket && !pending) d.cam = camera
+    }
+  }
+  function pointerMove(e: PointerEvent<SVGSVGElement>) {
+    const d = gesture.current
+    const p = point(e)
+    if (!d) {
+      if (e.pointerType === 'touch') return
+      const { id: target, end, board } = (e.target as SVGElement).dataset
+      const pin = nearest(p)
+      M(p)
+      H(pin)
+      props.setHover(pin)
+      const button = c.parts.some((part) => part.id === target && part.kind === 'button')
+      const text = target
+        ? end !== undefined
+          ? `${target} · Drag plug to reconnect`
+          : button && frame.cycle
+            ? 'Hold to press · Drag rim to move'
+            : c.wires.some((w) => w.id === target)
+              ? `${target} · Drag either end`
+              : `${target} · Drag to move`
+        : board && !pin
+          ? `Drag ${board === 'breadboard' ? 'breadboard' : 'board'}`
+          : ''
+      Hint(selectMode ? text : '')
+      return
+    }
+    if (d.id !== e.pointerId) return
+    const x = p.x - d.start.x,
+      y = p.y - d.start.y
+    if (!d.active && Math.hypot(x, y) < (e.pointerType === 'touch' ? 5 : 3)) return
+    d.active = true
+    d.last = p
+    if (d.cam) {
+      clear()
+      move(
+        d.orbit
+          ? {
+              ...d.cam,
+              tilt: Math.max(0, Math.min(72, d.cam.tilt + y * 0.35)),
+              turn: d.cam.turn + x * 0.45,
+            }
+          : { ...d.cam, dx: d.cam.dx + x, dy: d.cam.dy + y },
+      )
+    } else show(d)
+  }
+  function up(e: PointerEvent<SVGSVGElement>) {
+    const d = gesture.current
+    if (!d || d.id !== e.pointerId) return
+    const at = point(e)
+    const { action, held } = d
+    cancel()
+    if (d.active && action) {
+      if (at.x < 0 || at.x > w || at.y < 0 || at.y > h) return
+      const result = preview(action, at, c, t, projection)
+      if (result.error) return
+      if (action.type === 'lift') props.seat(action.part, result.pins)
+      if (action.type === 'plug') {
+        const { wire, end } = action
+        const pins = wire.pins.slice()
+        if (result.pins[0] === pins[end]) return
+        pins[end] = result.pins[0]
+        if (props.edit({ ...c, wires: c.wires.map((w) => (w === wire ? { ...w, pins } : w)) }))
+          props.mark(wire.id)
+      }
+      if (action.type === 'board') props.edit({ ...c, layout: result.pose.layout })
+    } else if (!d.active && !held) {
+      if (d.target) {
+        const part = c.parts.find((p) => p.id === d.target)
+        if (part?.kind === 'toggle') press(part.id, !(frame.inputs[part.id] ?? part.setting))
+        select(d.target)
+      } else if (d.socket) socket(d.socket)
+      else if (pending) {
+        const pos = projection.ground(at.x, at.y)
+        if (pos) props.bend(pos)
+      } else if (!d.cam || selectMode) select('')
+    }
+  }
+  const pin = t.holes[hover]
+  const highlight = pin ?? t.holes[pending] ?? t.holes[selected]
   const net = highlight ? t.net(highlight.id) : undefined
   const u = pin ? potential(frame.reading, t, pin.id) : null
-  const preview =
-    pending && t.holes[pending]
+  const wirePreview =
+    pending && t.holes[pending] && mouse
       ? [xy(position(t.holes[pending])), ...bends.map(([x, y]) => xy([x, y, 18])), mouse]
       : []
-  const held = useRef('')
-  function end() {
-    if (held.current) press(held.current, false)
-    held.current = ''
-    drag.current = null
-  }
-  const selectMode = tool === 'select' && !candidate
+  const strips = new Set(drag?.pins.map((id) => pose.holes[id].strip))
+  const colourMark = drag?.error ? '#ff846b' : drag?.warning ? '#ffc04e' : '#7ae5c1'
+  const [bx, by] = pose.layout?.breadboard ?? [0, 0],
+    [tx, ty] = pose.layout?.controller ?? [0, 0]
   function polygon(x: number, y: number, z: number, width: number, height: number) {
     return [
       [x, y, z],
@@ -172,131 +398,89 @@ export default function Bench(props: Props) {
       [x + width, y + height, z],
       [x, y + height, z],
     ]
-      .map((pt) => {
-        const v = xy(pt as Point)
-        return `${v.x},${v.y}`
+      .map((v) => {
+        const p = xy(v as Point)
+        return `${p.x},${p.y}`
       })
       .join(' ')
   }
   return (
     <div className="bench" data-testid="bench">
-      <canvas ref={ref} aria-label="Three-dimensional electronics workbench" />
+      <canvas ref={canvas} aria-label="Three-dimensional electronics workbench" />
       <svg
-        className={`targets ${tool}`}
+        ref={surface}
+        className={`targets ${tool} ${motion ? 'carrying' : ''} ${kind ? 'placing' : ''}`}
         viewBox={`0 0 ${w} ${h}`}
         onContextMenu={(e) => e.preventDefault()}
-        onWheel={(e) =>
-          move({
+        onWheel={(e) => {
+          if (gesture.current) return
+          const p = local(e.clientX, e.clientY),
+            g = projection.ground(p.x, p.y, 5)
+          const next = {
             ...camera,
             zoom: Math.min(5, Math.max(0.48, camera.zoom * Math.exp(-e.deltaY * 0.0015))),
-          })
-        }
-        onDragOver={(e) => {
-          e.preventDefault()
-          setDragKind(e.dataTransfer.types.find((x) => x.startsWith('part-'))?.slice(5) as Kind)
-          pointer(e)
-        }}
-        onDrop={(e) => {
-          e.preventDefault()
-          const id = pointer(e)
-          if (id) socket(id, e.dataTransfer.getData('kind') as Kind)
-          setDragKind(undefined)
-        }}
-        onDragLeave={() => setDragKind(undefined)}
-        onPointerMove={(e) => {
-          const d = drag.current
-          if (!d) {
-            pointer(e)
-            return
           }
-          const x = e.clientX - d.x,
-            y = e.clientY - d.y
-          move(
-            d.orbit
-              ? {
-                  ...d.cam,
-                  tilt: Math.max(0, Math.min(72, d.cam.tilt + y * 0.35)),
-                  turn: d.cam.turn + x * 0.45,
-                }
-              : { ...d.cam, dx: d.cam.dx + x, dy: d.cam.dy + y },
-          )
+          if (g) {
+            const q = project(w, h, next).xy([g[0], g[1], 5])
+            next.dx += p.x - q.x
+            next.dy += p.y - q.y
+          }
+          move(next)
         }}
+        onPointerDown={down}
+        onPointerMove={pointerMove}
+        onPointerUp={up}
         onPointerLeave={() => {
-          H('')
-          props.setHover('')
+          if (!gesture.current) clear()
         }}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onLostPointerCapture={end}
-        onPointerDown={(e) => {
-          const el = e.currentTarget,
-            target = (e.target as SVGElement).dataset.id
-          const id = pointer(e)
-          el.setPointerCapture(e.pointerId)
-          if (tool === 'orbit' || tool === 'pan' || e.button === 1 || e.button === 2) {
-            drag.current = {
-              x: e.clientX,
-              y: e.clientY,
-              cam: camera,
-              orbit: tool === 'orbit' || e.button === 2,
-            }
-            return
-          }
-          if (selectMode && target) {
-            const part = c.parts.find((p) => p.id === target)
-            if (part?.kind === 'button') {
-              held.current = target
-              press(target, true)
-            } else if (part?.kind === 'toggle') {
-              press(target, !frame.inputs[target])
-              select(target)
-            } else select(target)
-          } else if (id) socket(id)
-          else if (pending) {
-            const r = el.getBoundingClientRect(),
-              p = projection.ground(e.clientX - r.left, e.clientY - r.top)
-            if (p) props.bend(p)
-          } else {
-            select('')
-            drag.current = { x: e.clientX, y: e.clientY, cam: camera, orbit: false }
-          }
+        onPointerCancel={(e) => {
+          if (gesture.current?.id === e.pointerId) cancel()
+        }}
+        onLostPointerCapture={(e) => {
+          if (gesture.current?.id === e.pointerId) cancel()
         }}
       >
-        {fallback && (
-          <>
-            <polygon points={polygon(4.5, -27.5, 5, 83, 55)} fill="#eee9d8" />
-            <polygon
-              points={
-                c.board === 'uno' ? polygon(-80, -26.67, 2, 68.58, 53.34) : polygon(-58, -25, 2, 28, 51)
-              }
-              fill="#126f79"
-            />
-            {holes.map(({ x, y, s }) => (
-              <g key={s.id}>
-                <rect
-                  x={x - scale * 0.63}
-                  y={y - scale * 0.63}
-                  width={1.26 * scale}
-                  height={1.26 * scale}
-                  fill="#242b2a"
-                />
-                {s.header && (
-                  <text
-                    x={x}
-                    y={y + (y > h / 2 ? -11 : 16)}
-                    fill="white"
-                    textAnchor="middle"
-                    fontSize={scale * 1.4}
-                  >
-                    {s.id}
-                  </text>
-                )}
-              </g>
-            ))}
-          </>
-        )}
+        <g pointerEvents={selectMode ? 'auto' : 'none'}>
+          <polygon
+            data-board="breadboard"
+            points={polygon(bx + 4.5, by - 27.5, 5, 83, 55)}
+            fill={fallback ? '#eee9d8' : 'transparent'}
+          />
+          <polygon
+            data-board="controller"
+            points={
+              c.board === 'uno'
+                ? polygon(tx - 80, ty - 26.67, 2, 68.58, 53.34)
+                : polygon(tx - 58, ty - 25, 2, 28, 51)
+            }
+            fill={fallback ? '#126f79' : 'transparent'}
+          />
+        </g>
+        {fallback &&
+          holes.map(({ x, y, s }) => (
+            <g key={s.id} pointerEvents="none">
+              <rect
+                x={x - scale * 0.63}
+                y={y - scale * 0.63}
+                width={1.26 * scale}
+                height={1.26 * scale}
+                fill="#242b2a"
+              />
+              {s.header && (
+                <text
+                  x={x}
+                  y={y + (y > h / 2 ? -11 : 16)}
+                  fill="white"
+                  textAnchor="middle"
+                  fontSize={scale * 1.4}
+                >
+                  {s.id}
+                </text>
+              )}
+            </g>
+          ))}
         {tracks.map(({ wire, points }) => (
-          <g key={wire.id} style={{ pointerEvents: selectMode ? 'auto' : 'none' }}>
+          <g key={wire.id} pointerEvents={selectMode ? 'auto' : 'none'}>
             <polyline
               points={points}
               data-id={wire.id}
@@ -305,7 +489,7 @@ export default function Bench(props: Props) {
               fill="none"
               className="pick"
             />
-            {wire.id === selected && (
+            {(wire.id === selected || drag?.affected?.includes(wire.id)) && (
               <polyline
                 points={points}
                 stroke="#ffc354"
@@ -317,69 +501,141 @@ export default function Bench(props: Props) {
             )}
           </g>
         ))}
-        {parts.map(({ p, x, y, ends }) => (
-          <g key={p.id} style={{ pointerEvents: selectMode ? 'auto' : 'none' }}>
-            {['resistor', 'diode'].includes(p.kind) && (
-              <line
-                x1={ends[0].x}
-                y1={ends[0].y}
-                x2={ends[1].x}
-                y2={ends[1].y}
-                stroke={fallback ? 'tan' : 'transparent'}
-                strokeWidth={scale * 3.5}
+        {parts
+          .filter(({ p }) => p.id !== pickup?.part.id)
+          .map(({ p, x, y, ends }) => (
+            <g key={p.id} pointerEvents={selectMode ? 'auto' : 'none'}>
+              {['resistor', 'diode'].includes(p.kind) && (
+                <line
+                  x1={ends[0].x}
+                  y1={ends[0].y}
+                  x2={ends[1].x}
+                  y2={ends[1].y}
+                  stroke={fallback ? 'tan' : 'transparent'}
+                  strokeWidth={scale * 3.5}
+                  data-id={p.id}
+                  className="pick grab"
+                />
+              )}
+              <circle
                 data-id={p.id}
-                className="pick"
+                className="pick grab"
+                cx={x}
+                cy={y}
+                r={Math.max(9, (['button', 'pot', 'dip'].includes(p.kind) ? 5 : 3.65) * scale)}
+                fill={
+                  fallback
+                    ? p.kind === 'led'
+                      ? frame.reading.amps[p.id]
+                        ? '#ff372a'
+                        : '#971c13'
+                      : '#323e46'
+                    : 'transparent'
+                }
+                stroke={selected === p.id ? '#ffb846' : 'none'}
+                strokeWidth={2}
               />
-            )}
-            <circle
-              data-id={p.id}
-              className="pick"
-              cx={x}
-              cy={y}
-              r={Math.max(10, (p.kind === 'button' || p.kind === 'pot' ? 5 : 3.65) * scale)}
-              fill={
-                fallback
-                  ? p.kind === 'led'
-                    ? frame.reading.amps[p.id]
-                      ? '#ff372a'
-                      : '#971c13'
-                    : '#323e46'
-                  : 'transparent'
-              }
-              stroke={selected === p.id ? '#ffb846' : 'none'}
-              strokeWidth={2}
-            />
-            {fallback && (
-              <text x={x} y={y + 3} pointerEvents="none" fontSize="10" fill="white" textAnchor="middle">
-                {p.id}
-              </text>
-            )}
+              {fallback && (
+                <text
+                  x={x}
+                  y={y + 3}
+                  pointerEvents="none"
+                  fontSize="10"
+                  fill="white"
+                  textAnchor="middle"
+                >
+                  {p.id}
+                </text>
+              )}
+            </g>
+          ))}
+        {tracks.map(({ wire, ends }) => (
+          <g key={wire.id} pointerEvents={selectMode ? 'auto' : 'none'}>
+            {ends.map(({ x, y }, i) => (
+              <circle
+                key={i}
+                data-id={wire.id}
+                data-end={i}
+                className="plug grab"
+                cx={x}
+                cy={y}
+                r={Math.max(5, scale * 1.47)}
+                fill="transparent"
+                stroke={wire.id === selected ? '#ffb846' : 'none'}
+                strokeWidth={2}
+              />
+            ))}
           </g>
         ))}
         {holes
-          .filter(
-            ({ s }) =>
-              s.id === pending ||
-              s.id === selected ||
-              s.id === hover ||
-              leads.includes(s.id) ||
-              (net && t.net(s.id) === net && (props.showNets || tool === 'probe' || pending)),
+          .filter(({ s }) =>
+            drag
+              ? strips.has(s.strip)
+              : s.id === pending ||
+                s.id === selected ||
+                s.id === hover ||
+                (net && t.net(s.id) === net && (props.showNets || tool === 'probe' || pending)),
           )
           .map(({ x, y, s }) => (
             <circle
               key={s.id}
               cx={x}
               cy={y}
-              r={Math.max(4, scale * 1.04)}
-              fill={invalid ? '#f43f5e88' : '#51ffd755'}
-              stroke={invalid ? '#ff5741' : '#21b692'}
-              strokeWidth={1.7}
+              r={Math.max(2.7, scale * (drag?.pins.includes(s.id) ? 1.22 : 0.96))}
+              fill={drag?.error ? '#ff5e483d' : '#51ffd745'}
+              stroke={drag?.error ? '#ce4227' : '#18836e'}
+              strokeWidth={drag?.pins.includes(s.id) ? 2 : 1.25}
               pointerEvents="none"
             />
           ))}
-        {preview.length > 0 && (
+        {drag && (
+          <g pointerEvents="none">
+            {pickup && fallback && (
+              <circle
+                {...{ cx: xy([pickup.x, pickup.y, 10]).x, cy: xy([pickup.x, pickup.y, 10]).y }}
+                r={scale * 3.7}
+                fill="#28383e"
+              />
+            )}
+            {drag.pins.map((id, i) => {
+              const s = pose.holes[id],
+                a = xy(position(s)),
+                b = xy([s.x, s.y, s.z + (pickup?.lift ?? 2)])
+              const sign = drag.labels?.[i]?.slice(-1)
+              const r = Math.max(3.4, scale * 0.88)
+              return (
+                <g key={id} data-lead={id}>
+                  <line
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke="#182224"
+                    strokeWidth={2}
+                    strokeDasharray="2 2"
+                  />
+                  <circle cx={a.x} cy={a.y} r={r} fill={colourMark} stroke="#142625" strokeWidth={1.5} />
+                  {(sign === '+' || sign === '−' || drag.error) && (
+                    <text
+                      x={a.x}
+                      y={a.y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={Math.max(10, r * 1.95)}
+                      fontWeight={800}
+                      fill="#142625"
+                    >
+                      {drag.error ? '×' : sign}
+                    </text>
+                  )}
+                </g>
+              )
+            })}
+          </g>
+        )}
+        {wirePreview.length > 0 && (
           <polyline
-            points={preview.map((p) => `${p.x},${p.y}`).join(' ')}
+            points={wirePreview.map((p) => `${p.x},${p.y}`).join(' ')}
             fill="none"
             strokeDasharray="6 4"
             strokeWidth={4}
@@ -388,20 +644,33 @@ export default function Bench(props: Props) {
           />
         )}
       </svg>
-      {pin && (
+      {drag && mouse ? (
         <div
-          className="socketTip"
-          style={{ left: Math.min(w - 157, Math.max(6, mouse.x + 14)), top: Math.max(4, mouse.y - 44) }}
+          className="socketTip carried"
+          role="status"
+          style={{
+            left: Math.max(Math.min(133, w / 2), Math.min(w - 133, mouse.x)),
+            top: mouse.y < 89 ? mouse.y + 52 : mouse.y - 84,
+            borderColor: colourMark,
+          }}
         >
-          {pin.id} {t.used.has(pin.id) ? `· ${t.used.get(pin.id)}` : ''}{' '}
-          {candidate
-            ? leads.join(' → ')
-            : frame.cycle
-              ? u == null
-                ? '· Z'
-                : `· ${u.toFixed(3)} V`
-              : ''}
+          <b style={{ color: colourMark }}>{drag.title}</b>
+          {(drag.note || drag.error) && <span>{drag.error ?? drag.note}</span>}
         </div>
+      ) : (
+        mouse &&
+        (hint || pin) && (
+          <div
+            className="socketTip"
+            style={{
+              left: Math.min(w - 220, Math.max(6, mouse.x + 14)),
+              top: Math.max(4, mouse.y - 48),
+            }}
+          >
+            {hint ||
+              `${pin.id}${t.used.has(pin.id) ? ' · ' + t.used.get(pin.id) : ''}${frame.cycle ? (u == null ? ' · Z' : ` · ${u.toFixed(3)} V`) : ''}`}
+          </div>
+        )
       )}
       {fallback && <small className="fallback">2D · SVG</small>}
     </div>

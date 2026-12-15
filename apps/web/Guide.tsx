@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {BookOpen,Check,ChevronRight,Lightbulb,ListChecks,MousePointerClick,PanelRightClose,RotateCw,SlidersHorizontal,Trash2,Unplug} from 'lucide-react'
 import {catalogue,profiles,type Circuit,type Part,type Topology} from '../../packages/topology'
+import {leadNames} from '../../packages/topology/placement'
 import {potential} from '../../packages/electrical'
 import type {Frame} from '../../packages/runtime'
 import type {Lesson} from '../../packages/lessons'
@@ -14,7 +15,7 @@ export function Palette({value,pick}:{value:string;pick:(v:string)=>void}){
 }
 type Props={c:Circuit;t:Topology;f:Frame;selected:string;select:(s:string)=>void;edit:(c:Circuit)=>void
   lesson:Lesson;num:number;inspect:boolean;tab:(v:boolean)=>void;open:()=>void;close:()=>void;press:(id:string,on:boolean)=>void;
-  progress:number;running:boolean;set:(id:string,v:number)=>void;advanced:boolean;remove:()=>void;step:(id:string)=>void;changeLab:()=>void}
+  progress:number;running:boolean;set:(id:string,v:number)=>void;advanced:boolean;remove:()=>void;step:(id:string)=>void;rotate:(p:Part)=>void;changeLab:()=>void}
 export function Guide(props:Props){
   const {lesson:l,num,inspect,tab,open,close,press,f,progress,running,c,advanced}=props
   const [hint,H]=useState(false)
@@ -57,7 +58,7 @@ export function Guide(props:Props){
     </div>}
   </aside>
 }
-function Inspector({c,t,f,selected:id,select,edit,remove,set,advanced,step}:Props){
+function Inspector({c,t,f,selected:id,select,edit,remove,set,advanced,step,rotate}:Props){
   const p=c.parts.find(p=>p.id===id), wire=c.wires.find(w=>w.id===id)
   const socket=t.holes[id]
   const r=f.reading
@@ -80,8 +81,9 @@ function Inspector({c,t,f,selected:id,select,edit,remove,set,advanced,step}:Prop
       <input key={id+p.value} type="number" min=".001" max="100000000" step="any" defaultValue={p.value} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}} onBlur={e=>{const v=Number(e.target.value); if(v!==p.value&&v>=.001&&v<=1e8)update({value:v});else e.target.value=String(p.value)}}/></label>}
     {wire&&<Palette value={wire.colour} pick={colour=>edit({...c,wires:c.wires.map(w=>w.id===id?{...w,colour}:w)})}/>}
     {p?.kind==='led'&&<Palette value={p.colour??'#ff2419'} pick={colour=>update({colour})}/>}
-    {(p??wire)?.pins.map((k,i)=><button className="kv" key={k} onClick={()=>select(k)}><span>{p&&['led','diode'].includes(p.kind)?i?'K −':'A +':i+1} · {k}</span><strong>{f.cycle?u(k)==null?'Floating':voltage(u(k)):'Off'}</strong></button>)}
+    {(p??wire)?.pins.map((k,i)=><button className="kv" key={k} onClick={()=>select(k)}><span>{p?leadNames(p.kind)[i]:i+1} · {k}</span><strong>{f.cycle?u(k)==null?'Floating':voltage(u(k)):'Off'}</strong></button>)}
     {p&&<div className="kv">Branch current<strong>{current(r.amps[id])}</strong></div>}
+    {p&&<button className="action" onClick={()=>rotate(p)}><RotateCw/>Rotate 90° <kbd>R</kbd></button>}
     {p&&p.pins.length===2&&<button className="action" onClick={()=>update({pins:[...p.pins].reverse()})}><RotateCw/>Reverse leads</button>}
     {socket&&<>
       <div className="kv">Voltage<strong>{!f.cycle?'Off':u(id)==null?'Floating':voltage(u(id))}</strong></div>
@@ -90,7 +92,8 @@ function Inspector({c,t,f,selected:id,select,edit,remove,set,advanced,step}:Prop
       <p>Connected sockets</p><div className="tagList">{t.groups[t.net(id)].map(k=><button key={k} onClick={()=>select(k)}>{k}</button>)}</div>
       {t.used.has(id)&&<button className="action" onClick={()=>select(t.used.get(id)!)}>Inspect {t.used.get(id)}</button>}
     </>}
-    {p&&<button className="action" onClick={()=>step(id)}>Move to another strip</button>}
+    {p&&<><p>Drag on the bench or use the arrow keys to nudge.</p><button className="action" onClick={()=>step(id)}>Move to another strip</button></>}
+    {wire&&<p>Drag either plug to reconnect this wire.</p>}
     {(wire||p)&&<button className="action danger" onClick={remove}>{wire?<Unplug/>:<Trash2/>}{wire?'Disconnect wire':'Remove part'}</button>}
     {r.faults.map(s=><p className="fault" key={s}>{s}</p>)}
     {advanced&&<div className="data"><p>Cycles · {f.cycle}<br/>Program counter · {f.pc}<br/>KCL residual · {r.residual.toExponential(2)} A<br/>{f.trace.length} observations</p>25 Ω drive · 30 kΩ pull-up · 10 Ω LED slope. Nominal model.</div>}

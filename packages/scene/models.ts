@@ -9,6 +9,7 @@ import {
   type Socket,
   type Wire,
   type Part,
+  type Layout,
 } from '../topology'
 import { breadSkin, pcbSkin, label, glowTexture } from './textures'
 import type { Frame } from '../runtime'
@@ -19,13 +20,21 @@ const silver = '#b7c2c3',
 type Paint = string | T.Material
 export type Point = [number, number, number]
 export const position = (s: Socket): Point => [s.x, s.y, s.z]
-export function route(w: Wire, board: Board): Point[] {
-  const [a, b] = w.pins.map((id) => sockets[board][id])
+export type Pickup = { part: Part; x: number; y: number; turns: number; lift: number }
+export type Plug = { id: string; end: number; tip: Socket }
+export type Pose = { layout?: Layout; holes: Record<string, Socket>; pickup?: Pickup; plug?: Plug }
+export function terminals(w: Wire, { holes, plug }: Pose) {
+  return w.pins.map((id, i) => (plug?.id === w.id && plug.end === i ? plug.tip : holes[id]))
+}
+export function route(w: Wire, pose: Pose): Point[] {
+  const [a, b] = terminals(w, pose)
+  const [tx, ty] = pose.layout?.controller ?? [0, 0]
+  const [bx, by] = pose.layout?.breadboard ?? [0, 0]
   const x = a.x,
     y = a.y,
     end = b.x,
     z = b.y
-  const top = y < 0 ? -1 : 1,
+  const top = y < ty ? -1 : 1,
     lift = Math.min(20, Math.hypot(x - end, y - z) * 0.35 + 6)
   let path: Point[] = [
     [x, y, a.z + lift * 0.55],
@@ -33,7 +42,9 @@ export function route(w: Wire, board: Board): Point[] {
     [end, z, b.z + lift * 0.55],
   ]
   if (a.header && !b.header) {
-    const edge = top * (a.id === 'GND' || a.id === 'GND2' ? 40 : 33)
+    const edge =
+      (top < 0 ? Math.min(ty, by) : Math.max(ty, by)) +
+      top * (a.id === 'GND' || a.id === 'GND2' ? 40 : 33)
     path = [
       [x, y + top * 3, 17],
       [x + 6, edge, 20],
@@ -42,22 +53,22 @@ export function route(w: Wire, board: Board): Point[] {
       [end, edge - top * 4, 15],
       [end, z, b.z + 6],
     ]
-    if (y < 0 && z > 0)
+    if (y < ty && z > by)
       path = [
         [x + 2, y - 2, 17],
-        [-8, -25, 20],
-        [-3, -14, 21],
-        [-2, 21, 17],
-        [7, 31, 15],
-        [end - 10, 32, 17],
-        [end, 27, 18],
-        [end, z, 12],
+        [tx - 8, ty - 25, 20],
+        [tx - 3, ty - 14, 21],
+        [bx - 2, by + 21, 17],
+        [bx + 7, by + 31, 15],
+        [end - 10, by + 32, 17],
+        [end, by + 27, 18],
+        [end, z, b.z + 7],
       ]
     if (end < x + 32)
       path = [
         [x, y, 16],
         [(x + end) * 0.5, edge, 20],
-        [end, z, 12],
+        [end, z, b.z + 7],
       ]
   }
   if (w.bends?.length) path = w.bends.map((p) => [p[0], p[1], 18])
@@ -68,7 +79,20 @@ export function curve(points: Point[]) {
 }
 export function centre(p: Part, holes: Record<string, Socket>): Point {
   const s = p.pins.map((k) => holes[k])
-  return [s.reduce((v, p) => v + p.x, 0) / s.length, s.reduce((v, p) => v + p.y, 0) / s.length, 10]
+  const z = {
+    led: 13,
+    rgb: 13,
+    resistor: 8,
+    diode: 8,
+    button: 11,
+    pot: 12,
+    ldr: 8,
+    ntc: 11,
+    capacitor: 12,
+    toggle: 10,
+    dip: 10,
+  }[p.kind]
+  return [s.reduce((v, p) => v + p.x, 0) / s.length, s.reduce((v, p) => v + p.y, 0) / s.length, z]
 }
 
 class Kit {
@@ -327,12 +351,16 @@ export function hardware(board: Board) {
     k.box(s.x, s.y, 10.14, 1.51, 1.51, 0.15, '#b69c6c')
     k.box(s.x, s.y, 10.24, 1.23, 1.23, 0.15, '#070d0f')
   }
-  k.box(breadX, 0, 2.55, 83.5, 55.6, 4.9, '#e6e1d2', 0.58)
-  k.decal(breadX, 0, 5.03, 83, 55, breadSkin()).material.depthWrite = true
-  for (const s of [-1, 1])
-    for (const y of [-20, -10, 10, 20]) k.box(breadX + s * 41.9, y, 2.4, 1.4, 2.1, 4.4, '#dedbcc', 0.3)
   k.batch()
-  return k.group
+  const bread = new Kit()
+  bread.box(breadX, 0, 2.55, 83.5, 55.6, 4.9, '#e6e1d2', 0.58)
+  bread.decal(breadX, 0, 5.03, 83, 55, breadSkin()).material.depthWrite = true
+  for (const s of [-1, 1])
+    for (const y of [-20, -10, 10, 20])
+      bread.box(breadX + s * 41.9, y, 2.4, 1.4, 2.1, 4.4, '#dedbcc', 0.3)
+  const group = new T.Group()
+  group.add(k.group, bread.group)
+  return { group, controller: k.group, breadboard: bread.group }
 }
 
 function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
@@ -347,7 +375,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
   for (const pin of p.pins) {
     const h = holes[pin]
     k.disk(h.x, h.y, 6, 0.31, 2.2, silver)
-    if (!['button', 'dip', 'pot', 'toggle'].includes(p.kind))
+    if (!['button', 'dip', 'toggle'].includes(p.kind))
       k.tube(
         curve([
           [h.x, h.y, 5.3],
@@ -374,6 +402,7 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       }),
     )
     halo.scale.setScalar(24)
+    halo.material.opacity = 0
     halo.position.set(x, -y, 15.5)
     k.group.add(halo)
     update.push((f) => {
@@ -426,19 +455,22 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       cap.position.z = plunger.position.z + 1.55
     })
   } else if (p.kind === 'pot') {
-    k.box(x, y, 7, 11, 10, 4, '#236dd5', 0.7)
+    turn(k.box(x, y, 7, 11, 10, 4, '#236dd5', 0.7))
     k.disk(x, y, 10, 4.3, 3, '#1b232c')
     k.disk(x, y, 12, 3.4, 2, '#eee9da')
     const slot = k.box(x, y, 13, 5.6, 0.8, 0.2, black)
     update.push((f) => {
-      slot.rotation.z = 2.35 - (f.inputs[p.id] ?? p.setting ?? 50) * 0.047
+      slot.rotation.z = angle + 2.35 - (f.inputs[p.id] ?? p.setting ?? 50) * 0.047
     })
   } else if (p.kind === 'toggle' || p.kind === 'dip') {
-    turn(k.box(x, y, 7.4, 8, 5, 4, p.kind === 'dip' ? '#c53720' : black, 0.45))
+    turn(k.box(x, y, 7.4, 8, p.kind === 'dip' ? 9 : 5, 4, p.kind === 'dip' ? '#c53720' : black, 0.45))
     for (let i = 0; i < (p.kind === 'dip' ? 2 : 1); i++) {
-      const s = k.box(x, y + i * 2 - (p.kind === 'dip' ? 1 : 0), 10, 2.7, 1.75, 1.8, '#eee6d2', 0.28)
+      const s = turn(k.box(x, y, 10, 2.7, 1.75, 1.8, '#eee6d2', 0.28))
       update.push((f) => {
-        s.position.x = x + ((f.inputs[p.id] ?? 0) & (1 << i) ? 1.8 : -1.8)
+        const dx = (f.inputs[p.id] ?? p.setting ?? 0) & (1 << i) ? 1.8 : -1.8
+        const dy = p.kind === 'dip' ? 2 - i * 4 : 0
+        s.position.x = x + dx * Math.cos(angle) - dy * Math.sin(angle)
+        s.position.y = -y + dx * Math.sin(angle) + dy * Math.cos(angle)
       })
     }
   } else {
@@ -451,7 +483,9 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
       ldr ? 1.6 : 6,
       ldr ? '#f5cea1' : p.kind === 'ntc' ? '#1753a6' : '#164e69',
     )
-    if (ldr) for (let i = -2; i <= 2; i++) k.box(x + i, y, 8.9, 0.47, 3.3, 0.21, '#b94723')
+    if (ldr)
+      for (let i = -2; i <= 2; i++)
+        turn(k.box(x + i * Math.cos(angle), y - i * Math.sin(angle), 8.9, 0.47, 3.3, 0.21, '#b94723'))
     if (p.kind === 'capacitor') {
       k.disk(x, y, 13.1, 2.6, 0.3, silver)
       k.box(x, y, 13.28, 4, 0.22, 0.03, black)
@@ -459,21 +493,54 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
     }
   }
 }
+export function partMesh(p: Part, board: Board, updates: ((f: Frame) => void)[] = []) {
+  const kit = new Kit(),
+    pivot = new T.Group()
+  device(kit, p, board, updates)
+  const [x, y] = centre(p, sockets[board])
+  kit.group.position.set(-x, y, 0)
+  pivot.position.set(x, -y, 0)
+  pivot.add(kit.group)
+  return pivot
+}
+
+function cable(k: Kit, w: Wire) {
+  const material = new T.MeshPhongMaterial({ color: w.colour, shininess: 36, specular: '#767879' })
+  const ends = w.pins.map(() => [
+    k.disk(0, 0, 0, 1.14, 1.4, '#232529'),
+    k.disk(0, 0, 0, 0.99, 1.78, material),
+  ])
+  let tube: T.Mesh | undefined
+  let previous = ''
+  return (pose: Pose) => {
+    const points = route(w, pose)
+    const key = points.join(':')
+    if (previous === key) return
+    previous = key
+    const line = curve(points)
+    if (tube) {
+      tube.geometry.dispose()
+      tube.geometry = new T.TubeGeometry(line, 72, 0.83, 12, false)
+    } else tube = k.tube(line, 0.83, material)
+    terminals(w, pose).forEach(({ x, y, z }, i) => {
+      ends[i][0].position.set(x, -y, z + 0.71)
+      ends[i][1].position.set(x, -y, z + 1.67)
+    })
+  }
+}
+
 export function assembly(c: Circuit) {
   const k = new Kit(),
     updates: ((f: Frame) => void)[] = []
-  for (const p of c.parts) device(k, p, c.board, updates)
-  for (const w of c.wires) {
-    const line = curve(route(w, c.board))
-    const material = new T.MeshPhongMaterial({ color: w.colour, shininess: 36, specular: '#767879' })
-    k.tube(line, 0.83, material)
-    for (const id of w.pins) {
-      const s = sockets[c.board][id]
-      k.disk(s.x, s.y, s.z + 0.71, 1.14, 1.4, '#232529')
-      k.disk(s.x, s.y, s.z + 1.67, 0.99, 1.78, material)
-    }
-  }
-  const on = k.disk(
+  const lights = new Kit()
+  k.group.add(lights.group)
+  const parts = c.parts.map((p) => {
+    const mesh = partMesh(p, c.board, updates)
+    k.group.add(mesh)
+    return { p, mesh }
+  })
+  const cables = c.wires.map((w) => cable(k, w))
+  const on = lights.disk(
     c.board === 'uno' ? unoX + 58.3 : -51,
     c.board === 'uno' ? 19 - 26.67 : 9,
     3.62,
@@ -481,10 +548,20 @@ export function assembly(c: Circuit) {
     0.28,
     '#5d7149',
   )
-  const indicator = k.disk(unoX + 30.9, 11 - 26.67, 3.54, 0.76, 0.22, '#957841')
+  const indicator = lights.disk(unoX + 30.9, 11 - 26.67, 3.54, 0.76, 0.22, '#957841')
   indicator.visible = c.board === 'uno'
   return {
     group: k.group,
+    pose(pose: Pose) {
+      const [tx, ty] = pose.layout?.controller ?? [0, 0]
+      lights.group.position.set(tx, -ty, 0)
+      for (const { p, mesh } of parts) {
+        const [x, y] = centre(p, pose.holes)
+        mesh.visible = p.id !== pose.pickup?.part.id
+        mesh.position.set(x, -y, 0)
+      }
+      for (const stretch of cables) stretch(pose)
+    },
     update(f: Frame) {
       for (const u of updates) u(f)
       ;(on.material as T.MeshPhongMaterial).emissive.set(f.cycle ? '#46ff4f' : '#000000')

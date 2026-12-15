@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronDown, PanelLeftClose, Search, X } from 'lucide-react'
 import { catalogue, type Kind } from '../../packages/topology'
 import PartArt from './PartArt'
@@ -9,15 +9,18 @@ const groups: { label: string; items: Choice[] }[] = [
 ]
 export function Parts({
   onPick,
+  take,
   chosen,
   close,
 }: {
   onPick: (id: Choice) => void
+  take?: (kind: Kind, id: number, x: number, y: number) => void
   chosen?: Choice
   close: () => void
 }) {
   const [query, Q] = useState(''),
     [hidden, set] = useState<string[]>([])
+  const origin = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const filter = (id: Choice) =>
     `${id} ${id === 'wire' ? 'jumper cable' : catalogue[id].join(' ')} ${id === 'ldr' ? 'lux light sensor' : id === 'ntc' ? 'temperature sensor' : id === 'led' ? 'lamp red' : ''}`
       .toLowerCase()
@@ -64,10 +67,23 @@ export function Parts({
                       key={id}
                       title={id === 'wire' ? 'Connect two sockets' : `Place ${catalogue[id][0]}`}
                       className={'part ' + (chosen === id ? 'active' : '')}
-                      draggable={id !== 'wire'}
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('kind', id)
-                        e.dataTransfer.setData('part-' + id, '1')
+                      onPointerDown={(e) => {
+                        if (!take || id === 'wire' || !e.isPrimary || e.button !== 0) return
+                        origin.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                      }}
+                      onPointerMove={(e) => {
+                        const start = origin.current
+                        if (!start || !take || start.id !== e.pointerId || id === 'wire') return
+                        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return
+                        origin.current = undefined
+                        take(id, e.pointerId, e.clientX, e.clientY)
+                      }}
+                      onLostPointerCapture={() => {
+                        origin.current = undefined
+                      }}
+                      onPointerUp={() => {
+                        origin.current = undefined
                       }}
                       onClick={() => onPick(id)}
                     >

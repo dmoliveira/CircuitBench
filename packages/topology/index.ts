@@ -24,7 +24,9 @@ export type Part = {
   colour?: string
   setting?: number
 }
-export type Circuit = { board: Board; parts: Part[]; wires: Wire[] }
+export type Offset = [number, number]
+export type Layout = Partial<Record<'controller' | 'breadboard', Offset>>
+export type Circuit = { board: Board; parts: Part[]; wires: Wire[]; layout?: Layout }
 export type Socket = { id: string; x: number; y: number; z: number; strip: string; header: boolean }
 export const buttonCircuit: Circuit = {
   board: 'uno',
@@ -90,16 +92,42 @@ function anchors(board: Board) {
 }
 export const sockets = { uno: anchors('uno'), c3: anchors('c3') }
 
+// Layout is a translation in millimetres, never a change to socket identity.
+export function placedSockets(board: Board, layout?: Layout) {
+  const base = sockets[board]
+  if (!layout) return base
+  const holes: Record<string, Socket> = Object.create(null)
+  for (const s of Object.values(base)) {
+    const delta = layout[s.header ? 'controller' : 'breadboard']
+    holes[s.id] = delta ? { ...s, x: s.x + delta[0], y: s.y + delta[1] } : s
+  }
+  return holes
+}
+
 export function compile(c: Circuit) {
-  const holes = sockets[c.board]
   if (
-    !holes ||
+    !Object.hasOwn(sockets, c.board) ||
     !Array.isArray(c.parts) ||
     !Array.isArray(c.wires) ||
     c.parts.length > 48 ||
     c.wires.length > 128
   )
     throw Error('Invalid or oversized bench')
+  if (
+    c.layout !== undefined &&
+    (!c.layout ||
+      typeof c.layout !== 'object' ||
+      Array.isArray(c.layout) ||
+      Object.entries(c.layout).some(
+        ([key, d]) =>
+          !['controller', 'breadboard'].includes(key) ||
+          !Array.isArray(d) ||
+          d.length !== 2 ||
+          d.some((v) => !Number.isFinite(v) || Math.abs(v) > 180),
+      ))
+  )
+    throw Error('Invalid board placement')
+  const holes = placedSockets(c.board, c.layout)
   const parent = new Map<string, string>()
   const root = (id: string): string => (parent.has(id) ? root(parent.get(id)!) : id)
   function net(id: string) {
@@ -161,42 +189,18 @@ export function compile(c: Circuit) {
 }
 export type Topology = ReturnType<typeof compile>
 
-export function footprint(id: string, kind: Kind, angle = 0) {
-  const r = rows.indexOf(id[0]),
-    n = Number(id.slice(1))
-  const pads =
-    kind === 'button' || kind === 'dip'
-      ? [
-          [0, 0],
-          [0, 1],
-          [3, 0],
-          [3, 1],
-        ]
-      : kind === 'pot'
-        ? [
-            [0, 0],
-            [2, 0],
-            [4, 0],
-          ]
-        : kind === 'rgb'
-          ? [
-              [0, 0],
-              [1, 0],
-              [2, 0],
-              [3, 0],
-            ]
-          : [
-              [0, 0],
-              [kind === 'resistor' || kind === 'diode' ? 6 : 2, 0],
-            ]
-  return pads.map(([x, y]) => {
-    for (let i = 0; i < angle; i++) [x, y] = [-y, x]
-    return (rows[r + y] ?? '?') + (n + x)
-  })
-}
-export function component(c: Circuit, kind: Kind, pins: string[]): Part {
+export function component(c: Circuit, kind: Kind): Part {
   const [, prefix, value] = catalogue[kind]
   let i = 1
   while (c.parts.some((p) => p.id === prefix + i)) i++
+  // Reference holes define lead order and physical spacing, including the centre gap.
+  const pins =
+    kind === 'button' || kind === 'dip'
+      ? ['e11', 'f11', 'e14', 'f14']
+      : kind === 'pot'
+        ? ['e11', 'e13', 'e15']
+        : kind === 'rgb'
+          ? ['e11', 'e12', 'e13', 'e14']
+          : ['e11', kind === 'resistor' || kind === 'diode' ? 'e17' : 'e13']
   return { id: prefix + i, kind, value, pins }
 }

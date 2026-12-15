@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { assembly, hardware, type Point } from './models'
-import type { Circuit } from '../topology'
+import { assembly, hardware, partMesh, type Point, type Pose } from './models'
+import type { Circuit, Part } from '../topology'
 import type { Frame } from '../runtime'
 
 export const home = { zoom: 1, dx: 0, dy: 0, tilt: 9, turn: 0 }
@@ -36,10 +36,10 @@ export function project(w: number, h: number, view: Camera) {
     const v = new T.Vector3(x * 0.001, -y * 0.001, z * 0.001).project(cam)
     return { x: ((v.x + 1) * w) / 2, y: ((1 - v.y) * h) / 2 }
   }
-  function ground(x: number, y: number) {
+  function ground(x: number, y: number, z = 18) {
     const ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2((2 * x) / w - 1, 1 - (2 * y) / h), cam)
-    const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), -0.018), new T.Vector3())
+    const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), -z / 1000), new T.Vector3())
     return p ? [p.x * 1000, -p.y * 1000] : null
   }
   return { cam, scale, xy, ground }
@@ -61,8 +61,9 @@ export class BenchRenderer {
   renderer: T.WebGLRenderer
   scene = new T.Scene()
   world = new T.Group()
-  fixed: T.Group
+  fixed: ReturnType<typeof hardware>
   parts: ReturnType<typeof assembly>
+  private ghost?: { part: Part; mesh: T.Group }
   board: Circuit['board']
   camera?: T.Camera
   private key = ''
@@ -107,19 +108,43 @@ export class BenchRenderer {
     this.board = c.board
     this.fixed = hardware(c.board)
     this.parts = assembly(c)
-    this.world.add(this.fixed, this.parts.group)
+    this.world.add(this.fixed.group, this.parts.group)
   }
   replace(c: Circuit) {
     if (c.board !== this.board) {
-      dispose(this.fixed)
+      dispose(this.fixed.group)
       this.fixed = hardware(c.board)
-      this.world.add(this.fixed)
+      this.world.add(this.fixed.group)
       this.board = c.board
     }
     dispose(this.parts.group)
     this.parts = assembly(c)
     this.world.add(this.parts.group)
     this.key = ''
+  }
+  pose(pose: Pose, f: Frame) {
+    for (const key of ['controller', 'breadboard'] as const) {
+      const [x, y] = pose.layout?.[key] ?? [0, 0]
+      this.fixed[key].position.set(x, -y, 0)
+    }
+    this.parts.pose(pose)
+    const p = pose.pickup
+    if (this.ghost && this.ghost.part !== p?.part) {
+      dispose(this.ghost.mesh)
+      this.ghost = undefined
+    }
+    if (p) {
+      if (!this.ghost) {
+        const updates: ((frame: Frame) => void)[] = []
+        const mesh = partMesh(p.part, this.board, updates)
+        for (const update of updates) update({ ...f, brightness: {} })
+        this.world.add(mesh)
+        this.ghost = { part: p.part, mesh }
+      }
+      this.ghost.mesh.position.set(p.x, -p.y, p.lift)
+      this.ghost.mesh.rotation.z = (-p.turns * Math.PI) / 2
+    }
+    this.render()
   }
   resize(w: number, h: number, cam: T.Camera) {
     this.renderer.setSize(w, h, false)

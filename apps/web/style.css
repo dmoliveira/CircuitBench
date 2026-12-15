@@ -77,6 +77,8 @@ button.run.pause,button.run.pause:hover:not(:disabled){background:var(--gold);co
 button.part{height:clamp(79px,10.45vh,107px);color:#d8dfe0;padding:7px 1px 10px;gap:4px;flex-direction:column;font-size:clamp(10.5px,.83vw,13px);font-weight:500;letter-spacing:-.17px;border-radius:9px;border:1px solid #343d41;background:linear-gradient(155deg,#2a3236,#242a2e)}
 button.part:hover:not(:disabled),button.part.active{border-color:#a48550;background:#353637}
 button.part:hover .art{transform:translateY(-2px) scale(1.09)}
+button.part{touch-action:pan-y;user-select:none;-webkit-touch-callout:none;cursor:grab}
+button.part:active:not(:disabled){cursor:grabbing;transform:none}
 svg.art{width:76%;height:68%;max-height:66px;stroke:none;filter:drop-shadow(0 4px 3px #090c0d77);transition:transform .18s}
 .workspace{grid-area:bench;position:relative;min-width:0;min-height:0;isolation:isolate;background-color:#202b2d;
   background-image:radial-gradient(circle,#b7d7d523 1px,transparent 1.18px),radial-gradient(ellipse at 47% 39%,#2a3739 0%,#202b2d 65%,#1b2528);
@@ -85,8 +87,11 @@ svg.art{width:76%;height:68%;max-height:66px;stroke:none;filter:drop-shadow(0 4p
 .targets{overflow:hidden}
 .targets.pan,.targets.orbit{cursor:grab}
 .targets.pan:active,.targets.orbit:active{cursor:grabbing}
-.targets.probe,.targets.wire{cursor:crosshair}
+.targets.probe,.targets.wire,.targets.placing{cursor:crosshair}
 .pick{cursor:pointer}
+.grab,.targets.select:not(.placing) [data-board]{cursor:grab}
+.targets.carrying,.targets.carrying *{cursor:grabbing!important}
+.plug:hover{stroke:#f8b653;stroke-width:2.5}
 .pick:hover{filter:drop-shadow(0 0 3px #fc4);fill:#f8b65333}
 polyline.pick:hover{fill:none;stroke:#f8b65333}
 .viewRow{position:absolute;top:17px;left:18px;right:18px;z-index:4;pointer-events:none;gap:8px}
@@ -116,6 +121,9 @@ polyline.pick:hover{fill:none;stroke:#f8b65333}
 .taskBar,.toast{bottom:78px;left:50%;transform:translateX(-50%);max-width:97%;flex-wrap:wrap;justify-content:center}
 .taskBar button{color:var(--gold);padding:4px;font-size:12px}
 .socketTip{font:500 12px var(--mono);pointer-events:none;z-index:8}
+.socketTip.carried{transform:translateX(-50%);flex-direction:column;gap:3px;padding:7px 11px;max-width:264px;white-space:normal;text-align:center;background:#182124f5;line-height:1.35}
+.carried b{font-size:12px;font-weight:500}
+.carried span{font:500 11px 'Inter Variable',sans-serif;color:#d2dcdd}
 .toast,.toast:active:not(:disabled){position:fixed;z-index:21;bottom:48px;padding:12px 16px;color:var(--gold);transform:translateX(-50%);white-space:normal}
 .toast:hover:not(:disabled){background:#293236}
 .fallback{position:absolute;bottom:22%;left:8px}
