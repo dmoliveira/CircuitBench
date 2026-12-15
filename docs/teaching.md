@@ -33,6 +33,31 @@ Each die has its own 1 kΩ resistor. Include the 25 Ω output resistance and 10 
 
 The serial sample uses the unrounded voltage. Halfway thresholds leave a worst-case margin of about 51 counts in this nominal model. Set R1 equal to R2: the two single-contact states now coincide. Compare with the last prediction in the [Python notebook](CircuitBench.ipynb). Discuss resistor tolerances and noise before carrying a threshold over to hardware.
 
+## Oscilloscope practical
+
+**[11 · Why 50.2%?](https://dmoliveira.github.io/CircuitBench/?lab=11)** Start with the white dial pointing straight up. Run and pause. Select **D9** below the plot. Tap **High** or **T** to place cursors at the actual transitions. Clear with × or Escape. At 50% the Uno reads 512, and the [sketch](../fixtures/firmware/Dial/Dial.ino) writes 128. Timer1 counts up to 255 and back, with one timer count every 64 CPU ticks. Predict `T = 2 × 255 × 64 / 16 MHz = 2.040 ms`. Duty is `128 / 255`, just above one half.
+
+| RV1 | ADC | High time | Duty |
+| ---: | ---: | ---: | ---: |
+| 0% | 0 | Steady low | 0% |
+| 25% | 256 | 0.512 ms | 25.1% |
+| 50% | 512 | 1.024 ms | 50.2% |
+| 75% | 768 | 1.536 ms | 75.3% |
+| 100% | 1023 | Steady high | 100% |
+
+The endpoints have no measurable switching frequency. At intermediate settings allow a few CPU ticks for the instruction boundary. Challenge: why can a paused LED look bright while the instantaneous current is zero? Compare current integrated over the display frame with a single low sample.
+
+**[12 · Time constant](https://dmoliveira.github.io/CircuitBench/?lab=12)** In Guided mode press **Step 1 ms** once. The shaded four milliseconds are still unobserved. Focus the grid and press **End** to see 3.151 V at A0. **Home → Enter → End** places two cursors, giving Δt and the signed change in voltage. Arrow keys move the latest cursor; hold Shift for one clock tick. The mouse snaps near grid lines and the selected signal's digital edges; hold Alt to bypass snapping.
+
+**[19 · Output resistance](https://dmoliveira.github.io/CircuitBench/?lab=19)** Run with only DS1.1 closed. Pause, then press End on the grid. The amber channel measures b15 − b21 across R1. Blue measures 5V − D8 across the modelled output resistance. Compute `Rout = R1 × CH2 / CH1`. Now replace 1 kΩ with 2 kΩ and repeat.
+
+| R1 | CH1 | CH2 | Estimate from the display | From the full trace |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 kΩ | 2.899 V | 0.072 V | 24.84 Ω | 25.00 Ω |
+| 2 kΩ | 2.948 V | 0.037 V | 25.10 Ω | 25.00 Ω |
+
+Have students reverse the CH1 probes, then export a JSON capture. Place `circuitbench.json` beside the [Jupyter notebook](CircuitBench.ipynb) and execute its last cell. Discuss sign convention, finite displayed resolution, and why a fixed 25 Ω model cannot characterise a physical output pin over its operating range.
+
 ## Advanced extension
 
 Load the 1 ms RC experiment. Predict V(τ) and V(5τ), then compare with the exported samples. Explain the difference between timestep error, a real resistor tolerance and the effects of probe loading. Repeat the 20, 10 and 5 µs comparison in [the reference instructions](../evidence/README.md). For embedded systems, compare raw and debounced edge counts using the same contact pattern.

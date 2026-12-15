@@ -58,6 +58,14 @@ The downloadable notebook has 57 schema-validated cells. All 19 Python cells exe
 
 **Independent DC reference.** Run `node_modules/.bin/tsx tools/switch-divider.ts` with ngspice installed. [Each reference circuit](../tools/switch-divider.ts) uses a separate 0.1 Ω resistor per closed switch and omits open branches. The four node voltages matched to within 1 nV; the largest observed absolute difference at the printed SPICE precision was 2.22 × 10⁻¹⁶ V. The test also compares the last serial code against the unrounded reference voltage.
 
+The [switch deployment](https://github.com/dmoliveira/CircuitBench/actions/runs/49536369514) passed both switch browser checks on Pages. The hosted workbook matched the committed notebook byte for byte.
+
+## Cycle 7 · differential probes and pulse measurements
+
+* **Same step, different display.** With lab 12 at 500 µs/div and one 1 ms step, the former plot drew A0 to 5 ms. The click near 1 ms showed only `0.9944 ms`. The [new measurement check](../tests/measurement.test.ts) verifies the trace stops at 20% of the viewport; a cursor at 1 ms sees 3.151444 V, and at 2 ms there is no sample.
+* **Timer1.** At RV1 = 50%, the former two-click reading was `2.0418902401127017 ms`. The [scope capture](../docs/images/pwm.webp) marks actual edges. Across 160 successive 10 ms windows, the latest complete period spanned 32,637–32,643 CPU ticks, with 16,381–16,387 ticks high. Each rounded to 50.2% duty. The analytic targets are 32,640 and 16,384 ticks. One noisy button press instead yields seven D2 edges in 6.36 ms; a 346 Hz estimate from the last pair of rises would be misleading.
+* **Real export.** The [browser checks](../e2e/instruments.pw.ts) match marked PWM times to exported GPIO edges, stop on D2 falling before D8 rises, check eight VCD channels and exercise touch and keyboard cursors. In lab 19 the two drops were 2.898550725 V and 0.072463768 V with a 1 kΩ resistor, yielding 25 Ω. All 60 notebook cells validated with `nbformat`; each of the 20 Python cells executed with and without that exported file.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

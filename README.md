@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_18_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_19_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -54,6 +54,14 @@ Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and p
 
 **Next challenge:** in [Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18), read two switches through A0. Why can the meter show **2.50 V** while the serial monitor shows **511** instead of 512?
 
+## 📈 Read a real firmware trace
+
+[![Oscilloscope measuring D9: 490.2 Hz, 50.2% duty, period 2.040 ms and high time 1.024 ms](docs/images/pwm.webp)](https://dmoliveira.github.io/CircuitBench/?lab=11)
+
+Run the [Arduino PWM dimmer](https://dmoliveira.github.io/CircuitBench/?lab=11) at the default 50% dial setting. Pause and tap **High** beneath the trace. Clear the cursors with **×**, then tap **T**. Dividing **1.024 ms** by **2.040 ms** gives **50.2%**. Can you explain the extra 0.2 percentage points?
+
+Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) to estimate the output resistance from two voltage drops. Export the scope JSON and open it in the [Python notebook](docs/CircuitBench.ipynb) to see how rounding changes the answer. [Teaching notes and answers](docs/teaching.md#oscilloscope-practical).
+
 ## 🛠️ Build your own
 
 - **Place:** drag from the drawer or lift an existing part. Check the lead labels, then release. `R` rotates, the arrow keys nudge a selection and `Esc` puts a lifted part back. On touchscreens, a magnified guide shows the holes under your finger.
@@ -61,7 +69,7 @@ Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and p
 - **Turn a live control:** run [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7). Drag the white knob up or right until it reads **75%**. Look for **3.750 V** at A0 and **768** in Serial. Drag the blue rim to move the part. Try the same gesture on the [light sensor](https://dmoliveira.github.io/CircuitBench/?lab=14) or [thermistor](https://dmoliveira.github.io/CircuitBench/?lab=15). Tap a component for exact presets.
 - **Flip a switch:** tap a lever or slide it towards **ON** or **I** to close the contact. Use the larger switches in the guide or on a phone, or focus a switch and press `Space` or `Enter`. Drag the casing to reposition the part.
 - **Connect:** press `W`, choose two sockets and click empty space for optional bends. Pull either plug to move a connection. **By name** works without precise pointing. The centre gap and the breaks in the four rails are real connectivity boundaries.
-- **Measure:** select a pin, probe two points, set the scope timebase, click two cursors or export a logic trace as VCD. Open **Advanced** for rising-edge capture and model details.
+- **Measure:** expand the oscilloscope to set both probe pairs. Click or drag cursors, or focus the grid and use `Home`, `End`, `←`, `→` and `Enter`. With the logic analyser expanded, choose eight signals, trigger on a rising or falling edge and export VCD.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
 
