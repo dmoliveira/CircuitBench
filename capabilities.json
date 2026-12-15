@@ -2,13 +2,14 @@
   "schema": 1,
   "edition": "01",
   "targets": [
-    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"generic","time":"instruction","evidence":"proposed"},
-    {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","evidence":"proposed"}
+    {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"linear DC, piecewise diodes, backward Euler","time":"instruction","evidence":"ButtonLamp and toggle compared with simavr 1.7","engine":"avr8js 0.21.1","manifest":"fixtures/firmware/manifest.json"},
+    {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","evidence":"teaching fixture implemented"},
+    {"id":"esp32-c3.qemu","firmware":"ConsoleC3 only","electrical":"none","time":"icount 3","engine":"esp_develop_9.2.2_20261109","evidence":"evidence/c3.log"}
   ],
   "acceptance": {
-    "N01":"untested","N02":"untested","D01":"untested","D02":"untested",
-    "A01":"untested","A02":"untested","A03":"untested",
-    "F01":"untested","F02":"untested","F03":"untested","F04":"untested",
-    "E01":"untested","E02":"blocked","B01":"unsupported","B02":"unsupported","R01":"untested"
+    "N01":"pass","N02":"pass","D01":"pass","D02":"pass",
+    "A01":"pass","A02":"pass","A03":"pass",
+    "F01":"pass","F02":"pass","F03":"inconclusive","F04":"inconclusive",
+    "E01":"pass","E02":"blocked","B01":"unsupported","B02":"unsupported","R01":"untested"
   }
 }

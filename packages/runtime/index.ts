@@ -1,0 +1,188 @@
+import { Uno } from '../board-uno'
+import { TeachingC3 } from '../board-c3'
+import { type Circuit, compile, profiles } from '../topology'
+import { blank, solve, commitCapacitors, type Driver, type Inputs, type Reading } from '../electrical'
+
+export type Sample = {
+  cycle: number
+  values: Record<string, number | null>
+  bits: Record<string, 0 | 1 | 'X' | 'Z'>
+}
+export type Byte = { cycle: number; byte: number }
+export type Stimulus = { cycle: number; id: string; value: number }
+export type Frame = {
+  cycle: number
+  reading: Reading
+  serial: Byte[]
+  trace: Sample[]
+  drive: Record<string, Driver>
+  inputs: Inputs
+  brightness: Inputs
+  baud: number
+  pc: number
+  rate: number
+  gap: boolean
+  error?: string
+  paused?: boolean
+  samples: Inputs
+}
+export const emptyFrame: Frame = {
+  cycle: 0,
+  reading: blank,
+  serial: [],
+  trace: [],
+  drive: {},
+  inputs: {},
+  brightness: {},
+  baud: 0,
+  pc: 0,
+  rate: 0,
+  gap: false,
+  samples: {},
+}
+export const ps = (cycle: number) => String(BigInt(cycle) * 62500n)
+export class Lab {
+  cpu: Uno | TeachingC3
+  c: Circuit
+  topology: ReturnType<typeof compile>
+  reading = blank
+  drive: Record<string, Driver> = {}
+  history: Inputs = {}
+  inputs: Inputs = {}
+  trace: Sample[] = []
+  serial: Byte[] = []
+  events: Stimulus[] = []
+  gap = false
+  cap = false
+  deadline = Infinity
+  time = 0
+  energy: Inputs = {}
+  lastFrame = 0
+  constructor(c: Circuit, firmware: string) {
+    this.c = c
+    this.topology = compile(c)
+    const tx = (cycle: number, byte: number) => {
+      this.serial.push({ cycle, byte })
+      if (this.serial.length > 4096) {
+        this.serial.splice(0, 1024)
+        this.gap = true
+      }
+    }
+    this.cpu = c.board === 'uno' ? new Uno(firmware, tx) : new TeachingC3(firmware, tx)
+    this.edit(c)
+  }
+  edit(c: Circuit) {
+    this.c = c
+    this.topology = compile(c)
+    this.cap = c.parts.some((p) => p.kind === 'capacitor')
+    this.deadline = this.cap ? this.cpu.cycles + 160 : Infinity
+    // A topology change discharges stored energy; editing never rewinds the CPU.
+    this.history = {}
+    this.inputs = {}
+    this.events = []
+    this.energy = {}
+    this.resolve()
+  }
+  integrate(to: number) {
+    for (const [id, i] of Object.entries(this.reading.amps))
+      if (i > 0) this.energy[id] = (this.energy[id] ?? 0) + i * (to - this.time)
+    this.time = to
+  }
+  resolve(dt = 0) {
+    this.integrate(this.cpu.cycles)
+    if (this.cpu.dirty) this.drive = this.cpu.drivers()
+    const r = solve(this.c, this.topology, this.drive, this.inputs, this.history, dt || 1e-12)
+    if (dt) commitCapacitors(this.c, r, this.history)
+    this.reading = r
+    this.cpu.sample(r)
+    const values = { ...r.volts, ...r.amps }
+    // Pin currents have a separate key so they never replace the pad voltage.
+    for (const pin in this.drive) {
+      values[pin] = r.volts[pin]
+      values['I:' + pin] = r.amps[pin] ?? 0
+    }
+    const last = this.trace.at(-1)
+    if (
+      !last ||
+      Object.keys(values).some((k) => values[k] !== last.values[k] || r.logic[k] !== last.bits[k])
+    ) {
+      this.trace.push({ cycle: this.time, values, bits: r.logic })
+      if (this.trace.length > 8192) {
+        this.trace.splice(0, 2048)
+        this.gap = true
+      }
+    }
+  }
+  set(id: string, value: number, bounce = false) {
+    this.events = this.events.filter((e) => e.id !== id)
+    this.inputs[id] = value
+    if (bounce)
+      for (const [i, us] of [450, 960, 1830, 3400, 4720, 6360].entries())
+        this.events.push({ id, value: i % 2 ? value : 1 - value, cycle: this.cpu.cycles + us * 16 })
+    this.events.sort((a, b) => a.cycle - b.cycle)
+    this.resolve()
+  }
+  advance(until: number, trigger?: string) {
+    let changes = 0
+    const cpu = this.cpu
+    while (cpu.cycles < until) {
+      const edge = this.events[0]?.cycle ?? Infinity
+      cpu.advance(Math.min(until, edge, this.deadline))
+      const at = cpu.cycles
+      if (cpu.dirty || at >= this.deadline || at >= edge) {
+        const was = trigger && this.reading.logic[trigger]
+        if (this.cap) {
+          // Integrate with the previous drives before applying the new edge.
+          const dirty = cpu.dirty
+          cpu.dirty = false
+          this.resolve((at - this.time) / 16e6)
+          cpu.dirty = dirty
+          this.deadline = at + 160
+        }
+        while (this.events.length && this.events[0].cycle <= at) {
+          const e = this.events.shift()!
+          this.inputs[e.id] = e.value
+        }
+        if (cpu.dirty || at >= edge) this.resolve()
+        if (trigger && was === 0 && this.reading.logic[trigger] === 1) return true
+        if (++changes > 50000)
+          throw Error('Too many electrical events in this time slice. Reduce speed.')
+      }
+    }
+    return false
+  }
+  frame(): Frame {
+    const cycle = this.cpu.cycles
+    const brightness: Inputs = {}
+    for (const id in this.reading.amps) {
+      const avg =
+        cycle > this.lastFrame
+          ? ((this.energy[id] ?? 0) + this.reading.amps[id] * (cycle - this.time)) /
+            (cycle - this.lastFrame)
+          : this.reading.amps[id]
+      brightness[id] = Math.sqrt(Math.max(0, Math.min(1, avg / 0.003)))
+    }
+    this.energy = {}
+    this.lastFrame = cycle
+    // Start a fresh display integral without altering the capacitor clock.
+    for (const [id, i] of Object.entries(this.reading.amps))
+      if (i > 0) this.energy[id] = -i * (cycle - this.time)
+    return {
+      cycle,
+      brightness,
+      drive: this.drive,
+      reading: this.reading,
+      inputs: this.inputs,
+      pc: this.cpu.pc,
+      baud: this.cpu.baud,
+      serial: this.serial,
+      trace: this.trace,
+      rate: 0,
+      gap: this.gap,
+      samples: this.cpu.samples,
+    }
+  }
+  get output() {
+    return profiles[this.c.board].output
+  }
+}
