@@ -218,9 +218,11 @@ Choose **Reset leads → Log driver**. Try **470 Ω** and **2 kΩ**. Which gives
 
 [![Lab 23: the Uno sends pulses on D9. Opening S1 cuts ripple at A1 from 2.291 V to 0.254 V. Both averages read 2.510 V.](docs/images/ripple.webp)](https://dmoliveira.github.io/CircuitBench/?lab=23)
 
-1. Run the [PWM low-pass filter](https://dmoliveira.github.io/CircuitBench/?lab=23) at 50% until the blue trace repeats. Pause and tap **T** under the scope. The cursors enclose one full D9 period. **Log reading** saves both channels’ mean, peak-to-peak voltage (Vpp) and RMS.
-2. Clear the cursors, open **S1** and repeat. Tap **Fit** next to **A1** to see the remaining ripple. Check the new voltage labels before comparing wave heights.
-3. Turn the dial to 75%. Which filter responds faster? [Derive the two time constants](docs/teaching.md#filter-practical) · [Compare six runs with ngspice](evidence/#cycle-15--pwm-filter).
+1. Open the [PWM low-pass filter](https://dmoliveira.github.io/CircuitBench/?lab=23) in Guided mode at 50%. Choose **Run 25 ms & pause → Log A1**. How much does the blue voltage swing during one pulse?
+2. Open **S1** and choose **Run 115 ms & pause**. The average still rounds to **2.510 V**, but the peak-to-peak ripple is **88.9% lower**. Choose **Mark cycle**, then **Fit** beside A1 to magnify the remaining ripple.
+3. Choose **Notebook → One-page result → Capture both filters**. Try 75% next. What do you trade for a smoother voltage?
+
+[Fit the time constant from three edges](docs/teaching.md#filter-practical) · [Try the Python workbook](docs/CircuitBench.ipynb) · [Compare six runs with ngspice](evidence/#cycle-40--settled-pwm-ripple).
 
 ## ⏳ Why is the capacitor 9 mV short?
 

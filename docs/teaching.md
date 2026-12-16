@@ -557,7 +557,13 @@ The endpoints have no measurable switching frequency. At intermediate settings a
 
 ## Filter practical
 
-**[23 · PWM low-pass filter](https://dmoliveira.github.io/CircuitBench/?lab=23)** Start at 50% with S1 closed. Ask whether a pulsed source can yield a stable average, and whether equal averages imply equal waveforms. Run for at least 0.1 simulated seconds, pause and tap **T** under the D9 trace. Read both channels over that one period. **Log reading**, clear the cursors, open S1 and repeat. Tap **Fit** on A1; the lower label moves from zero to 2.35 V. **Reset** beside A1 restores the scale.
+**[23 · PWM low-pass filter](https://dmoliveira.github.io/CircuitBench/?lab=23)** Start in Guided mode at 50% with S1 closed. Ask whether two voltages with equal averages can look different. Try **Step 1 ms**. The dial has been sampled, but D9 has not completed even one period. A blue trace that looks flat this early tells us little about the filter.
+
+1. Choose **Run 25 ms & pause**. The guide compares the last two complete periods after settling. Choose **Log A1 → Mark cycle**. The two cursors enclose the exact period used for the table. Export trace JSON as `filter-a.json` before changing S1.
+2. Open **S1**. The previous measurement says **Earlier**. Why is the active row blank even though you can still see a waveform? Choose **Run 115 ms & pause → Log A1 → Mark cycle**. Export `filter-b.json`. Tap **Fit** on A1; the lower label moves from zero to 2.35 V. Restore the scale before comparing wave heights.
+3. In **Notebook → One-page result**, start with two empty slots and choose **Capture both filters**. A is closed, B open, even if you tried the open switch first. The two rows need the same dial setting and wiring. Record the trade-off before moving the dial.
+
+For a manual measurement, run for at least 0.12 simulated seconds from reset at each position, pause and tap **T** under D9. **Log reading** saves both channels over that interval. You can also mark a startup cycle this way. Compare it with the guide's settled row.
 
 ![Recorded D9 input and both A1 outputs. S1 provides a path around R2.](images/ripple.webp)
 
@@ -569,7 +575,8 @@ The endpoints have no measurable switching frequency. At intermediate settings a
 * **Explain.** Amber is D9; blue is A1 across C1. R1 stays in series. S1 bypasses R2 with a 0.1 Ω path when closed. Include the 25 Ω output driver from lab 19: `τ = (25 Ω + R1 + R2 effective) × C1`. After settling, the net charge gained by C1 over a period is zero, so average series current and average resistor drop are zero. At 50% dial the ideal average is `5 × 128/255 ≈ 2.510 V`. The sketch samples **A0**, the dial, not the filter output. The A1 digital receiver may report `X` even when its voltage is known.
 * **Predict.** If `a = exp(−t_high/τ)` and `b = exp(−t_low/τ)`, charging gives `Vmax = 5 − (5 − Vmin)a` and discharging gives `Vmin = b Vmax`. Solve for `Vmax = 5(1 − a)/(1 − ab)`. Compare `Vmax − Vmin` with the scope. The largest difference occurs with the faster filter: the 10 µs integration grid damps its ripple slightly. Allow a millivolt of rounding variation between captured cycles.
 * **Modify.** Change RV1 from 50% to 75%. The next `analogRead` can take about 50 ms to arrive. Measure settling from the **change in pulse width**, not the dial gesture. The open circuit around R2 trades smaller ripple for a slower response. An alternative fault: disconnect W4 across the trench. A1 floats, even though C1 still charges. Move CH2 to c18 to find the output again.
-* **Check independently.** Export `circuitbench.json` with both cursors set. The [lab 23 Python cell](CircuitBench.ipynb) integrates the raw event durations and computes RMS including DC. To isolate the AC portion, use `sqrt(RMS² − mean²)` with **unrounded** values. Why is this especially sensitive to rounding with S1 open?
+* **Check independently.** Place both `filter-*.json` files beside the [Python workbook](CircuitBench.ipynb) and run cell 23. It uses raw event durations. To isolate the AC portion, use `sqrt(RMS² − mean²)` with **unrounded** values. At 50% expect about **682 mV** closed and **73 mV** open. Why is this especially sensitive to rounding with S1 open?
+* **Fit τ without reading the part values.** Open **Why wait for two cycles?** Let `v0`, `vh` and `v1` be A1 at the first rise, fall and next rise of D9. Solve the exponential separately for each half: `τ_up = t_high / ln((5 − v0)/(5 − vh))` and `τ_down = t_low / ln(vh/v1)`. Both give about **1.030 ms** closed or **10.030 ms** open. Why are they both about **5 µs** slower than the component calculation? Revisit [backward Euler in Lab 12](https://dmoliveira.github.io/CircuitBench/?lab=12).
 
 [Generate the handout](../tools/ripple.mjs) · [Scope definitions](models.md#time-and-evidence) · [ngspice data](../evidence/filter.csv)
 

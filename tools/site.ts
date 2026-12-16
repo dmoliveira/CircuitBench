@@ -873,15 +873,10 @@ for percent, compare in [(25,64), (50,128), (75,192)]:
     for closed in (True,False):
         print(percent, "closed" if closed else "open", *(round(x,4) for x in filter_prediction(compare,closed)))
 
-# Recompute from raw events, without reading the scope's summary.
-# Include each held voltage for its actual duration, excluding the right edge.
-def between_cursors(data):
-    scope = data.get("scope", {})
-    marks = sorted(map(int, scope.get("cursorPs", [])))
-    if len(marks) != 2 or marks[0] == marks[1] or marks[1] > int(scope["endPs"]):
+# Recompute from raw events. Weight held values by time, excluding the right edge.
+def filter_stats(rows, start, end):
+    if end <= start:
         return
-    start, end = marks
-    rows = data["signals"]
     samples = []
     for i, row in enumerate(rows):
         t = int(row["tPs"])
@@ -890,23 +885,109 @@ def between_cursors(data):
         next_t = int(rows[i+1]["tPs"]) if i+1 < len(rows) else end
         duration = min(next_t,end) - max(t,start)
         if duration > 0:
-            value = row["values"].get("A1")
-            if value is None:
+            v = row["values"]
+            if v.get("A1") is None or v.get("GND") is None:
                 return
-            samples.append((duration,value))
+            samples.append((duration,v["A1"]-v["GND"]))
     if sum(dt for dt,v in samples) != end-start:
         return
-    mean = sum(dt*v for dt,v in samples)/(end-start)
-    rms = math.sqrt(sum(dt*v*v for dt,v in samples)/(end-start))
+    mean = math.fsum(dt*v for dt,v in samples)/(end-start)
+    rms = math.sqrt(math.fsum(dt*v*v for dt,v in samples)/(end-start))
     values = [v for dt,v in samples]
     return mean, max(values)-min(values), rms
 
-path = pathlib.Path("circuitbench.json")
-stats = between_cursors(json.loads(path.read_text())) if path.exists() else None
-if stats:
-    print("Captured A1 to ground: mean %.6f V, Vpp %.6f V, RMS %.6f V" % stats)
-else:
-    print("Pause lab 23, mark one period with T and export circuitbench.json beside this notebook.")`,
+def between_cursors(data):
+    scope = data.get("scope", {})
+    marks = sorted(map(int, scope.get("cursorPs", [])))
+    if len(marks)==2 and int(scope["startPs"]) <= marks[0] and marks[1] <= int(scope["endPs"]):
+        return filter_stats(data["signals"], *marks)
+
+# For the starter, identify the bypass from current, not a filename or dial label.
+def bypass(v):
+    if any(v.get(k) is None for k in ("R1","R2","S1","D9","A1")):
+        return
+    i, tail, switch = (abs(v[k]) for k in ("R1","R2","S1"))
+    if i < 1e-9 or abs(i-tail-switch) > 1e-10:
+        return
+    closed = switch > tail
+    expected = 1000 + (1/(1/9000+1/0.1) if closed else 9000)
+    if abs(abs(v["D9"]-v["A1"])/i - expected) < 0.001:
+        return closed
+
+def filter_fit(data, stats):
+    if not stats or data.get("board")!="uno" or data.get("clockHz")!=16000000:
+        return
+    a,b = sorted(map(int,data["scope"]["cursorPs"]))
+    # A drive change can follow another solve on the very same tick.
+    rows = {int(s["tPs"]):s for s in data["signals"] if int(s["tPs"]) <= b}
+    edges, last = [], None
+    for t,row in rows.items():
+        bit = row["bits"].get("D9")
+        if bit not in (0,1) or row.get("rewired"):
+            edges = []
+        elif last in (0,1) and bit != last:
+            edges.append((t,bit))
+        last = bit
+    if [bit for t,bit in edges[-5:]] != [1,0,1,0,1]:
+        return
+    start, prev_fall, rise, fall, end = [t for t,bit in edges[-5:]]
+    if (rise,end) != (a,b):
+        return
+    previous = filter_stats(data["signals"], start, rise)
+    if not previous or max(abs(x-y) for x,y in zip(previous[:2],stats[:2])) > 0.002:
+        return
+    holds = [s for s in data.get("adc",[]) if s["pin"]=="A0" and s["ready"]*62500 <= start]
+    if not holds or holds[-1]["voltage"] is None:
+        return
+    held, code = holds[-1]["voltage"], holds[-1]["code"]
+    for left,mid,right in [(start,prev_fall,rise), (rise,fall,end)]:
+        if abs((right-left)/62500 - 32640)>6 or abs((mid-left)/62500 - 128*(code//4))>6:
+            return
+    closed = bypass(rows[rise]["values"])
+    if closed is None:
+        return
+    for t,row in rows.items():
+        if t>=start and (row["values"].get("A0")!=held or bypass(row["values"])!=closed):
+            return
+    # Unlike the integral, this fit uses the voltage AT the right endpoint.
+    v0, vh, v1 = [rows[t]["values"]["A1"] for t in (rise,fall,end)]
+    if v1 is None or not (0<v1<vh<5 and 0<v0<vh):
+        return
+    up = (fall-rise)/1e9 / math.log((5-v0)/(5-vh))
+    down = (end-fall)/1e9 / math.log(vh/v1)
+    tau = filter_prediction(code//4, closed)[0]
+    # Effective exponential time constant for repeated 10 µs Euler steps.
+    effective = 0.01 / math.log1p(0.01/tau)
+    return closed, held, code, up, down, tau, effective
+
+files = sorted(pathlib.Path(".").glob("filter-*.json"))
+if not files:
+    files = list(pathlib.Path(".").glob("circuitbench.json"))
+pairs = {}
+for path in files:
+    data = json.loads(path.read_text())
+    stats = between_cursors(data)
+    if not stats:
+        print(path, "· need two distinct cursors and complete A1 coverage")
+        continue
+    mean, ripple, rms = stats
+    ac = math.sqrt(max(0,rms*rms-mean*mean))
+    print(path, "· A1 mean %.6f V · Vpp %.6f V · RMS %.6f V · AC only %.6f V" % (*stats,ac))
+    fit = filter_fit(data,stats)
+    if not fit:
+        print("  Interval only. Check starter wiring, settling and D9 cycle marks.")
+        continue
+    closed, held, code, up, down, tau, effective = fit
+    print("  S1", "closed" if closed else "open", f"· A0 {held:g} V → {code}")
+    print(f"  τ (ms) · fitted up/down {up:.6f}/{down:.6f} · RC {tau:.6f} · Euler {effective:.6f}")
+    pairs.setdefault((held,code), {}).setdefault(closed, []).append(stats)
+for (held,code), runs in pairs.items():
+    if len(runs.get(True,[]))==len(runs.get(False,[]))==1:
+        first, second = runs[True][0], runs[False][0]
+        if first[1]>0:
+            print(f"A0 {held:g} V · opening S1: Vpp change {100*(second[1]/first[1]-1):+.2f}% · mean change {1e6*(second[0]-first[0]):+.3f} µV")
+if not files:
+    print("Mark a cycle at each S1 setting. Export filter-a.json and filter-b.json beside this notebook.")`,
   `import csv, itertools, pathlib
 
 # A shift register has no numeric bit-order setting. It moves one place
@@ -1203,6 +1284,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'bridge'
           ? `\n\n**Check your data:** Stay paused after the first step. With S1 closed, log the **1 kΩ** and **2 kΩ** loads, then **Lift R5**. Save **Export trace JSON** as \`bridge-balance.json\`. Use the starter wiring. The cell checks current balance at both nodes and fits the two loaded points to predict the unloaded voltage. Compare it with the measured difference after lifting R5. Why is the last A0 hold different from the first loaded reading?`
+          : '') +
+        (l.key === 'filter'
+          ? `\n\n**Check your data:** With the starter values, use **Mark cycle → Export trace JSON** at each settled S1 position. Name the files \`filter-a.json\` and \`filter-b.json\`. The cell uses the raw voltages and currents to identify the switch and fit τ independently on each half of the pulse. It compares one pair per A0 setting. It can check agreement of adjacent cycles, but a clipped trace alone cannot verify the whole settling wait. Why does the fitted τ exceed the component prediction by about half a simulation step?`
           : '') +
         (l.sweep
           ? `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`

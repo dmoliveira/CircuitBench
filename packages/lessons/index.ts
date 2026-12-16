@@ -448,10 +448,10 @@ export const lessons: Lesson[] = [
     level: 'Advanced',
     question: 'Can digital pulses make a steady voltage?',
     predict: 'D9 sends about 490 pulses per second. Will the blue trace follow every pulse?',
-    test: 'Run at 50%. When the trace settles, pause and tap T below the scope. Log the mean and peak-to-peak ripple (Vpp) on A1. Clear the cursors, open S1 and repeat.',
+    test: 'At 50%, choose Run 25 ms & pause, then Log A1. Open S1 and choose Run 115 ms & pause. Compare the mean and peak-to-peak ripple (Vpp). Mark cycle shows the measured D9 period on the scope.',
     why: 'C1 charges through R1 and discharges between pulses. Opening S1 adds R2 in series, slowing both changes. At steady state the average stays close to 5 V × duty, but the ripple shrinks.',
     change:
-      'Tap Fit beside A1 to magnify the ripple. Reset the scale. Turn RV1 to 75%, run and repeat. Which setting settles sooner after a change?',
+      'Tap Fit beside A1 to magnify the ripple. Reset the scale and try 75%. Which filter settles sooner? At 100%, why can’t the scope mark a period?',
     scope: {
       probes: [
         ['D9', 'GND'],

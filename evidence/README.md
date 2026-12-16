@@ -716,6 +716,27 @@ The hosted bench, catalogue, workbook and WebP matched the release bytes. Initia
 
 The hosted bench, catalogue, service worker, workbook and `meter.webp` matched the retained build byte for byte. With the network then disabled, the hosted WebGL check reproduced all seven trace hashes, **144/144** guide layouts and **72/72** visible meter pairs. Both capture actions fit at all 18 sizes, the two cards survived reload and both paper sizes printed on one page. The hosted offline catalogue decoded all 24 images and all nine tested image downloads matched their sources.
 
+## Cycle 40 · Settled PWM ripple
+
+**[Lab 23](https://dmoliveira.github.io/CircuitBench/?lab=23) · [practical](../docs/teaching.md#filter-practical) · [measurement rule](../docs/models.md#settled-pwm-ripple).** The first 1 ms step contains no complete D9 cycle. After that step, use the guide to advance 25 ms, open S1 and advance 115 ms. Set RV1 to 75%, advance 170 ms, close S1 and advance 25 ms. Set 25%, advance 80 ms, open S1 and advance 115 ms. The guide uses the last complete cycle only after 10τ and two matching periods. Each of these six readings was logged and marked in a separate scope export. The table is in run order. Tick bounds describe the **measured period**, not the end of the run.
+
+| RV1 | S1 | D9 ticks [start, end) | A1 mean (V) | Vpp (V) | RMS (V) | AC-only RMS (V) |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 50% | Closed | 352218–384859 | 2.509821 | 2.291218 | 2.600842 | 0.682038 |
+| 50% | Open | 2212698–2245339 | 2.509825 | 0.254012 | 2.510897 | 0.073362 |
+| 75% | Open | 4917722–4950362 | 3.764722 | 0.189050 | 3.765117 | 0.054590 |
+| 75% | Closed | 5342042–5374682 | 3.764716 | 1.739236 | 3.799044 | 0.509561 |
+| 25% | Closed | 6623195–6655834 | 1.254803 | 1.756349 | 1.356331 | 0.514881 |
+| 25% | Open | 8451034–8483677 | 1.254882 | 0.191053 | 1.256094 | 0.055174 |
+
+At 50%, opening the bypass reduced the ripple by **88.91%** while changing the mean by **+3.978 µV**. The guide labelled the earlier switch position, rejected unchanged traces just after a control moved, waited for the new A0 code and withheld the period at 100%. Across both offline renderers the ten unmarked exports matched all prior hashes (29,389,414 bytes per run), including after logging. All six marked exports also matched. The guide controls fit **144/144** layouts per renderer after correcting clipping on short screens. The expanded time-constant explanation fit at six sizes including 320 × 568 and 568 × 320.
+
+**Independent reference.** `node --import tsx tools/filter.ts` repeats the [six 150 ms ngspice 47 comparisons](#cycle-15--pwm-filter) with the guide and the worker's 2,048-row limit. It recovered exactly the same interval statistics as the full trace. The [original CSV](filter.csv) was unchanged. Largest absolute differences from SPICE: **49.68 µV** mean, **0.841 mV** RMS and **9.474 mV** Vpp or less. The continuous predictions were within **109 µV** mean and **145 µV** Vpp. Fitting both halves of each measured period gave 12 estimates **4.935–5.000 µs** longer than SPICE, consistent with the 10 µs integration grid. The SPICE fits were within 0.1 µs of the component values. The stimulus uses observed transition times; this comparison does not validate the Uno timer phase.
+
+**Workbook and print.** All 90 cells validated and all 30 Python cells ran both empty and with six arbitrarily named exports. With the scope summaries removed, the raw-event means, Vpp and RMS agreed to within **4.45 × 10⁻¹⁶ V**. Reversing the cursors and passive currents preserved all six results. Thirteen incomplete, changed or inconsistent intervals produced no fit. For the separate fresh-start 25/115 ms comparison, the paired results carried ticks **384859 / 2212698**, the 12-digit circuit ID `1b92400f44f9` and the `Dial.hex` digest. Offline reload, single-page Letter/A4, zero network requests from the HTML and **18/18** visible paired capture actions passed in both renderers.
+
+**Regressions.** [Browser checks](../e2e/filter.pw.ts) include the rising D9 trigger at tick 25,818, manual probe replacement, a delayed edit, stale source, keyboard, touch and reversed capture order. Making advances await worker acknowledgement initially lost keyboard focus in the RC lesson. Keeping the checkpoint mounted restored focus; all six RC and filter browser checks passed together. At 320 px offline, `low pass`, `PWM ripple`, `settling time`, `AC RMS` and `Lab 23` each isolated the worksheet. The 119,452-byte image and 112,823-byte workbook matched their sources.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

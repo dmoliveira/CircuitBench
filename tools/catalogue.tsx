@@ -61,6 +61,8 @@ export function catalogue(html: string) {
         'signed voltage differential probes polarity output resistance resolution rounding',
       lesson.key === 'bridge' &&
         'balance differential voltage common mode Thevenin equivalent resistance shunt null measurement',
+      lesson.key === 'filter' &&
+        'PWM ripple smoothing low pass settling time constant peak to peak Vpp AC RMS duty cycle',
       lesson.contacts && 'switch bounce debounce debouncing millis polling',
       lesson.adc && 'analogRead',
       lesson.classroom && 'replay',
