@@ -10,7 +10,7 @@ Combine a level with **With replays** and share the address bar link. For a firs
 
 **Read by me** is a local bookmark. **Steps observed** counts actions and measurements in the current run. **Passed** or **Needs repair** reports a functional check of the current wiring and loaded program. Ask learners for the measurements behind a result.
 
-Before class, check each device under [**Lab settings → Check files**](projects.md#prepare-for-an-offline-session). Once it reports **Ready offline**, the index, simulator, worksheets, fifteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Download separate GitHub release files before going offline.
+Before class, check each device under [**Lab settings → Check files**](projects.md#prepare-for-an-offline-session). Once it reports **Ready offline**, the index, simulator, worksheets, full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Download separate GitHub release files before going offline.
 
 ## A 40-minute practical
 
@@ -444,9 +444,22 @@ For the second run, open **Schematic**, select **C1** and enter `2` in Capacitan
 
 ## Two switch experiments
 
-**[17 · RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17).** Have a partner call out a combination without looking at the LED. Can you identify it from the serial bits alone? DS1.1, DS1.2 and S1 pull D2, D3 and D4 low. The [sketch](../fixtures/firmware/ColourMixer/ColourMixer.ino) drives D8, D9 and D10 respectively. In the guide the switch state describes the physical contact; the colour names describe which dies carry current. A closed switch alone does not prove that the lamp is lit.
+**[17 · RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17).** Ask pairs to identify the switch positions from the current readings with the LED covered. Each colour has a separate light-emitting junction, called a *die*. Each die has a 1 kΩ resistor. Does that mean each takes the same current?
 
-Each die has its own 1 kΩ resistor. Include the 25 Ω output resistance and 10 Ω forward slope. The nominal red, green and blue currents are 2.899, 2.029 and 1.836 mA. With all three lit, compare **RGB1 ∑** (6.763 mA, summed before rounding) against the three branch readings. Disconnect W10. All three currents fall to zero, even though the sketch still reports `R=1 G=1 B=1`. The screen colours are illustrative.
+| Close | Pulled low | Output | Branch | Forward knee | Current | Share with all three on |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| DS1.1 | D2 | D8 | R1 → Red | 2.0 V | 2.899 mA | 42.9% |
+| DS1.2 | D3 | D9 | R2 → Green | 2.9 V | 2.029 mA | 30.0% |
+| S1 | D4 | D10 | R3 → Blue | 3.1 V | 1.836 mA | 27.1% |
+
+1. **Compare.** Run with DS1.1 and S1 closed. Choose **Log currents**, then tap **Blue** in the guide. The meter follows the branch from e24 to the common cathode at e22. Compare it with R3. Both carry **1.836 mA**. Blue needs more voltage than red, so its resistor has less voltage across it. Use `(5 V − knee) / (25 Ω driver + 1 kΩ resistor + 10 Ω LED slope)`. Percentages refer to current, not perceived brightness.
+2. **Round once.** The displayed red and blue readings add to 4.735 mA. With more digits, `2.898551 + 1.835749 = 4.734300 mA`, so **Total** reads **4.734 mA**. Set R1 to 2 kΩ. Red falls to 1.474 mA, blue stays at 1.836 mA and the total becomes 3.310 mA. Undo the change.
+3. **Pause before closing DS1.2.** The contact changes immediately. The [sketch](../fixtures/firmware/ColourMixer/ColourMixer.ino) must run to read it and drive D9. The guide shows the existing currents and asks for a step or run before logging. A **1 ms** step can be enough to light green while the serial line is still in transit. Run until `R=1 G=1 B=1` appears, then pause.
+4. **Compare two circuits at one tick.** In **Notebook → One-page result**, select **RGB1 · Total current** and **Capture A**. Return to **Schematic**, select **W10 · GND** and choose **Disconnect wire**. Capture B. The board and firmware match but the wiring IDs differ. All three outputs are still high. The shared cathode floats and **6.763 mA** becomes **0.000 mA**. Shares are undefined at zero total. Undo to restore the current.
+
+[All eight combinations and the open return](images/mixer.svg) · [Animated switch sequence](images/mixer.webp)
+
+**Extension.** Use **Export trace JSON** before and after disconnecting W10. Put `rgb-7.json` and `rgb-open.json` beside the [Python notebook](CircuitBench.ipynb). The Lab 17 cell reads the last electrical state, even if more than one has the same tick. It reports the last complete Serial line separately. With the starter leads, use the conducting branches to recover each resistor and the 25 Ω driver from voltage drops. In [Lab 19](https://dmoliveira.github.io/CircuitBench/?lab=19) compare with the rounded scope readings.
 
 **[18 · Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18).** Ask students to label four positions by voltage, then to choose three thresholds in ADC counts. Use **Log sample** under the switches. Compare the two contact positions and held code in the notes with the next complete line in Serial. Each closed switch adds conductance `1 / (R + 0.1 Ω)` to the upper arm, while R3 is always 10 kΩ to ground.
 

@@ -301,11 +301,17 @@ export const lessons: Lesson[] = [
     key: 'mixer',
     name: 'RGB colour mixer',
     level: 'Beginner',
+    figure: {
+      image: 'mixer.svg',
+      caption:
+        'With R, G and B all set to 1 the LED draws 6.763 mA. Disconnect W10: the same Serial line now accompanies three zero currents.',
+    },
     question: 'Can you make purple with two switches?',
-    test: 'Run. Tap the left white slider (DS1.1) for red and the metal toggle (S1) for blue. Check RGB1 and Serial, then try the other slider.',
-    why: 'The switches pull D2, D3 and D4 low. The sketch turns on red, green and blue through D8, D9 and D10. Red and blue light mix to make magenta. The three colours share one return, but each has its own 1 kΩ resistor.',
+    predict: 'Red and blue each have a 1 kΩ resistor. Will they draw equal currents?',
+    test: 'Run. Close DS1.1 for red and S1 for blue. Compare their shares of the total current. Log currents, then tap Blue to measure its branch. What does Serial show?',
+    why: 'Closing DS1.1, DS1.2 or S1 pulls D2, D3 or D4 low. The sketch drives D8, D9 and D10. Red and blue light mix to make magenta. Blue needs more voltage than red, leaving less for its resistor. Percentages show current, not brightness. The total uses unrounded values.',
     change:
-      'Turn all three on. Select RGB1 and compare the currents. What happens if you disconnect the shared ground wire W10?',
+      'Close all three. Pause when Serial shows three ones. In Notebook → One-page result, capture A. Disconnect W10 in Schematic and capture B. What changed?',
   },
   {
     key: 'switches',

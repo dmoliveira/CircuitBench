@@ -45,7 +45,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Nineteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Twenty lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
 
 📄 **[Hand in one result](docs/teaching.md#collect-a-one-page-result).** In the active lesson choose **Notebook → One-page result**. Predict, capture a measurement, change one thing and capture a second reading. Add your explanation, then print to PDF or download a standalone HTML page. Each reading carries its board, wiring thumbnail, circuit revision and firmware ID. Your other notes stay private.
 
@@ -162,14 +162,16 @@ Run **01 Reference** and **02 Find the fault** from the notebook. Both use the s
 
 ## 🌈 Three switches, eight colours
 
-Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and press **Run**. Tap the left white slider **DS1.1** and the metal toggle **S1**. The Uno sketch prints `R=1 G=0 B=1` and the red and blue dies draw **4.734 mA** together. Select the LED to measure each branch.
+Open [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) and press **Run**. Close **DS1.1** and **S1**. Both resistors are 1 kΩ, so why does red take **61.2%** of the **4.734 mA** and blue only **38.8%**? Tap **Blue** in the guide to probe the branch. **Log currents** records all three readings and the switch positions.
+
+Close **DS1.2** too. Pause when Serial says `R=1 G=1 B=1`. Capture A in **Notebook → One-page result**, disconnect **W10** in Schematic, then capture B. [Compare the readings](docs/images/mixer.svg). Can all three outputs stay high while the LED goes dark?
 
 <details>
 <summary>See all eight combinations with live serial output and current</summary>
 
 [![Two DIP sliders and a toggle switch drive the simulated RGB LED through all eight states, with serial bits and current in mA](docs/images/mixer.webp)](https://dmoliveira.github.io/CircuitBench/?lab=17)
 
-[Recording script](tools/mixer.mjs) · [Arduino sketch](fixtures/firmware/ColourMixer/ColourMixer.ino) · [Teacher’s answer key](docs/teaching.md#two-switch-experiments)
+[Recording script](tools/mixer.mjs) · [Arduino sketch](fixtures/firmware/ColourMixer/ColourMixer.ino) · [Teacher’s answer key](docs/teaching.md#two-switch-experiments) · [ngspice comparison](tools/mixer-reference.mjs)
 </details>
 
 **Next challenge:** in [Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18), read two switches through A0. Why can the meter show **2.50 V** while the serial monitor shows **511** instead of 512?

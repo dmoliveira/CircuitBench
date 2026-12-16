@@ -385,11 +385,60 @@ if report.exists():
         print("No matched open-return pair. Check the sketch and the two starter paths.")
 else:
     print("Optional: download CircuitBench-C3-lamp-check.json to infer IO4 output resistance.")`,
-  `# One resistor per die, common cathode. Driver 25 Ω, diode slope 10 Ω.
-for switches in range(8):
-    currents = [1000*(5-knee)/1035 if switches & (1<<i) else 0
-                for i,knee in enumerate((2,2.9,3.1))]
-    print(f"BGR={switches:03b}", [round(i,3) for i in currents], "mA; total", round(sum(currents),3), "mA")`,
+  `import json, pathlib
+
+# The three contacts are DS1.1, DS1.2 and S1, in Serial's R G B order.
+# With the starter wiring a closed switch asks the sketch to drive HIGH.
+def predict_rgb(bits, resistors=(1000, 1000, 1000)):
+    return [bit * (5 - knee) / (25 + r + 10)
+            for bit, knee, r in zip(bits, (2, 2.9, 3.1), resistors)]
+
+def describe_rgb(amps):
+    total = sum(amps)  # Round only AFTER summing.
+    ma = "  ".join(f"{1000*i:.3f}" for i in amps)
+    shares = "  ".join(f"{100*i/total:.1f}%" for i in amps) if total else "no current"
+    return f"{ma}   total {1000*total:.3f} mA   {shares}"
+
+print("Predictions (mA): red, green, blue and shares of total current")
+for mask in (0, 1, 2, 4, 3, 5, 6, 7):
+    bits = [(mask >> i) & 1 for i in range(3)]
+    print("RGB", *bits, " ", describe_rgb(predict_rgb(bits)))
+print("Red + blue with R1 = 2 kΩ:", describe_rgb(predict_rgb((1, 0, 1), (2000, 1000, 1000))))
+
+def read_rgb(path):
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    dies = ("RGB1", "RGB1G", "RGB1B")
+    if trace.get("board") != "uno" or not trace.get("signals"):
+        raise ValueError(f"{path}: use a powered Lab 17 trace.")
+    # Trace events are held until the next event. A rewire can append a
+    # different state at the very same tick. Use the final one in file order.
+    row = trace["signals"][-1]
+    v = row["values"]
+    if not all(k in v and trace["units"].get(k) == "A" for k in dies):
+        raise ValueError(f"{path}: check that the starter RGB1 is still fitted.")
+    amps = [v[k] for k in dies]
+    tick = int(trace["endPs"]) * trace["clockHz"] // 10**12
+    print(f"\\n{path} · tick {tick} · measured:", describe_rgb(amps))
+    print("D8 D9 D10 levels:", *[row["bits"][pin] for pin in ("D8", "D9", "D10")])
+    # UART data can lag the pins or end mid-line. It is not a current sensor.
+    data = bytes(s["byte"] for s in trace["serial"])
+    complete = data.split(b"\\r\\n")[:-1]
+    if trace["serialMeta"]["dropped"]:
+        complete = complete[1:]  # The retained stream may start inside a line.
+    print("Last complete Serial line:", complete[-1] if complete else "none yet")
+    if "e22" in v:
+        print("Shared return e22:", "floating" if v["e22"] is None else f'{v["e22"]:.6f} V')
+    # Use the starter lead positions. Never divide by a dark branch's current.
+    for j, (pin, anode, a) in enumerate(zip(("D8", "D9", "D10"), ("e21", "e23", "e24"), amps), 1):
+        if a > 1e-9 and v.get(pin) is not None and v.get(anode) is not None:
+            print(f"  R{j} from ΔV/I: {(v[pin]-v[anode])/a:.3f} Ω · driver: {(5-v[pin])/a:.3f} Ω")
+    return amps
+
+# Pause and export a trace for each condition you want to compare.
+files = [pathlib.Path(f"rgb-{n}.json") for n in (*range(8), "open")]
+measurements = {p.stem: read_rgb(p) for p in files if p.is_file()}
+if not measurements:
+    print("Optional: put rgb-7.json (all closed) and rgb-open.json (W10 removed) beside this notebook.")`,
   sweep(
     '18',
     `def switch_codes(r1=20000, contact=0.1):
@@ -835,6 +884,9 @@ lessons.forEach((l, i) =>
     md(
       `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}` +
         (i === 0 ? `\n\n[Build from a blank board in seven steps](${site}?lab=1&build=1).` : '') +
+        (l.key === 'mixer'
+          ? `\n\n**Check your data:** Close all three switches. When Serial shows \`R=1 G=1 B=1\`, pause and choose **Export trace JSON**. Save it as \`rgb-7.json\`. In Schematic remove W10 and export again as \`rgb-open.json\`. Compare the final states at the same tick. For other combinations, name each trace \`rgb-N.json\`: add 1 for DS1.1 closed, 2 for DS1.2 and 4 for S1. The filename labels a trial; only the trace supplies measurements.`
+          : '') +
         (l.sweep
           ? `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`
           : '') +

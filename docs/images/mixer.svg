@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 620" width="812" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 17 · Current through the red, green and blue dies in milliamps</title>
+  <desc id="desc">Serial 000: 0.000, 0.000, 0.000; total 0.000. Serial 100: 2.899, 0.000, 0.000; total 2.899. Serial 010: 0.000, 2.029, 0.000; total 2.029. Serial 001: 0.000, 0.000, 1.836; total 1.836. Serial 110: 2.899, 2.029, 0.000; total 4.928. Serial 101: 2.899, 0.000, 1.836; total 4.734. Serial 011: 0.000, 2.029, 1.836; total 3.865. Serial 111: 2.899, 2.029, 1.836; total 6.763. Serial 111 with W10 removed: 0.000, 0.000, 0.000; total 0.000.</desc>
+  <rect width="812" height="620" rx="14" fill="#172629"/>
+  <g font-family="sans-serif" font-weight="bold" font-size="25" fill="#fff7e7">
+    <text x="28" y="43" fill="#ffc378">Lab 17</text>
+    <text x="134" y="43">Where does the current go?</text>
+    <text x="777" y="42" font-size="18" text-anchor="end" fill="#bcd1cf">Uno · 5 V · simulation</text>
+  </g>
+  <g font-family="sans-serif" font-size="19" fill="#c7dbd9" text-anchor="end">
+    <text x="28" y="86" text-anchor="start">R G B</text>
+    <text x="206" y="86">Red</text><text x="312" y="86">Green</text><text x="418" y="86">Blue</text>
+    <text x="460" y="86" text-anchor="start">0</text><text x="670" y="86">7 mA</text>
+    <text x="777" y="86">Total</text>
+  </g>
+  <rect x="16" y="100" width="780" height="383" rx="8" fill="#0f1b1d"/>
+  <rect x="16" y="488" width="780" height="48" rx="8" fill="#392e23"/>
+  <g font-family="monospace" font-size="23" text-anchor="end" fill="#f6f6ed">
+  <g transform="translate(0 135)">
+    <text x="28" text-anchor="start">0 0 0</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">0.000</text>
+  </g>
+  <g transform="translate(0 183)">
+    <text x="28" text-anchor="start">1 0 0</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">2.899</text>
+    <rect x="460.00" y="-15" width="86.96" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">0.000</text>
+    <rect x="546.96" y="-15" width="0.00" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">0.000</text>
+    <rect x="546.96" y="-15" width="0.00" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">2.899</text>
+  </g>
+  <g transform="translate(0 231)">
+    <text x="28" text-anchor="start">0 1 0</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">2.029</text>
+    <rect x="460.00" y="-15" width="60.87" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">0.000</text>
+    <rect x="520.87" y="-15" width="0.00" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">2.029</text>
+  </g>
+  <g transform="translate(0 279)">
+    <text x="28" text-anchor="start">0 0 1</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">1.836</text>
+    <rect x="460.00" y="-15" width="55.07" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">1.836</text>
+  </g>
+  <g transform="translate(0 327)">
+    <text x="28" text-anchor="start">1 1 0</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">2.899</text>
+    <rect x="460.00" y="-15" width="86.96" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">2.029</text>
+    <rect x="546.96" y="-15" width="60.87" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">0.000</text>
+    <rect x="607.83" y="-15" width="0.00" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">4.928</text>
+  </g>
+  <g transform="translate(0 375)">
+    <text x="28" text-anchor="start">1 0 1</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">2.899</text>
+    <rect x="460.00" y="-15" width="86.96" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">0.000</text>
+    <rect x="546.96" y="-15" width="0.00" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">1.836</text>
+    <rect x="546.96" y="-15" width="55.07" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">4.734</text>
+  </g>
+  <g transform="translate(0 423)">
+    <text x="28" text-anchor="start">0 1 1</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">2.029</text>
+    <rect x="460.00" y="-15" width="60.87" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">1.836</text>
+    <rect x="520.87" y="-15" width="55.07" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">3.865</text>
+  </g>
+  <g transform="translate(0 471)">
+    <text x="28" text-anchor="start">1 1 1</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">2.899</text>
+    <rect x="460.00" y="-15" width="86.96" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">2.029</text>
+    <rect x="546.96" y="-15" width="60.87" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">1.836</text>
+    <rect x="607.83" y="-15" width="55.07" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">6.763</text>
+  </g>
+  <g transform="translate(0 519)">
+    <text x="28" text-anchor="start">1 1 1</text>
+    <rect x="460" y="-15" width="210" height="16" rx="3" fill="#34484b"/>
+    <text x="206" fill="#ffac9f">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#ffac9f"/>
+    <text x="312" fill="#8de4b3">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#8de4b3"/>
+    <text x="418" fill="#91caff">0.000</text>
+    <rect x="460.00" y="-15" width="0.00" height="16" fill="#91caff"/>
+    <text x="777" fill="#ffc378">0.000</text>
+    <text x="565" font-size="17" text-anchor="middle" fill="#fff7e7">W10 removed</text>
+  </g>
+  </g>
+  <g font-family="sans-serif" font-size="19" fill="#c7dbd9">
+    <text x="28" y="569">R G B = last complete Serial line. Currents in mA, summed before rounding.</text>
+    <text x="28" y="597" fill="#ffc378">Compare the last two rows. Which path do all three colours need?</text>
+  </g>
+</svg>
