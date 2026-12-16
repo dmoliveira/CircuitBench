@@ -341,7 +341,81 @@ for w in (0,25,50,75,100):
         print(w, "% wiper: steady", "high" if compare else "low")
     else:
         print(f"{w}% wiper: {1000/period_ms:.1f} Hz, T {period_ms:.3f} ms, High {period_ms*compare/255:.3f} ms, Duty {100*compare/255:.1f}%")`,
-  'import math\nfor n in (50,100,200):\n    v=0\n    for step in range(n): v=(v+5/n)/(1+1/n)\n    print("steps",n,"V(tau)",v,"error mV",1000*(5*(1-math.exp(-1))-v))',
+  `# Two different experiments: vary the numerical step, then vary C1 on the bench.
+import json, math, pathlib
+
+def continuous(us, tau_us):
+    return 5 * (1 - math.exp(-us / tau_us))
+
+def backward_euler(us, tau_us, step_us):
+    # Every full step divides the remaining voltage gap by (1 + h/RC).
+    # A hold between steps observes just the remainder of that interval.
+    n, tail = divmod(us, step_us)
+    gap = 5 * (1 + step_us / tau_us) ** (-n)
+    return 5 - gap / (1 + tail / tau_us)
+
+target = continuous(1000, 1000)
+print(f"1 kΩ, 1 µF · ideal at τ: {target:.6f} V · at 5τ: {continuous(5000, 1000):.6f} V")
+for h in (20, 10, 5, 2.5):
+    prediction = backward_euler(1000, 1000, h)
+    print(f"{h:4g} µs steps: {prediction:.6f} V · model − ideal {1000*(prediction-target):+.3f} mV")
+
+def inspect_charge(rows):
+    start = rows[0][0]
+    # Keep the absolute tick for comparison with Log point and the scope.
+    data = {tick - start: v for tick, v in rows}
+    if len(data) != len(rows) or 160 not in data or 320 not in data:
+        print("At tick", start, "need a single charge with the first two 10 µs steps.")
+        return
+    if any(v.get("A0") is None or v.get("I:A0") != 0 or v.get("R1") is None
+           or v.get("C1") is None for v in data.values()):
+        print("Missing branch or invalid A0 input at tick", start)
+        return
+    a, b = data[160], data[320]
+    if not (abs(data[0]["A0"]) < 1e-5 and 0 < a["A0"] < b["A0"] < 5 and b["R1"] and b["C1"]):
+        print("Check the R1 → A0 → C1 path at tick", start)
+        return
+    # Recover the load from two full steps, in Ω and µF. Use the end current.
+    ohms = (5 - b["A0"]) / abs(b["R1"])
+    uf = 10 * abs(b["C1"]) / (b["A0"] - a["A0"])
+    tau = round(ohms * uf, 7)   # µs; remove roundoff before rounding up to the grid
+    print(f"Discharge tick {start} · R1 ≈ {ohms:.3f} Ω · C1 ≈ {uf:.6f} µF · τ ≈ {tau:g} µs")
+    for multiple in (1, 5):
+        dt = 160 * math.ceil(multiple * tau / 10)
+        if dt not in data:
+            print(f"  {multiple}τ: no recorded grid point at tick {start+dt}")
+            continue
+        v = data[dt]["A0"]
+        ideal = continuous(dt / 16, tau)
+        print(f"  Tick {start+dt} · {dt/16:g} µs · {v:.6f} V · measured − ideal {1000*(v-ideal):+.3f} mV")
+    crossing = next((dt for dt, v in data.items() if v["A0"] >= target), None)
+    if crossing is not None:
+        print(f"  First sample ≥ {target:.6f} V: {crossing/16:g} µs · tick {start+crossing}")
+    else:
+        print("  No crossing recorded. Try one more step.")
+    # Do not count the ADC's hold and ready observations as two extra grid steps.
+    residual = max(abs(v["A0"] - backward_euler(t/16, tau, 10)) for t, v in data.items() if t)
+    print(f"  {len(data)-1} samples after discharge · largest difference from 10 µs model: {residual:.3g} V")
+
+path = pathlib.Path("rc-charge.json")
+if path.exists():
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    if (trace.get("board") != "uno" or trace.get("clockHz") != 16000000
+            or trace["units"].get("C1") != "A" or trace["units"].get("R1") != "A"):
+        raise ValueError("Export a powered Lab 12 trace with the starter leads.")
+    runs = []
+    for row in trace["signals"]:
+        tick = int(row["tPs"]) // 62500
+        if row.get("rewired") or (not runs and tick == 0 and not trace.get("signalGap")):
+            runs.append([])
+        if runs:  # Ignore a clipped prefix until a discharge is actually recorded.
+            runs[-1].append((tick, row["values"]))
+    if not runs:
+        print("Missing the discharge. Reset and use Step to τ.")
+    for run in runs:
+        inspect_charge(run)
+else:
+    print("Optional: export rc-charge.json to compare the recorded samples.")`,
   `import csv, pathlib
 # Echo uses a 16 MHz clock, U2X0 = 1 and UBRR0 = 207.
 bit_us = 8 * (207+1) / 16
@@ -973,6 +1047,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'loaded'
           ? `\n\n**Check your data:** With the starter leads, pause after a conversion with each load you want to compare. Keep changing R3 without powering off. Export the final trace as \`divider-sweep.json\`. The cell pairs holds with their circuit state and checks the current balance at A0.`
+          : '') +
+        (l.key === 'rc'
+          ? `\n\n**Check your data:** Start with **0.5 µF**. Use **Step to τ → +10 µs → Step to 5τ → Log point**. Repeat with **1 µF** and **2 µF** without powering off. Export the final trace JSON as \`rc-charge.json\`. The cell uses each discharge as a new time origin and estimates R1 and C1 from measured voltages and currents. Match its ticks to your notes.`
           : '') +
         (l.key === 'mixer'
           ? `\n\n**Check your data:** Close all three switches. When Serial shows \`R=1 G=1 B=1\`, pause and choose **Export trace JSON**. Save it as \`rgb-7.json\`. In Schematic remove W10 and export again as \`rgb-open.json\`. Compare the final states at the same tick. For other combinations, name each trace \`rgb-N.json\`: add 1 for DS1.1 closed, 2 for DS1.2 and 4 for S1. The filename labels a trial; only the trace supplies measurements.`

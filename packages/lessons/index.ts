@@ -238,10 +238,15 @@ export const lessons: Lesson[] = [
   {
     key: 'rc',
     name: 'RC time constant',
+    figure: {
+      image: 'charging.svg',
+      caption:
+        'With R1 at 1 kΩ, 0.5, 1 and 2 µF reach 3.142361, 3.151444 and 3.156014 V at their respective time constants. Each first crosses 3.160603 V one 10 µs step later.',
+    },
     level: 'Advanced',
     question: 'When will A0 reach 63.2%?',
     predict: 'If C1 doubles, what changes at one time constant: the time, the voltage or both?',
-    test: 'Choose Step to τ, then Log point. Mark A0 on the scope. Step another 10 µs to find the first sample above the continuous prediction at τ.',
+    test: 'Choose Step to τ and Mark A0. Try +10 µs to see the first sample above the target. Step to 5τ, then Log point. How much of the 5 V supply has C1 reached?',
     why: 'At τ = RC the continuous curve V(t) = 5(1 − exp(−t/RC)) reaches 3.160603 V. The 10 µs backward-Euler steps use the current at the end of each interval, so the simulated capacitor charges slightly more slowly.',
     change:
       'Set C1 to 2 µF. Step to τ again and compare the errors. Why does doubling the number of steps per time constant nearly halve the gap?',

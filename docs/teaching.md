@@ -441,6 +441,23 @@ Close S1. Pause to log the voltage and current, reverse the arrow, then use the 
 
 Measured examples: [Wiper](images/sweep-07.svg) · [Light](images/sweep-14.svg) · [Temperature](images/sweep-15.svg) · [Switches](images/sweep-18.svg) · [Recreate all four from the offline bench](../tools/sweeps.mjs).
 
+## RC charging practical
+
+**[12 · RC time constant](https://dmoliveira.github.io/CircuitBench/?lab=12) · 10 minutes.** Start in Guided mode with 1 kΩ feeding C1 from 5 V. A0 measures the voltage across C1. Ask: *If we double C1, will it take longer to reach the same fraction of the supply? Will the voltage at one time constant change?*
+
+1. **Predict.** The time constant `τ = R × C`. Multiplying ohms by microfarads gives microseconds. For 1 kΩ and 1 µF, τ is 1 ms. The continuous curve `V(t) = 5 × (1 − exp(−t/τ))` reaches about 63.2% of 5 V at τ.
+2. **Measure.** Choose **Step to τ → Mark A0**. The amber cursor reads **3.151 V**. The guide keeps six decimals and the tick of the actual solve. It also measures **1.849 mA** through R1 towards A0. Check this with `(5 − 3.151444) / 1000`. On a short phone screen, tap **Reduce instruments**, then reopen **Lab guide and inspector**.
+3. **Find the crossing.** Press **+10 µs**. The first recorded voltage at or above **3.160603 V** is at **1.010 ms**. Why does the guide still show 3.151444 V? It keeps the point at τ while the live voltage changes. Choose **Step to 5τ** and **Mark 5τ**: C1 has reached **4.965463 V**, about 99.3% of the supply. **Log point** adds the observed checkpoints to your notes.
+4. **Compare.** Choose **Notebook → One-page result**, select the RC measurement and **Capture A**. Return to the bench, choose **2 µF**, then **Step to τ** and **Capture B**. Compare the measured errors and the two wiring IDs. A value edit discharges the capacitor and pauses the CPU. The guide measures elapsed time from that edit; the scope and result ticks still count from power-on.
+
+![Measured simulation: three charges aligned at discharge. A0 reaches the target after 0.510, 1.010 and 2.010 ms respectively.](images/charging.svg)
+
+**Why the gap?** Current starts high and falls as the capacitor charges. Backward Euler uses the current at the end of each step for the whole interval. This adds slightly too little charge. With 1 µF the 10 µs grid gives 100 steps per τ. Doubling C1 gives 200. The error falls from **−9.159 mV** to **−4.589 mV**. Open **Why the difference?** for a second experiment: keep the circuit fixed and calculate what smaller steps would do. The table shows predictions. The [reference run](../evidence/#cycle-37--rc-charging) actually changes the solver step.
+
+**Try your own trace.** On a fresh board, choose **0.5 µF** and repeat **Step to τ → +10 µs → Step to 5τ → Log point** with each preset in ascending order, without powering off. Choose **Export trace JSON** and save `rc-charge.json` beside the [workbook](CircuitBench.ipynb). The Lab 12 cell separates the three discharges, estimates R1 from the voltage drop and current, then uses `C = I × Δt / ΔV` on the second full step. Why does this estimate use the current at the end of the interval? Can you identify the two observations that are not on the 10 µs grid?
+
+**Stretch challenge.** Set R1 to 3,333 Ω and C1 to 1 µF. The first scheduled point after τ = 3.333 ms is at **3.340 ms**. The continuous comparison must use 3.340 ms too: **3.161706 V measured**, **3.164462 V predicted**. Comparing only with the ideal voltage at τ would even give the wrong sign. If the point has left the trace, reset and step again.
+
 ## ADC practical
 
 **[22 · ADC sample and hold](https://dmoliveira.github.io/CircuitBench/?lab=22).** Ask students to choose which instant determines `analogRead(A0)`: request, hold, result ready or serial write. In Guided mode, step 1 ms. **Log reading** saves the selected conversion. Tap **Mark hold** and compare the cursor with the live A0 reading. Return to **ADC**, choose **Hold → ready** and zoom to the cursors. Step another four milliseconds to see the first complete line in Serial.

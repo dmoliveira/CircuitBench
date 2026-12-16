@@ -55,6 +55,8 @@ export function catalogue(html: string) {
       lesson.meter && 'multimeter',
       lesson.interrupts && 'aliasing',
       lesson.key === 'greenhouse' && 'environmental dashboard analogRead ADC hysteresis fault recovery',
+      lesson.key === 'rc' &&
+        'backward Euler convergence integration error exponential charging transient',
       lesson.contacts && 'switch bounce debounce debouncing millis polling',
       lesson.adc && 'analogRead',
       lesson.classroom && 'replay',

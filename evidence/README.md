@@ -645,6 +645,28 @@ The [first workbook deployment](https://github.com/dmoliveira/CircuitBench/actio
 
 **Reach and cost.** Across 18 sizes, two contrast settings and both lessons, the prediction buttons were fully visible in **72/72** layouts and the measured comparison, diagram, load toggle and log action in **72/72**, previously unavailable. All four presets fit in **36/36** loaded layouts, including 568 × 320. No horizontal overflow. Keyboard focus stayed on the selected load after the worker acknowledged the edit. Against `6f93eb6` the 29 one-step offline traces matched byte for byte by SHA-256 (614,071 bytes). Initial lightweight JS and firmware increased by 416 / 418 gzip bytes in Labs 01 / 29. Neither requested the divider panel.
 
+**Release `a23d357`.** All 131 non-native browser checks passed locally. Recovery from an interrupted upgrade from `6f93eb6` requested 47/131 files and 240,158/3,441,000 gzip bytes. [Pages build and publication](https://github.com/dmoliveira/CircuitBench/actions/runs/49908858991) succeeded. A fresh hosted WebGL cache reproduced both trace digests, A/B circuit IDs, 72/72 visible controls per lesson state and both one-page prints offline. The hosted workbook and both SVGs matched their source bytes.
+
+## Cycle 37 · RC charging
+
+**[Lab 12](https://dmoliveira.github.io/CircuitBench/?lab=12) · [practical](../docs/teaching.md#rc-charging-practical) · [measured curves](../docs/images/charging.svg).** Run `node tools/charge.mjs` with the production preview on port 4197. The [capture script](../tools/charge.mjs) uses Chromium offline, operates the guide and exports `build/charge/rc-charge.json`. Discharges at ticks **0, 40,001, 120,001** start three experiments without restarting `ReadA0.hex`. The final two experiments share a tick at their boundary. In the JSON, the new state has `rewired: true`.
+
+| C1 (µF) | τ (ms) | Tick at τ | A0 (V) | R1 (mA) | Measured − continuous (mV) | First ≥ 5(1 − e⁻¹) (ms) | A0 at 5τ (V) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.5 | 0.500 | 8,000 | 3.142361 | 1.857639 | −18.242 | 0.510 | 4.964606 |
+| 1 | 1.000 | 56,001 | 3.151444 | 1.848556 | −9.159 | 1.010 | 4.965463 |
+| 2 | 2.000 | 152,001 | 3.156014 | 1.843986 | −4.589 | 2.010 | 4.965888 |
+
+**Numerical convergence.** For a separate, fixed 1 kΩ / 1 µF circuit run `uv run --no-project --python 3.13 --with scipy==1.17.0 python tools/rc.py`. With 20 / 10 / 5 / 2.5 µs steps the [actual network solver](../tools/rc.ts) gave maximum absolute errors of **18.242 / 9.159 / 4.589 / 2.297 mV** against adaptive SciPy integration over 5 ms. The reference differed from the exponential by less than 0.01 nV. `ngspice -b -n fixtures/references/rc.cir` reported 3.16060 and 4.96631 V at 1 and 5 ms. The bench keeps its 10 µs step; the guide labels the other step sizes as predictions. This comparison isolates integration error from component tolerances.
+
+**Observation times.** The [runtime checks](../tests/charging.test.ts) include reversed leads, shorter final steps, deleted samples and an ADC hold between grid points. With 0.198 µF, the hold at 203.75 µs was itself the first observed crossing. With 2 µF from power-on the CPU stopped at 32,001, but the guide, cursor and result used the actual solution at 32,000. With 4.7 µF at 5τ the published trace clipped to 2,048 entries and still contained the point at tick 75,200. With 3,333 Ω and 1 µF the measured **3.161706 V** at 3.340 ms is **2.756 mV below** the continuous solution at that time.
+
+**Workbook and UI.** Place [the workbook](../docs/CircuitBench.ipynb) beside the exported JSON. It recovered the three C1 values from measured current and voltage changes. Across 1,752 observations after discharge, the maximum difference from its 10 µs model was below 5 × 10⁻¹⁴ V. The browser capture also checks current balance and a separate recursive prediction. All 90 notebook cells validated, and all 30 Python cells ran with and without the trace. All 23 figures decoded offline; eight SVG downloads matched their sources and their labels fit. Search for [convergence](https://dmoliveira.github.io/CircuitBench/notebook/?q=convergence) to find the worksheet.
+
+**Regressions.** [Browser checks](../e2e/charging.pw.ts) exercised a delayed edit, Undo/Redo, stale code, missing wiring and history, keyboard operation, touch and offline recovery. Five matched pre-change JSON exports retained their SHA-256 digests in both renderers, including `4b7c5ead02a6ee9953671d5678eae17f72d8ad2849d3be546979155fcf1bdd4b` at 1 ms. Logging left the traces byte-identical. At 18 viewport sizes and two contrast settings the presets, readout and actions fit **108/108** layouts per renderer (off, at τ and after crossing). The A/B result at ticks 16,000 and 112,000 retained circuit IDs `f83d8b22da6a` and `7f83211eb5d3` across offline reload, with the same sketch digest. Both capture actions fit at 18/18 sizes. Maximum-length responses printed on one Letter and one A4 page; the standalone HTML made zero requests.
+
+**Startup.** Compared with the divider release, `node --import tsx tools/startup.mjs --2d` retained all 29 one-step trace digests and 614,071 bytes. Cold JS and sketch cost increased by 422 / 426 gzip bytes in Labs 01 / 29 in the measurement build. Neither fetched the RC guide.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

@@ -214,6 +214,14 @@ Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) t
 2. Clear the cursors, open **S1** and repeat. Tap **Fit** next to **A1** to see the remaining ripple. Check the new voltage labels before comparing wave heights.
 3. Turn the dial to 75%. Which filter responds faster? [Derive the two time constants](docs/teaching.md#filter-practical) · [Compare six runs with ngspice](evidence/#cycle-15--pwm-filter).
 
+## ⏳ Why is the capacitor 9 mV short?
+
+[![Lab 12: three measured RC charges. At one time constant A0 reaches 3.142361 V with 0.5 µF, 3.151444 V with 1 µF and 3.156014 V with 2 µF.](docs/images/charging.svg)](https://dmoliveira.github.io/CircuitBench/?lab=12)
+
+In [RC charging](https://dmoliveira.github.io/CircuitBench/?lab=12), choose **Step to τ → Mark A0**. At 1 ms the scope reads **3.151 V**. The continuous curve predicts **3.161 V**. Open **Why the difference?** and try **+10 µs**. Then double C1. Why does the wait double while the error nearly halves?
+
+[Ten-minute practical](docs/teaching.md#rc-charging-practical) · [Check your trace in Python](docs/CircuitBench.ipynb) · [Compare against SciPy and ngspice](evidence/#cycle-37--rc-charging)
+
 ## 🎛️ Which voltage did `analogRead()` capture?
 
 [![Lab 22: two capacitor charge curves and the actual ten-bit ADC results, 187 and 98, held at 203.75 µs](docs/images/acquisition.webp)](https://dmoliveira.github.io/CircuitBench/?lab=22)

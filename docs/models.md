@@ -16,6 +16,10 @@ Generic red LED: `I = max(0, (Va − Vk − 2 V)/10 Ω)`; RGB green/blue use 2.9
 
 Capacitors use `g = C/Δt`, `i = g(Va − Vb − Vprevious)`. Initial voltage is zero. Nominal step 10 µs on an absolute grid. The CPU samples at the first instruction boundary at or after a deadline. There is no sub-instruction threshold interpolation. Edits pause the CPU and clear capacitor history. A failed solve stops the run. The KCL residual threshold is 10⁻⁷ A. The multimeter does not load the circuit.
 
+**[Lab 12 · RC charging](teaching.md#rc-charging-practical).** For a single resistor feeding a discharged capacitor from 5 V, a backward-Euler step of length `h` divides the voltage left to charge by `1 + h/RC`. After `n` such steps the voltage is `5 × (1 − (1 + h/RC)⁻ⁿ)`. A shorter final interval uses its own factor. This is the prediction in **Why the difference?**. The measured column reads actual trace rows at the first scheduled solve on or after τ. The comparison uses elapsed time since the latest electrical edit, including any fractional difference from τ. The crossing needs two observations straddling `5 × (1 − exp(−1))`. The 1 ps initial solve can give nanovolts at tick zero; it does not commit a capacitor step.
+
+The guide requires the supplied `ReadA0` binary and the unloaded R1 → A0 → C1 path. Scheduled solves are 160 Uno ticks apart. Other circuits may also need intermediate solves at changes in their inputs or drivers. The RC guide limits individual advances to 20 ms and offers the 5τ jump only when it can retain the first checkpoint. An armed trigger can stop a step early.
+
 Track segments have a 1 Ω minimum. LDR resistance = R₁₀ × (lux/10)⁻⁰·⁷. NTC resistance = R₂₅ × exp(3950 × (1/T − 1/298.15)), T in kelvin. Both are instantaneous teaching responses.
 
 ## Diagnostic evidence
