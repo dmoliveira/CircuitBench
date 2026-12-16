@@ -1,6 +1,7 @@
-import { solve, type Level } from '../electrical'
+import { solve, type Diagnostic, type Level } from '../electrical'
 import { Lab, type Sample } from '../runtime'
-import type { Circuit, Part } from '../topology'
+import { compile, type Circuit, type Part } from '../topology'
+import type { Repair } from './lamp'
 import { contactEnd, contactPatterns, contactsAt, debounceWindow, type PressPattern } from './contacts'
 
 // Milliseconds from independent cold boots. The second pattern changes
@@ -35,8 +36,10 @@ export type Attempt = {
   contacts?: { requested: number; applied: number; input: Level }[]
   unexpected?: { tick: number; output: Level; amps: number | null }
   issue?: string
+  fault?: Diagnostic
 }
-export type LampCheck = { unavailable: string } | { button: string; led: string; attempts: Attempt[] }
+export type LampCheck =
+  { unavailable: string } | { button: string; led: string; attempts: Attempt[]; repair?: Repair }
 
 // Follow *conducting* resistors through the compiled nets in the direction
 // of conventional current. Accept reversed resistors, split networks, and a
@@ -163,6 +166,7 @@ function run(c: Circuit, image: string, button: Part, led: Part, pattern: PressP
     if (change.input !== Number(!down)) return fail('D2 changed at the output edge. Check for feedback.')
     if (!validLamp(change.amps, down)) {
       const hint = lab.reading.diagnostics.find((d) => d.branch === led.id)
+      if (hint) attempt.fault = hint
       return fail(
         hint?.message ??
           (down
@@ -196,6 +200,40 @@ function run(c: Circuit, image: string, button: Part, led: Part, pattern: PressP
   return late ? fail(late) : attempt
 }
 
+// A diagnostic locates a symptom. Only suggest a particular change if that
+// change alone passes both patterns with this sketch on a disposable copy.
+function repairFor(
+  c: Circuit,
+  image: string,
+  button: Part,
+  led: Part,
+  fault: Diagnostic,
+): Repair | undefined {
+  const [a, k] = led.pins
+  let repair: Repair
+  let candidate: Circuit
+  let lamp = led
+  if (fault.code === 'OPEN_RETURN') {
+    const t = compile(c)
+    const from = t.headers.find((s) => s.strip === 'GND' && !t.used.has(s.id))
+    const to = Object.values(t.holes).find((s) => s.strip === t.holes[k].strip && !t.used.has(s.id))
+    if (!from || !to || c.wires.length >= 128) return
+    let n = 1
+    while ([...c.wires, ...c.parts].some((p) => p.id === `W${n}`)) n++
+    repair = { kind: 'return', pins: [from.id, to.id] }
+    candidate = { ...c, wires: [...c.wires, { id: `W${n}`, pins: repair.pins, colour: '#37404b' }] }
+  } else if (fault.code === 'REVERSE_BIAS') {
+    repair = { kind: 'reverse', pins: [k, a] }
+    lamp = { ...led, pins: repair.pins }
+    candidate = { ...c, parts: c.parts.map((p) => (p === led ? lamp : p)) }
+  } else return
+  try {
+    if (patterns.every((p) => !run(candidate, image, button, lamp, p).issue)) return repair
+  } catch {
+    // A candidate that cannot be solved must not hide the original evidence.
+  }
+}
+
 export function checkLamp(c: Circuit, image: string, mode: CheckMode = 'immediate'): LampCheck {
   const buttons = c.parts.filter((p) => p.kind === 'button')
   const leds = c.parts.filter((p) => p.kind === 'led')
@@ -214,9 +252,12 @@ export function checkLamp(c: Circuit, image: string, mode: CheckMode = 'immediat
     led = leds[0]
   const initial = { ...c, parts: c.parts.map((p) => (p === button ? { ...p, setting: 0 } : p)) }
   const tests = mode === 'debounce' ? contactPatterns.filter((p) => p.goal !== 'explore') : patterns
+  const attempts = tests.map((pattern) => run(initial, image, button, led, pattern))
+  const fault = attempts.find((a) => a.fault)?.fault
   return {
     button: button.id,
     led: led.id,
-    attempts: tests.map((pattern) => run(initial, image, button, led, pattern)),
+    attempts,
+    repair: fault && mode === 'immediate' ? repairFor(initial, image, button, led, fault) : undefined,
   }
 }

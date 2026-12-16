@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
-import { BookOpen, Check, Download, FlaskConical, Play } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { BookOpen, Check, Download, FlaskConical, Pipette, Play } from 'lucide-react'
 import type { Attempt, Change, LampCheck as Result } from '../../packages/lessons/checkLamp'
+import type { CheckSummary } from '../../packages/lessons/lamp'
+import type { ProbeAction } from './Diagnostics'
 import { debounceWindow } from '../../packages/lessons/contacts'
 import type { CheckRequest } from '../../packages/lessons/experiment.worker'
 import type { Circuit } from '../../packages/topology'
@@ -29,9 +31,9 @@ function Pattern({ attempt: a, led, replay }: { attempt: Attempt; led: string; r
     <section className="pattern">
       <h3>
         {a.name}
-        <b className={a.issue ? 'retry' : ''}>{a.issue ? 'Review' : 'Passed'}</b>
+        <b className={a.issue ? 'retry' : ''}>{a.issue ? 'Needs repair' : 'Passed'}</b>
       </h3>
-      {a.changes.length > 0 && (
+      {a.scheduleMs.length > 0 && (
         <table aria-label={a.name}>
           <thead>
             <tr>
@@ -43,23 +45,35 @@ function Pattern({ attempt: a, led, replay }: { attempt: Attempt; led: string; r
             </tr>
           </thead>
           <tbody>
-            {a.changes.map((e) => (
-              <tr key={e.ms}>
-                <th scope="row">
-                  {e.down ? 'Press' : 'Release'} <span>{e.ms} ms</span>
-                </th>
-                <td>{e.input}</td>
-                <td>{e.output}</td>
-                <td>{format(e.amps, 'A')}</td>
-                <td
-                  title={
-                    e.response == null ? undefined : `${e.settled ?? e.applied} → ${e.response} ticks`
-                  }
-                >
-                  {delay(e)}
-                </td>
-              </tr>
-            ))}
+            {a.scheduleMs.map((ms, i) => {
+              const e = a.changes[i]
+              if (!e)
+                return (
+                  <tr key={ms} className="skipped">
+                    <th scope="row">
+                      {i % 2 ? 'Release' : 'Press'} <span>{ms} ms</span>
+                    </th>
+                    <td colSpan={4}>Skipped · test stopped</td>
+                  </tr>
+                )
+              return (
+                <tr key={e.ms}>
+                  <th scope="row">
+                    {e.down ? 'Press' : 'Release'} <span>{e.ms} ms</span>
+                  </th>
+                  <td>{e.input}</td>
+                  <td>{e.output}</td>
+                  <td>{format(e.amps, 'A')}</td>
+                  <td
+                    title={
+                      e.response == null ? undefined : `${e.settled ?? e.applied} → ${e.response} ticks`
+                    }
+                  >
+                    {delay(e)}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       )}
@@ -84,16 +98,20 @@ function Results({
   program,
   lesson,
   replay,
+  probe,
 }: {
   result: Exclude<Result, { unavailable: string }>
   program: Program
   lesson: number
   replay?: (i: number) => void
+  probe: ProbeAction
 }) {
   const [logged, setLogged] = useState('')
   const { attempts, button, led } = result
   const passed = attempts.filter((a) => !a.issue).length
   const summary = `${passed}/${attempts.length} patterns passed`
+  const fault = attempts.find((a) => a.fault)?.fault
+  const open = fault?.code === 'OPEN_RETURN'
   const log = () => {
     const note = [
       `${replay ? 'Debounce' : 'Button & LED'} check · ${summary} · Uno R3 · 16 MHz`,
@@ -105,6 +123,7 @@ function Results({
           (e) =>
             `${e.ms} ms · ${button} ${e.down ? 'press' : 'release'} at ${e.applied}${e.settled == null ? '' : `, settled at ${e.settled}`} · D2 ${e.input} · D8 ${e.output}${e.response == null ? '' : ` at ${e.response}`} · ${led} ${format(e.amps, 'A')} · delay ${delay(e)}`,
         ),
+        ...a.scheduleMs.slice(a.changes.length).map((ms) => `${ms} ms · Skipped · test stopped`),
       ]),
     ].join('\n')
     setLogged(
@@ -120,6 +139,8 @@ function Results({
       delayWindow: replay ? debounceWindow : undefined,
       board: 'uno',
       clockHz: 16000000,
+      engine: 'avr8js-0.21.1',
+      build: import.meta.env.CB_REVISION,
       hexSha256: program.hash,
       passed,
       ...result,
@@ -154,6 +175,14 @@ function Results({
           <Pattern key={a.name} attempt={a} led={led} replay={replay && (() => replay(i))} />
         ))}
       </div>
+      {fault && (
+        <button
+          className="action locateFault"
+          onClick={() => probe(open ? [fault.pins[1], 'GND'] : fault.pins, fault.branch)}
+        >
+          <Pipette /> Locate {led} {open ? 'cathode' : 'leads'} on bench
+        </button>
+      )}
       <details>
         <summary>Timing, current limits and executable</summary>
         <p>
@@ -205,12 +234,16 @@ export default function LampCheck({
   lesson,
   stale,
   replay,
+  checked,
+  probe,
 }: {
   circuit: Circuit
   program: Program
   lesson: number
   stale: boolean
   replay?: (i: number) => void
+  checked: (summary: CheckSummary | undefined) => void
+  probe: ProbeAction
 }) {
   const mode = replay ? 'debounce' : 'immediate'
   const request = useMemo<CheckRequest | undefined>(
@@ -219,6 +252,16 @@ export default function LampCheck({
     [circuit, program, stale, mode],
   )
   const result = useExperiment(request)
+  useEffect(() => {
+    if (!result) return
+    if ('unavailable' in result) return checked(undefined)
+    checked({
+      passed: result.attempts.filter((a) => !a.issue).length,
+      total: result.attempts.length,
+      issue: result.attempts.find((a) => a.issue)?.issue,
+      repair: result.repair,
+    })
+  }, [checked, result])
   return (
     <div className="checkSheet">
       {stale ? (
@@ -232,7 +275,7 @@ export default function LampCheck({
       ) : 'unavailable' in result ? (
         <p role="status">Check unavailable. {result.unavailable}</p>
       ) : (
-        <Results {...{ result, program, lesson, replay }} />
+        <Results {...{ result, program, lesson, replay, probe }} />
       )}
     </div>
   )

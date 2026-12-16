@@ -8,7 +8,13 @@ import {
   type groupFindings,
 } from '../../packages/instruments/diagnostics'
 import { potential } from '../../packages/electrical'
-import { lampResult, paths, type LampTrial } from '../../packages/lessons/lamp'
+import {
+  checkStatus,
+  lampResult,
+  paths,
+  type CheckSummary,
+  type LampTrial,
+} from '../../packages/lessons/lamp'
 import { format } from './multimeter'
 
 type Groups = ReturnType<typeof groupFindings>
@@ -65,6 +71,7 @@ export function investigation(
   groups: Groups,
   wanted: string,
   trial?: LampTrial,
+  lampLesson = false,
 ) {
   const group =
     groups.find((g) => [g.main, ...g.related].some((d) => findingKey(d) === wanted)) ?? groups[0]
@@ -113,12 +120,25 @@ export function investigation(
   ]
   const pair = sequence?.pair
   const delay = pair && `${sequence.input} ↓ to ${sequence.output} ↑ · ${pair[1] - pair[0]} ticks`
+  // In the released state the anode may be too low to forward bias the LED.
+  // A floating cathode is still observable, even with no active warning.
+  const cathode = lampLesson && sequence?.lamp.pins[1]
+  const floating = cathode && f.reading.volts[cathode] === null && !prompt && !d
+  const contact =
+    lampLesson &&
+    sequence &&
+    !trial &&
+    c.parts.find((p) => p.id === sequence.contact && p.kind === 'button')
+  const state = contact ? ` ${contact.id} ${f.inputs[contact.id] ? 'pressed' : 'released'}.` : ''
   const status =
     f.error ||
     prompt ||
     (!f.cycle
       ? 'Power off. Run to check driven nets.'
-      : (d?.message ?? 'No active electrical warnings.'))
+      : (d?.message ??
+        (floating
+          ? `No active electrical warnings right now.${state} The LED return at ${cathode} is floating. Test a press to check the path.`
+          : `No active electrical warnings right now.${state}`)))
   const note =
     pins &&
     [
@@ -172,6 +192,7 @@ export function Diagnostics({
   setTrial,
   replays,
   checkCircuit,
+  lastCheck,
   probe,
   mark,
   clock,
@@ -184,6 +205,7 @@ export function Diagnostics({
   setTrial: (trial: LampTrial) => void
   replays: () => void
   checkCircuit?: () => void
+  lastCheck?: CheckSummary
   probe: ProbeAction
   mark?: () => void
   clock?: () => void
@@ -225,6 +247,12 @@ export function Diagnostics({
             <span>{d ? source(d) : profiles[c.board].engine}</span>
           </div>
           <p className={d || f.error ? 'fault' : 'diagClear'}>{status}</p>
+          {checkCircuit && (
+            <p className="versionCheck">
+              Functional check · {lastCheck ? checkStatus(lastCheck) : 'Not checked on this version'}
+              {lastCheck?.issue && <span>{lastCheck.issue}</span>}
+            </p>
+          )}
           {pins && (
             <>
               <div className="diagFacts">

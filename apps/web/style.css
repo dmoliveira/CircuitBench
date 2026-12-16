@@ -229,6 +229,13 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
 .hold{height:40px;touch-action:none;user-select:none;justify-content:flex-start;padding:0 12px}
 .hold:disabled{opacity:.73}
 .hold.down{background:#385348;color:var(--mint)}
+.paper+.hold{margin-top:12px}
+.versionCheck{font-size:12px;color:#bfcccf;margin:6px 0;line-height:1.45}
+.versionCheck span{display:block;color:var(--gold)}
+.pressEvidence{margin:8px 0;display:grid;gap:4px;padding:10px;background:#172124;border:1px solid #3d4d50;border-radius:8px;font-size:12px;line-height:1.4;color:#c2cfd2}
+.pressEvidence b{color:var(--gold)}
+.pressEvidence strong{color:var(--mint);font:500 12px var(--mono)}
+.pressEvidence .dark{color:var(--gold)}
 kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c2224;border:1px solid #475154;border-radius:4px}
 .hintLinks{justify-content:space-between;margin:10px 0 14px;gap:6px}
 .hintLinks button{font-size:12px;padding:7px 0}
@@ -384,7 +391,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .finding p{font-size:12px;line-height:1.4}
 .finding .fault,.diagClear{font-size:13px;margin:4px 0;font-weight:570}
 .finding .fault{color:#f6c984;background:none;padding:0}
-.finding .diagClear{color:var(--mint)}
+.finding .diagClear{color:#d8e2e3}
 .diagFacts{font:500 11px/1.4 var(--mono);color:var(--muted);gap:3px 8px}
 .diagFacts strong{color:#fff7de;font-weight:500}
 .diagFacts button{color:#edf2f5;font:inherit;padding:4px 0;text-decoration:underline dotted #94abae;text-underline-offset:3px}
@@ -818,6 +825,10 @@ main:has(.climateInstrument) .benchInputs .switchPad{display:none}
 }
 .probeTip{filter:drop-shadow(1px 2px 1.5px #0006);font:500 11px var(--mono)}
 .meter{container:meter/inline-size;display:grid;align-items:safe center;justify-items:center;padding:6px 12px}
+.meterHint{width:min(100%,615px);font-size:12px;line-height:1.5;color:var(--gold);padding:4px 0 8px}
+.meterHint summary{font-size:13px;font-weight:600;padding:4px 0}
+.meterHint p{color:#e0e7e7}
+.meterHint button{color:var(--mint);background:#263e3b;min-height:36px;margin:5px 0}
 .meterFace{display:grid;grid-template-columns:minmax(210px,1fr) minmax(256px,1.1fr);align-items:center;gap:18px;width:min(100%,615px);padding:12px 17px 13px;border-radius:12px;background:linear-gradient(172deg,#eeeadd,#d5d1c5);box-shadow:inset 0 2px #fff9,inset 0 -3px #847f73,0 5px 10px #0004;color:#252e2d}
 .meterDisplay{border:4px solid #414b48;border-radius:9px;padding:9px 12px 10px;background:linear-gradient(170deg,#b4c8a9,#d1dec1);box-shadow:inset 0 2px 4px #0004,0 1px #fff;color:#192e27;font:500 11px var(--mono)}
 .meterMode{display:flex;align-items:center;justify-content:space-between;gap:3px}
@@ -922,6 +933,9 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .pattern th:first-child{text-align:left}
 .pattern th{font:550 12px 'Inter Variable',sans-serif}
 .pattern th span,.pattern thead th{color:var(--muted);font:500 11px var(--mono)}
+.pattern .skipped{color:var(--muted)}
+.pattern .skipped td{font:500 11px 'Inter Variable',sans-serif}
+.checkSheet .locateFault{color:var(--gold);white-space:normal}
 .pattern p{margin-top:10px;font-size:12px}
 .pattern .checkPath{font:500 12px/1.5 var(--mono);color:var(--mint)}
 .pattern .checkReplay{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--muted);font:500 11px var(--mono);margin-top:11px}

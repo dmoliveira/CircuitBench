@@ -2,6 +2,7 @@ import { ArrowLeftRight, Crosshair, Pipette } from 'lucide-react'
 import { useMemo } from 'react'
 import type { Circuit, Topology } from '../../packages/topology'
 import type { Frame } from '../../packages/runtime'
+import type { Repair } from '../../packages/lessons/lamp'
 import { readMeter, type meterPaths, type MeterState, type Tip } from './multimeter'
 
 export type MeterProps = {
@@ -11,6 +12,8 @@ export type MeterProps = {
   place: (tip: Tip) => void
   tip?: Tip
   select: (id: string) => void
+  repair?: Repair
+  wire: (pins: [string, string]) => void
 }
 export default function Meter({
   c,
@@ -20,10 +23,19 @@ export default function Meter({
   change,
   paths,
   select,
+  repair,
+  wire,
   place,
   tip,
 }: MeterProps & { c: Circuit; t: Topology; f: Frame }) {
   const { display, mode, detail, branch } = readMeter(c, t, f, m, paths)
+  const lamp = repair && c.parts.find((p) => p.kind === 'led' && p.id === m.branch)
+  const showHint =
+    lamp &&
+    !m.current &&
+    (repair?.kind === 'return'
+      ? m.positive === lamp.pins[1] && m.negative === 'GND'
+      : m.positive === lamp.pins[0] && m.negative === lamp.pins[1])
   const sockets = useMemo(() => Object.keys(t.holes).map((id) => <option key={id}>{id}</option>), [t])
   const swap = () =>
     change(
@@ -62,6 +74,28 @@ export default function Meter({
   }
   return (
     <div className="meter">
+      {showHint && repair && (
+        <details className="meterHint">
+          <summary>Show repair hint · {m.branch}</summary>
+          {repair.kind === 'return' ? (
+            <>
+              <p>
+                {repair.pins[1]} shares the metal strip with the cathode at {m.positive}. Try a jumper
+                from {repair.pins[0]} to {repair.pins[1]}.
+              </p>
+              <button onClick={() => wire(repair.pins)}>Wire by name</button>
+            </>
+          ) : (
+            <>
+              <p>
+                Choose Reverse leads so the anode (+) goes in {repair.pins[0]} and the cathode (−) in{' '}
+                {repair.pins[1]}.
+              </p>
+              <button onClick={() => select(m.branch)}>Inspect {m.branch}</button>
+            </>
+          )}
+        </details>
+      )}
       <div className="meterFace">
         <div className="meterDisplay">
           <div className="meterMode">

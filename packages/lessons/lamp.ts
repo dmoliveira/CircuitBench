@@ -8,6 +8,14 @@ export const paths = {
   bypass: 'Bypassed LED',
 }
 export type LampTrial = { name: string; end: number; choice?: keyof typeof paths }
+export type Repair =
+  { kind: 'return'; pins: [string, string] } | { kind: 'reverse'; pins: [string, string] }
+export type CheckSummary = { passed: number; total: number; issue?: string; repair?: Repair }
+
+export function checkStatus(summary: CheckSummary) {
+  const { passed, total } = summary
+  return `${passed === total ? 'Passed' : 'Needs repair'} · ${passed}/${total} patterns`
+}
 
 // A case name, a HIGH on D8 or the TX line alone can never pass the check.
 // Only evaluate the paused experiment and demand matching electrical evidence.

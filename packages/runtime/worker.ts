@@ -3,7 +3,7 @@ import type { Circuit } from '../topology'
 
 export type Command =
   | { type: 'load'; c: Circuit; firmware: string; runId: number }
-  | { type: 'edit'; c: Circuit }
+  | { type: 'edit'; c: Circuit; runId: number }
   | { type: 'set'; id: string; value: number; bounce?: boolean }
   | { type: 'contact'; id: string; bit: number; closed?: boolean }
   | { type: 'turn'; id: string; quarters: number; bounce: boolean }
@@ -14,7 +14,13 @@ export type Command =
   | { type: 'replay'; events: Stimulus[]; end: number }
   | { type: 'play' | 'pause' | 'powerOff' }
 
-type Update = { triggered?: Trigger; poweredOff?: boolean; notice?: string; error?: string }
+type Update = {
+  triggered?: Trigger
+  poweredOff?: boolean
+  edited?: boolean
+  notice?: string
+  error?: string
+}
 export type WorkerFrame = Frame & Update & { runId: number }
 let lab: Lab,
   runId = 0,
@@ -103,9 +109,11 @@ self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
         // cycle-zero frame here would briefly overwrite the recovered draft.
         return
       case 'edit':
+        runId = cmd.runId
         run = false
+        replayEnd = Infinity
         lab.edit(cmd.c)
-        break
+        return publish({ edited: true })
       case 'play':
         clock()
         run = true

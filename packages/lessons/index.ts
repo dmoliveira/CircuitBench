@@ -80,10 +80,10 @@ export const lessons: Lesson[] = [
     level: 'Beginner',
     question: 'Why is the LED dark when D8 is high?',
     predict: 'Would zero current prove a wire is missing? What else could leave the LED dark?',
-    test: 'Run the starter and hold the switch. Compare a14 with ground. In Diagnostics, tap either lead to measure it, or probe across the LED.',
+    test: 'Run and hold the switch. Compare a14 with ground, then probe across the LED. In Diagnostics, tap a lead to measure it.',
     why: 'A floating cathode has no defined voltage. A reversed LED has a negative anode-to-cathode voltage. Bypassing the LED on a single strip gives 0 V even though the resistor still carries current.',
     change:
-      'Repair the starter with a jumper from GND to a14. In Diagnostics, use Check repair to try a single and a double press. Log the result, undo the repair and compare.',
+      'In Diagnostics, choose Check repair. Locate the lead and use the meter hint if needed. Repair the path, repeat both presses, then undo and compare.',
   },
   {
     key: 'divider',

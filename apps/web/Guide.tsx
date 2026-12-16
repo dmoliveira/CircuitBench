@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Check,
@@ -26,7 +26,8 @@ import type { Timeline } from '../../packages/topology/history'
 import { potential } from '../../packages/electrical'
 import type { Frame } from '../../packages/runtime'
 import type { Lesson } from '../../packages/lessons'
-import type { LampTrial } from '../../packages/lessons/lamp'
+import { checkStatus, type CheckSummary, type LampTrial } from '../../packages/lessons/lamp'
+import type { ButtonSteps } from '../../packages/lessons/button'
 import PartArt from './PartArt'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
@@ -53,8 +54,9 @@ type Props = {
   tab: (v: boolean) => void
   open: () => void
   close: () => void
-  press: (id: string, on: boolean) => void
-  progress: number
+  press: (id: string, on: boolean, source: 'guide' | 'Enter') => void
+  steps: ButtonSteps
+  lastCheck?: CheckSummary
   running: boolean
   set: (id: string, v: number, sweep?: Sweep) => void
   contact: Contact
@@ -78,8 +80,46 @@ function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) 
     </button>
   )
 }
+function Hold({
+  id,
+  press,
+  running,
+  down,
+}: Pick<Props, 'press' | 'running'> & { id: string; down: boolean }) {
+  const release = () => press(id, false, 'guide')
+  useEffect(
+    () => () => {
+      release()
+      press(id, false, 'Enter')
+    },
+    [id],
+  )
+  return (
+    <button
+      className={'hold ' + (down ? 'down' : '')}
+      disabled={!running}
+      aria-pressed={down}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        press(id, true, 'guide')
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.repeat) press(id, true, 'Enter')
+      }}
+      onBlur={() => press(id, false, 'Enter')}
+    >
+      <MousePointerClick />
+      Hold button<kbd>Space</kbd>
+    </button>
+  )
+}
+
 export default function Guide(props: Props) {
-  const { lesson: l, num, inspect, tab, open, close, press, f, progress, running, c, advanced } = props
+  const { lesson: l, num, inspect, tab, open, close, press, f, running, c, advanced, lastCheck } = props
   const [hint, H] = useState(false)
   const button = c.parts.find((p) => p.kind === 'button')
   const profile = profiles[c.board]
@@ -90,7 +130,10 @@ export default function Guide(props: Props) {
   const dialLab = l.key === 'hexDial' && display?.id === 'DIS1'
   const dip = l.interrupts && c.parts.find((p) => p.id === 'DS1' && p.kind === 'dip')
   const delay = f.cycle ? workSetting(f.reading.logic) : dip ? workMs[dip.setting ?? 0] : undefined
-  const first = button && num === 0
+  const first = num === 0 && l.key === 'button'
+  const { earlier, light, press: attempt } = props.steps
+  const response = attempt?.response
+  const progress = light ? 3 : attempt ? 2 : f.cycle ? 1 : 0
   const trial = props.trial
   const mystery = trial && !trial.choice
   const steps = trial
@@ -105,8 +148,11 @@ export default function Guide(props: Props) {
     : first
       ? [
           ['Run the simulation', 'Power up the board with Run.'],
-          ['Press the button', `Hold ${button.id} or the space bar.`],
-          ['Watch the LED', `Check ${profile.output} and the LED current.`],
+          [
+            'Press the button',
+            button ? `Hold ${button.id} or the space bar.` : 'Fit a pushbutton to continue.',
+          ],
+          ['Watch the LED', `Look for current when ${profile.output} goes high.`],
         ]
       : [
           ['Predict', l.predict ?? 'What will the instrument show?'],
@@ -193,12 +239,6 @@ export default function Guide(props: Props) {
               </strong>
             </button>
           )}
-          {props.checkCircuit && (
-            <button className="action checkCircuit" onClick={props.checkCircuit}>
-              <FlaskConical /> Check my circuit
-              <ChevronRight />
-            </button>
-          )}
           {l.contacts && (
             <button className="kv" onClick={open} title="Open contact replay challenge">
               D2 → D8
@@ -264,7 +304,59 @@ export default function Guide(props: Props) {
               <strong>{mix(lamp, f.reading).name}</strong>
             </button>
           )}
-          <div className="stepsLabel">Lab steps {first && <span>{progress} / 3</span>}</div>
+          {first && button && !trial && (
+            <Hold id={button.id} press={press} running={running} down={!!f.inputs[button.id]} />
+          )}
+          {first && (attempt || (earlier && !light)) && (
+            <div className="pressEvidence" role="status">
+              {earlier && !light && <b>Completed earlier · previous run</b>}
+              {attempt && (
+                <span>
+                  {button?.id}{' '}
+                  {attempt.end == null
+                    ? 'held'
+                    : `released · ${((attempt.end - attempt.start) / 16000).toFixed(3)} ms press`}
+                </span>
+              )}
+              {response ? (
+                <>
+                  <strong className={response === light ? '' : 'dark'}>
+                    {response === light ? 'Last light' : 'No light'} · {response.id}{' '}
+                    {current(response.amps)}
+                  </strong>
+                  <span>
+                    {profile.input} low · {voltage(response.input)} → {profile.output} high ·{' '}
+                    {voltage(response.output)}
+                  </span>
+                  <span>
+                    Tick {response.tick} ·{' '}
+                    {response === light ? 'The press pulls the input to ground.' : 'Check the LED path.'}
+                  </span>
+                </>
+              ) : attempt?.end != null ? (
+                <span>No response recorded. Hold longer or check this version.</span>
+              ) : null}
+              {light && !response && (
+                <span>
+                  Previous light · {light.id} {current(light.amps)} at tick {light.tick}
+                </span>
+              )}
+            </div>
+          )}
+          {props.checkCircuit && (
+            <>
+              <button className="action checkCircuit" onClick={props.checkCircuit}>
+                <FlaskConical /> Check my circuit
+                <ChevronRight />
+              </button>
+              <p className="versionCheck" role="status">
+                This version · {lastCheck ? checkStatus(lastCheck) : 'Not checked'}
+              </p>
+            </>
+          )}
+          <div className="stepsLabel">
+            {first ? 'Steps observed' : 'Lab steps'} {first && <span>{progress} / 3</span>}
+          </div>
           {steps.map(([title, sub], i) => (
             <div
               key={title}
@@ -277,25 +369,8 @@ export default function Guide(props: Props) {
               </div>
             </div>
           ))}
-          {button && !trial && (
-            <button
-              className={'hold ' + (f.inputs[button.id] ? 'down' : '')}
-              disabled={!running}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId)
-                press(button.id, true)
-              }}
-              onLostPointerCapture={() => press(button.id, false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.repeat) press(button.id, true)
-              }}
-              onKeyUp={(e) => {
-                if (e.key === 'Enter') press(button.id, false)
-              }}
-            >
-              <MousePointerClick />
-              Hold button<kbd>Space</kbd>
-            </button>
+          {!first && button && !trial && (
+            <Hold id={button.id} press={press} running={running} down={!!f.inputs[button.id]} />
           )}
           {fault && <Warning item={fault} open={props.investigate} />}
           {mystery && (

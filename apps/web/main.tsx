@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeftRight,
@@ -61,7 +69,8 @@ import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
 import { contactClass, type Experiment } from '../../packages/lessons/classroom'
-import type { LampTrial } from '../../packages/lessons/lamp'
+import type { CheckSummary, LampTrial } from '../../packages/lessons/lamp'
+import { observeButton, restartSteps, type ButtonSteps } from '../../packages/lessons/button'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
@@ -72,6 +81,7 @@ import type { Sweep } from './Guide'
 import { Palette } from './Palette'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
+import type { ProbeAction } from './Diagnostics'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
 import { download, firmware, sha, type Program as Sketch } from './firmware'
@@ -83,6 +93,7 @@ import { request } from './companionApi'
 import { enableOffline, local } from './offline'
 import { OfflineFiles } from './OfflineFiles'
 import { useGraphics } from './useRenderer'
+import { useMomentary } from './useMomentary'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -137,8 +148,9 @@ function frameView(c: Circuit, name = 'Top view') {
   return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
+const lessonKey = (key: Example) => (key === 'reverse' ? 'open' : key)
 function lessonTab(key: Example, board: Circuit['board']) {
-  const lesson = lessons.find((l) => l.key === key)
+  const lesson = lessons.find((l) => l.key === lessonKey(key))
   if (key === 'greenhouse' && board === 'uno') return 11
   if (lesson?.contacts && board === 'uno') return 10
   if (lesson?.interrupts && board === 'uno') return 9
@@ -253,7 +265,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [issue, chooseIssue] = useState(''),
     [big, Big] = useState(false),
     [meter, setMeter] = useState(() =>
-      initialMeter(c, lessons[num].key === key ? lessons[num].meter : undefined),
+      initialMeter(c, lessons[num].key === lessonKey(key) ? lessons[num].meter : undefined),
     ),
     [tip, setTip] = useState<Tip>('positive')
   const paths = useMemo(() => meterPaths(c, t), [c, t])
@@ -288,8 +300,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     resize.observe(workspace)
     return () => resize.disconnect()
   }, [focus, t])
-  const [progress, Progress] = useState(0),
-    [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
+  const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
+  const [lastCheck, checked] = useState<CheckSummary>()
+  const [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
   const [entry, Entry] = useState(''),
     [dest, Dest] = useState('')
@@ -328,6 +341,16 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     return () => short.removeEventListener('change', rotate)
   }, [trial, focus, tab])
   const origin = useRef<Circuit | undefined>(undefined)
+  const { press, clear: clearHolds } = useMomentary(set)
+  useLayoutEffect(() => {
+    checked(undefined)
+  }, [slot, c.parts, c.wires, program, stale])
+  const observe = useEffectEvent((frame: WorkerFrame) => {
+    if (key !== 'button') return
+    updateSteps((previous) =>
+      frame.edited ? restartSteps(previous, frame.log.length) : observeButton(previous, c, frame),
+    )
+  })
   useLayoutEffect(() => {
     if (initial?.timeline.current.layout) move(frameView(initial.timeline.current))
   }, [])
@@ -357,17 +380,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       if (f.error) {
         Message(f.error)
         started.current = false
-      } else if (f.cycle)
-        Progress((n) =>
-          Math.max(
-            n,
-            Object.entries(f.reading.amps).some(([id, i]) => id.startsWith('LED') && i > 1e-6)
-              ? 3
-              : Object.keys(f.inputs).some((k) => k.startsWith('SW') && f.inputs[k])
-                ? 2
-                : 1,
-          ),
-        )
+      } else observe(f)
     }
     w.onerror = (e) => Message('Simulation worker failed: ' + e.message)
     return () => w.terminate()
@@ -392,13 +405,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     post({ type: 'trigger' })
     Arm(undefined)
     started.current = false
+    clearHolds()
     origin.current = undefined
     Run(false)
     F(emptyFrame)
     chooseIssue('')
     setTrial(undefined)
     focusScan(undefined)
-    Progress(0)
+    updateSteps((previous) => restartSteps(previous))
     Epoch((x) => x + 1)
   }
   function run(step = false) {
@@ -448,9 +462,6 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       value,
       bounce: bounce && c.parts.some((p) => p.id === id && p.kind === 'button'),
     })
-  }
-  function press(id: string, on: boolean) {
-    set(id, Number(on))
   }
   function turn(id: string, quarters: number) {
     if (started.current) post({ type: 'turn', id, quarters, bounce: chatter })
@@ -505,9 +516,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
       setTrial(undefined)
+      clearHolds()
+      updateSteps((previous) => restartSteps(previous))
       origin.current = undefined
       if (started.current) {
-        post({ type: 'edit', c: next })
+        // A final queued frame from the old wiring must not award a step
+        // or turn the new revision's paused indicator back on.
+        post({ type: 'edit', c: next, runId: ++runId.current })
         Run(false)
       }
       Record(undefined)
@@ -541,7 +556,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   function connect(a: string, b: string) {
     let n = 1
-    while (c.wires.some((w) => w.id === 'W' + n)) n++
+    while ([...c.wires, ...c.parts].some((w) => w.id === 'W' + n)) n++
     return edit({ ...c, wires: [...c.wires, { id: 'W' + n, pins: [a, b], colour, bends }] })
   }
   function mark(id: string) {
@@ -618,6 +633,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   function load(k: Example, i: number, next: Circuit, prog: Sketch, opened?: Opened) {
     ++opening.current
     reset()
+    updateSteps({ events: 0 })
     mode('select')
     select('')
     P(null)
@@ -629,7 +645,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Record(opened?.recording)
     Program(prog)
     Draft(opened?.project.source ?? prog.source)
-    setMeter(initialMeter(next, lessons[i]?.key === k ? lessons[i].meter : undefined))
+    setMeter(initialMeter(next, lessons[i]?.key === lessonKey(k) ? lessons[i].meter : undefined))
     move(frameView(next))
     View('Bench')
     Tab(lessonTab(k, next.board))
@@ -667,7 +683,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   function startExample(
     k: Example,
-    i = lessons.findIndex((l) => l.key === k),
+    i = lessons.findIndex((l) => l.key === lessonKey(k)),
     experiment?: Experiment,
     mapped?: Circuit,
   ) {
@@ -839,7 +855,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     function keys(e: KeyboardEvent) {
       if (!popup && (e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
         e.preventDefault()
-        if (e.type === 'keydown' && !e.repeat) void save(!e.shiftKey)
+        if (!e.repeat) void save(!e.shiftKey)
         return
       }
       if (
@@ -856,9 +872,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         return
       if (e.code === 'Space' && button) {
         e.preventDefault()
-        if (!e.repeat) press(button.id, e.type === 'keydown')
+        if (!e.repeat) press(button.id, true, 'Space')
       }
-      if (e.type === 'keyup') return
       if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyZ' || e.code === 'KeyY')) {
         e.preventDefault()
         history(e.code === 'KeyZ' && !e.shiftKey)
@@ -881,10 +896,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       else if (e.code === 'Home') move(frameView(c))
     }
     window.addEventListener('keydown', keys)
-    window.addEventListener('keyup', keys)
     return () => {
       window.removeEventListener('keydown', keys)
-      window.removeEventListener('keyup', keys)
     }
   })
   const close = () => P(null)
@@ -895,17 +908,29 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
   const lesson = lessons[num]
+  const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
   const checkingContacts = key === 'bounce' || key === 'debounce'
   const checkCircuit =
     c.board === 'uno' &&
     (!trial || trial.choice) &&
-    (checkingContacts ||
-      key === 'button' ||
-      key === 'open' ||
-      key === 'reverse' ||
-      (key === 'empty' && c.parts.some((p) => p.kind === 'button')))
+    (checkingContacts || lampLesson || (key === 'empty' && c.parts.some((p) => p.kind === 'button')))
       ? () => P('check')
       : undefined
+  const probe: ProbeAction = ([positive, negative], branch, current = false) => {
+    close()
+    View('Bench')
+    mode('select')
+    select('')
+    if (narrow()) {
+      Side(false)
+      Right(false)
+    }
+    Big(innerHeight <= 600)
+    Tab(3)
+    const next = { positive, negative, branch: branch ?? meter.branch, current, flipped: false }
+    focusMeter(meterTerminals(next, paths))
+    setMeter(next)
+  }
   const historyButtons = (
     <>
       <button
@@ -1265,7 +1290,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             num,
             inspect,
             press,
-            progress,
+            steps,
+            lastCheck,
             running,
             set,
             contact,
@@ -1301,25 +1327,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         key={`${key}${c.board}${epoch}`}
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         checkCircuit={checkCircuit}
+        lastCheck={lastCheck}
+        lampLesson={lampLesson}
         replays={() => P('notebook')}
         environment={
           key === 'greenhouse' && c.board === 'uno' ? { set, contact, timing, initialScan } : undefined
         }
         contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
-        probe={([positive, negative], branch, current = false) => {
-          View('Bench')
-          mode('select')
-          select('')
-          if (narrow()) {
-            Side(false)
-            Right(false)
-          }
-          Big(innerHeight <= 600)
-          Tab(3)
-          const next = { positive, negative, branch: branch ?? meter.branch, current, flipped: false }
-          focusMeter(meterTerminals(next, paths))
-          setMeter(next)
-        }}
+        probe={probe}
         hash={program.hash}
         logReading={(text) => {
           if (appendReading(num, text))
@@ -1335,6 +1350,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           meter,
           paths,
           select,
+          repair: focus ? lastCheck?.repair : undefined,
+          wire([from, to]) {
+            place('wire')
+            Entry(from)
+            Dest(to)
+            Message('')
+            P('connect')
+          },
           tip: tool === 'probe' ? tip : undefined,
           change(next) {
             if (next.current && tool === 'probe') mode('select')
@@ -1507,6 +1530,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <LampCheck
             circuit={c}
             program={program}
+            checked={checked}
+            probe={probe}
             lesson={num}
             stale={stale}
             replay={checkingContacts ? (i) => testContacts(contactClass.experiments[i]) : undefined}
