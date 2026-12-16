@@ -58,6 +58,7 @@ button.run:hover:not(:disabled){background:#99f2d4}
 button.run svg{width:16px;height:16px;stroke-width:2.2}
 button.run.pause,button.run.pause:hover:not(:disabled){background:var(--gold);color:#252019}
 button.run.reviewChanges,button.run.reviewChanges:hover:not(:disabled){background:#ffca78;color:#292117;padding-inline:10px;gap:5px}
+button.run.starting{opacity:1;background:#364944;color:#a1f1da;cursor:progress;padding-inline:8px;font-size:13px}
 .transport select{color:#d7dfdf;font:500 13px var(--mono);background:#282f32;min-width:56px;margin-left:4px;padding:6px 3px 6px 8px}
 .timer{font:500 13px var(--mono);color:#b8c4c7;min-width:82px;margin-left:10px}
 .rightControls{margin-left:auto;gap:10px}

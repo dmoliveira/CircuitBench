@@ -79,6 +79,7 @@ test('Blink and PWM distinguish a short capture from a measured period', async (
   for (const n of [11, 23, 10]) {
     await p.goto(`./?lab=${n}`)
     await p.getByTitle('Step 1 ms').click()
+    await expect(p.locator('.power')).toHaveText('Paused', { timeout: 20000 })
     await expect(p.locator('.measurements')).toContainText('Run longer')
     await expect(p.locator('.measurements')).not.toContainText('Hz')
   }

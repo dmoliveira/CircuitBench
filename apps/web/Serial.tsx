@@ -22,6 +22,7 @@ export type Monitor = {
 
 type Props = {
   f: Frame
+  idleHint?: string
   uno: boolean
   state: Monitor
   change: (next: Monitor) => void
@@ -42,7 +43,7 @@ export default function Serial({
   )
 }
 
-function Terminal({ f, uno, state, change, send, mark, expanded }: Props) {
+function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Props) {
   const { view, selected, line, ending } = state
   const { serial, serialDropped, serialPort: port } = f
   const count = serial.length
@@ -74,7 +75,7 @@ function Terminal({ f, uno, state, change, send, mark, expanded }: Props) {
     'Power off'
   )
   const waiting = !f.cycle
-    ? 'Run to start the serial monitor.'
+    ? (idleHint ?? 'Run to start the serial monitor.')
     : !uno
       ? 'Waiting for a print statement…'
       : port?.pending && f.paused

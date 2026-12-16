@@ -12,6 +12,7 @@ type Props = {
   c: Circuit
   t: Topology
   f: Frame
+  starting: boolean
   probes: Probe[]
   window: Window
   across?: NonNullable<Lesson['scope']>['across']
@@ -44,6 +45,7 @@ export function LiveReadings({
   c,
   t,
   f,
+  starting,
   probes,
   window,
   across,
@@ -65,7 +67,7 @@ export function LiveReadings({
       : part && isDigit(part.kind)
         ? displayReading(part, f.reading)
         : undefined
-  const off = f.error ? 'Unknown' : !f.cycle ? 'Power off' : undefined
+  const off = starting ? 'Starting…' : f.error ? 'Unknown' : !f.cycle ? 'Power off' : undefined
   // On Blink, keep D8, LED current and the actual observed period together.
   // The differential LED voltage is still available in the first scope lane.
   const clock = period && across && probes.find((p) => p.pin === period && p.reference === 'GND')

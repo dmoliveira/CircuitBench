@@ -77,6 +77,8 @@ const Greenhouse = panel(tabs[11][0], () => import('./Greenhouse'))
 
 type Props = {
   f: Frame
+  starting: boolean
+  stale: boolean
   c: Circuit
   t: Topology
   tab: number
@@ -108,6 +110,8 @@ type Props = {
 
 export function Instruments({
   f,
+  starting,
+  stale,
   c,
   t,
   tab,
@@ -136,6 +140,13 @@ export function Instruments({
   interruptReplays,
   select,
 }: Props) {
+  const idleHint = stale
+    ? 'Review code changes first'
+    : starting
+      ? 'Waiting for the first frame…'
+      : f.error
+        ? 'Simulation stopped · retry'
+        : undefined
   const profile = profiles[c.board]
   const [analogue] = useState(c.board === 'uno' && t.used.has('A0'))
   const [overrides, setOverrides] = useState<[string, string][]>([])
@@ -600,7 +611,7 @@ export function Instruments({
                 )}
               </div>
               <Scope
-                {...{ f, probes, window, saved, comparison, setCursors }}
+                {...{ f, idleHint, probes, window, saved, comparison, setCursors }}
                 zoomed={!!zoomed}
                 zoom={
                   zoomed
@@ -650,6 +661,7 @@ export function Instruments({
           )}
           {tab === 1 ? (
             <Serial
+              idleHint={idleHint}
               f={f}
               uno={c.board === 'uno'}
               state={monitor}
@@ -728,7 +740,7 @@ export function Instruments({
           ) : null}
           {tab < 5 && !serialDetails && (tab !== 3 || c.parts.length > 0) && (
             <LiveReadings
-              {...{ c, t, f, probes, window, select, saved }}
+              {...{ c, t, f, starting, probes, window, select, saved }}
               across={!digital && across && !overrides[across.channel] ? across : undefined}
               branch={preset?.branch ?? preset?.across?.part}
               period={preset?.period}

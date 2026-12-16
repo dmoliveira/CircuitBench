@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeftRight,
@@ -72,7 +64,6 @@ import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { CheckSummary, LampTrial } from '../../packages/lessons/lamp'
 import { observeButton, restartSteps, type ButtonSteps } from '../../packages/lessons/button'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
-import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import type { Choice } from './Parts'
@@ -101,6 +92,7 @@ import { enableOffline, local } from './offline'
 import { OfflineFiles } from './OfflineFiles'
 import { useGraphics } from './useRenderer'
 import { useMomentary } from './useMomentary'
+import { useSimulation } from './useSimulation'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -324,10 +316,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [bounce, Bounce] = useState(key === 'bounce' || key === 'debounce')
   const [chatter, changeChatter] = useState(false)
   const [follow, Follow] = useState(false)
-  const worker = useRef<Worker | null>(null),
-    runId = useRef(0),
-    input = useRef<HTMLInputElement>(null),
-    started = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
   const profile = profiles[c.board],
     advanced = level === 'Advanced',
     stale = draft !== program.source
@@ -360,46 +349,43 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   useLayoutEffect(() => {
     checked(undefined)
   }, [slot, c.parts, c.wires, program, stale])
-  const observe = useEffectEvent((frame: WorkerFrame) => {
-    if (key !== 'button') return
-    updateSteps((previous) =>
-      frame.edited ? restartSteps(previous, frame.log.length) : observeButton(previous, c, frame),
-    )
-  })
   useLayoutEffect(() => {
     if (initial?.timeline.current.layout) move(frameView(initial.timeline.current))
   }, [])
-  function post(cmd: Command) {
-    worker.current?.postMessage(cmd)
-  }
-  useEffect(() => {
-    const w = new Worker(new URL('../../packages/runtime/worker.ts', import.meta.url), {
-      type: 'module',
-    })
-    worker.current = w
-    w.onmessage = ({ data: f }: MessageEvent<WorkerFrame>) => {
-      if (!started.current || f.runId !== runId.current) return
-      if (f.poweredOff) {
+  const { started, starting, boot, rewire, post, stop } = useSimulation(
+    (frame) => {
+      if (frame.poweredOff) {
         // Final contact positions belong to this run, including any changes
         // still queued in the worker when the reset button was pressed.
-        Record(recording(f, origin.current))
-        SetTimeline((state) => withSettings(state, f.inputs))
-        started.current = false
+        Record(recording(frame, origin.current))
+        SetTimeline((state) => withSettings(state, frame.inputs))
         reset()
         return
       }
-      F(f)
-      Run(!f.paused)
-      if (f.notice) Message(f.notice)
-      if (f.triggered || f.error) Arm(undefined)
-      if (f.error) {
-        Message(f.error)
-        started.current = false
-      } else observe(f)
-    }
-    w.onerror = (e) => Message('Simulation worker failed: ' + e.message)
-    return () => w.terminate()
-  }, [])
+      F(frame)
+      Run(!frame.paused)
+      if (frame.notice) Message(frame.notice)
+      if (frame.triggered || frame.error) Arm(undefined)
+      if (frame.error) return Message(frame.error)
+      if (key === 'button')
+        updateSteps((previous) =>
+          frame.edited ? restartSteps(previous, frame.log.length) : observeButton(previous, c, frame),
+        )
+    },
+    () => {
+      if (f.cycle) {
+        Record(capture)
+        SetTimeline((state) => withSettings(state, f.inputs))
+      }
+      reset()
+      Message('')
+      F({
+        ...emptyFrame,
+        error:
+          'Simulation unavailable. Check the connection or restore files in Lab settings, then retry Run or Step.',
+      })
+    },
+  )
   useEffect(() => {
     if (message) {
       const h = setTimeout(() => Message(''), 4500)
@@ -416,10 +402,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     return () => mq.removeEventListener('change', resize)
   }, [])
   function reset() {
-    if (started.current) post({ type: 'pause' })
-    post({ type: 'trigger' })
+    stop()
     Arm(undefined)
-    started.current = false
     clearHolds()
     origin.current = undefined
     Run(false)
@@ -446,6 +430,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   function run(step = false) {
     if (stale) return openCode(true)
+    if (starting) return
     if (running && !step) {
       // Only the worker knows the final cycle and serial bytes. Let its
       // acknowledgement drive both "Paused" and the last recovery write.
@@ -454,16 +439,15 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     }
     if (trial && (step || f.cycle >= trial.end)) setTrial(undefined)
     if (!started.current) {
+      if (f.error) {
+        Message('')
+        F(emptyFrame)
+      }
+      if (!boot(c, program.image, speed, armed)) return
       origin.current = c
-      Record(undefined)
-      post({ type: 'load', c, firmware: program.image, runId: ++runId.current })
-      started.current = true
     }
     if (step) post({ type: 'step', cycles: advanced ? 1 : 16000 })
-    else {
-      post({ type: 'play' })
-      Run(true)
-    }
+    else post({ type: 'play' })
   }
   function set(id: string, value: number, sweep?: Sweep) {
     if (!started.current) {
@@ -546,9 +530,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       updateSteps((previous) => restartSteps(previous))
       origin.current = undefined
       if (started.current) {
-        // A final queued frame from the old wiring must not award a step
-        // or turn the new revision's paused indicator back on.
-        post({ type: 'edit', c: next, runId: ++runId.current })
+        rewire(next)
         Run(false)
       }
       Record(undefined)
@@ -940,10 +922,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   function playRecording(recording: Recording, image: string) {
     Record(recording)
-    Run(true)
-    started.current = true
+    if (!boot(recording.initial, image, speed)) return
     origin.current = recording.initial
-    post({ type: 'load', c: recording.initial, firmware: image, runId: ++runId.current })
     post({ type: 'replay', events: recording.events, end: recording.end })
   }
   useEffect(() => {
@@ -1092,6 +1072,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             >
               <CodeXml /> Review
             </button>
+          ) : starting ? (
+            <button className="run starting" disabled aria-busy="true">
+              Starting…
+            </button>
           ) : (
             <button className={`run ${running ? 'pause' : ''}`} onClick={() => run()}>
               {running ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
@@ -1099,7 +1083,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             </button>
           )}
           <button
-            disabled={stale}
+            disabled={stale || starting}
             aria-description={stale ? 'Review source changes first' : undefined}
             title={advanced ? 'Step one instruction' : 'Step 1 ms'}
             onClick={() => run(true)}
@@ -1108,7 +1092,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           </button>
           <button
             title="Reset and power off"
-            onClick={() => (started.current ? post({ type: 'powerOff' }) : reset())}
+            onClick={() => (started.current && !starting ? post({ type: 'powerOff' }) : reset())}
           >
             <RotateCcw />
           </button>
@@ -1441,6 +1425,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       <Instruments
         key={`${key}${c.board}${epoch}`}
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
+        starting={starting}
+        stale={stale}
         checkCircuit={checkCircuit}
         lastCheck={lastCheck}
         lampLesson={lampLesson}
@@ -1535,9 +1521,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             </>,
           )}
         </div>
-        <span className={'power ' + (running ? 'on' : '')}>
+        <span className={'power ' + (running ? 'on' : '')} aria-live="polite">
           <i />
-          {running ? 'Running' : f.cycle ? 'Paused' : 'Power off'}
+          {starting ? 'Starting…' : running ? 'Running' : f.cycle ? 'Paused' : 'Power off'}
         </span>
         <span>{profile.engine}</span>
         <button className="footCode" onClick={() => openCode()} title={program.name}>

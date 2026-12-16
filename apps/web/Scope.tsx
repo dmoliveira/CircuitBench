@@ -90,6 +90,7 @@ function frequency(period: number) {
 
 type Props = {
   f: Frame
+  idleHint?: string
   probes: Probe[]
   window: Window
   comparison?: Window
@@ -105,6 +106,7 @@ type Props = {
 
 export function Scope({
   f,
+  idleHint,
   probes,
   window: w,
   comparison,
@@ -419,7 +421,7 @@ export function Scope({
             ))}
           </select>
           {!f.cycle ? (
-            <span>Run or step to capture</span>
+            <span>{idleHint ?? 'Run or step to capture'}</span>
           ) : pulse && period ? (
             <>
               <strong>{frequency(period)}</strong>
