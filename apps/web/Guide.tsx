@@ -36,6 +36,7 @@ import type { SampleTools } from './SampleGuide'
 import type { MixTools } from './MixGuide'
 import type { DividerTools } from './DividerGuide'
 import type { ChargeTools } from './ChargeGuide'
+import type { DriverTools } from './DriverGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
 import { Palette } from './Palette'
@@ -51,6 +52,7 @@ const SampleGuide = panel('A0 controls', () => import('./SampleGuide'))
 const MixGuide = panel('RGB currents', () => import('./MixGuide'))
 const DividerGuide = panel('divider comparison', () => import('./DividerGuide'))
 const ChargeGuide = panel('charging experiment', () => import('./ChargeGuide'))
+const DriverGuide = panel('GPIO voltage drops', () => import('./DriverGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -90,6 +92,7 @@ type Props = {
   mixer?: MixTools
   divider?: DividerTools
   charging?: ChargeTools
+  driver?: DriverTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
 }
@@ -189,7 +192,7 @@ export default function Guide(props: Props) {
               <ClipDiagram active={props.continuity.active} />
             ) : props.firstGuide || props.comparison ? (
               <LampPath c={c} t={props.t} f={f} />
-            ) : props.divider || props.charging ? null : (
+            ) : props.divider || props.charging || props.driver ? null : (
               <div className="doodle">
                 <PartArt
                   kind={
@@ -246,6 +249,7 @@ export default function Guide(props: Props) {
             />
           )}
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {props.driver && <DriverGuide {...props.driver} c={c} t={props.t} f={f} edit={props.edit} />}
           {control && props.sampling && (
             <SampleGuide
               {...props.sampling}

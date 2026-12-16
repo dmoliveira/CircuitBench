@@ -73,7 +73,7 @@ import { firstBuild, type BuildStep } from '../../packages/lessons/firstBuild'
 import type { DividerState } from '../../packages/lessons/divider'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import { parseHex } from '../../packages/board-uno/hex'
-import type { ScopeSetup } from '../../packages/instruments/setup'
+import { scopePairs, type ScopeSetup } from '../../packages/instruments/setup'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import type { Choice } from './Parts'
 import type { Sweep } from './Guide'
@@ -288,6 +288,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [slot, Slot] = useState(() => session(initial))
   const { current: c, undo, redo } = timeline
   const t = useMemo(() => compile(c), [c])
+  const lesson = lessons[num]
+  const onLesson = matchesLesson(lesson, key, c.board)
   const [timingStarter, setTimingStarter] = useState<Sketch>()
   const [program, Program] = useState(first),
     [draft, Draft] = useState(initial?.project.source ?? program.source)
@@ -303,7 +305,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [armed, Arm] = useState<Trigger>(),
     [speed, Speed] = useState(1)
   const [camera, setCamera] = useState(home),
-    [focus, focusMeter] = useState<string[]>(),
+    [focusTarget, focusProbes] = useState<string[] | 0 | 1>(),
     [view, View] = useState('Bench'),
     [tool, Tool] = useState<Tool>('select')
   const [level, Level] = useState(() => (manual && !initial ? 'Guided' : savedLevel()))
@@ -354,8 +356,19 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const compactPlan = !right && view === 'Bench' && (plan?.next || plan?.conflict) ? plan : undefined
   const tab = chosenTab === buildTab && !compactPlan ? 0 : chosenTab
   const paths = useMemo(() => meterPaths(c, t), [c, t])
+  const driver = useMemo(
+    () =>
+      onLesson && lesson.key === 'driver' && lesson.scope?.probes
+        ? scopePairs(c, t, lesson.scope.probes, lesson.scope, scope.overrides).pairs
+        : undefined,
+    [onLesson, lesson, c, t, scope.overrides],
+  )
+  const marked =
+    tab === 0 && tool === 'select' && !kind && typeof focusTarget === 'number' ? focusTarget : undefined
+  const leads = marked != null ? driver?.[marked] : undefined
+  const focus = Array.isArray(focusTarget) ? focusTarget : leads
   function move(next: typeof home) {
-    focusMeter(undefined)
+    focusProbes(undefined)
     setCamera(next)
   }
   // Keep a diagnostic close-up centred when the phone rotates or the
@@ -381,7 +394,20 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       if (!w || !h) return
       const scale = project(w, h, home).scale
       const flatTips = h < 290 || (w <= 560 && h < 370)
-      const paddingY = hiddenMetal ? (w <= 560 ? 166 : h < 230 ? 94 : 144) + (flatTips ? 32 : 100) : 230
+      let paddingY = hiddenMetal ? (w <= 560 ? 166 : h < 230 ? 94 : 144) + (flatTips ? 32 : 100) : 230
+      let centreY = h / 2 - (w <= 560 && h > 230 ? 20 : 0)
+      // The GPIO leads can span the top and bottom Uno headers. Fit them
+      // between the actual switch pad and toolbars, including on rotation.
+      if (leads) {
+        const bounds = (name: string) => workspace.querySelector(name)?.getBoundingClientRect()
+        const controls = bounds('.benchInputs')
+        const upper = Math.max(bounds('.viewRow')?.bottom ?? 0, controls?.height ? controls.bottom : 0)
+        const lower = bounds('.viewportBase')?.top
+        if (lower && lower > upper) {
+          paddingY = h - (lower - upper) + (flatTips ? 12 : 112)
+          centreY = (upper + lower) / 2 - workspace.getBoundingClientRect().top
+        }
+      }
       const paddingX = hiddenMetal ? 44 : flatTips ? 176 : 136
       const zoom = Math.max(
         0.25,
@@ -393,11 +419,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )
       const next = { ...cameras.Precision, zoom }
       const centre = project(w, h, next).xy([(left + right) / 2, (top + bottom) / 2, 0])
-      setCamera({ ...next, dx: w / 2 - centre.x, dy: h / 2 - centre.y - (w <= 560 && h > 230 ? 20 : 0) })
+      setCamera({ ...next, dx: w / 2 - centre.x, dy: centreY - centre.y })
     })
     resize.observe(workspace)
     return () => resize.disconnect()
-  }, [focus, t, hiddenMetal])
+  }, [focus, t, hiddenMetal, leads])
   const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
   const [divider, setDivider] = useState<DividerState>()
   const [lastCheck, checked] = useState<CheckSummary>()
@@ -610,7 +636,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Moving('')
     Bends([])
     if (v === 'probe') {
-      focusMeter(undefined)
+      focusProbes(undefined)
       Tab(3)
       setMeter({ ...meter, current: false })
       setTip('positive')
@@ -1140,8 +1166,6 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     )?.[0] ??
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
-  const lesson = lessons[num]
-  const onLesson = matchesLesson(lesson, key, c.board)
   const dividing = onLesson && (key === 'divider' || key === 'loaded')
   const charging = onLesson && key === 'rc'
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
@@ -1165,7 +1189,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Big(innerHeight <= 600)
     Tab(3)
     const next = { positive, negative, branch: branch ?? meter.branch, current, flipped }
-    focusMeter(meterTerminals(next, paths))
+    focusProbes(meterTerminals(next, paths))
     setMeter(next)
   }
   function byName(from: string, to = '') {
@@ -1453,7 +1477,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   ? plan?.next?.pins
                   : undefined
               }
-              probes={tab === 3 && !kind && tool !== 'wire' ? meterTerminals(meter, paths) : undefined}
+              probes={tab === 3 && !kind && tool !== 'wire' ? meterTerminals(meter, paths) : leads}
               {...{
                 c,
                 t,
@@ -1624,6 +1648,36 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          driver={
+            driver
+              ? {
+                  ...readingTools,
+                  pairs: driver,
+                  marked,
+                  mark: (channel) => {
+                    View('Bench')
+                    mode('select')
+                    select('')
+                    Tab(0)
+                    Big(false)
+                    focusProbes(channel)
+                    if (narrow()) {
+                      Side(false)
+                      Right(false)
+                    }
+                  },
+                  swap: (channel) => {
+                    const [pin, ref] = driver[channel]
+                    const overrides = scope.overrides?.slice() ?? []
+                    overrides[channel] = [ref, pin]
+                    setScope({ ...scope, overrides })
+                  },
+                  restore: scope.overrides?.length
+                    ? () => setScope({ ...scope, overrides: undefined })
+                    : undefined,
+                }
+              : undefined
+          }
           charging={
             charging
               ? {
@@ -1774,12 +1828,12 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           tip: tool === 'probe' ? tip : undefined,
           change(next) {
             if (next.current && tool === 'probe') mode('select')
-            if (focus) focusMeter(meterTerminals(next, paths))
+            if (focus) focusProbes(meterTerminals(next, paths))
             setMeter(next)
           },
           place(which) {
             View('Bench')
-            focusMeter(undefined)
+            focusProbes(undefined)
             mode('probe')
             setTip(which)
             if (narrow()) {
@@ -1916,6 +1970,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <ResultSheet
             {...{ num, c, t, f, meter, paths, stale, imageHash }}
             pending={starting || updating}
+            driver={driver}
             charging={charging && imageHash === readA0Hash}
             divider={dividing ? (divider ?? {}) : undefined}
             press={steps.press?.response ?? steps.light}
@@ -2102,7 +2157,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               resetProbes={() => {
                 setMeter(initialMeter(c, onLesson ? lesson.meter : undefined))
                 setScope({ scale: scope.scale })
-                focusMeter(undefined)
+                focusProbes(undefined)
                 setTip('positive')
                 close()
                 Message('Restored suggested meter and scope probes.')

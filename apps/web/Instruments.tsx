@@ -45,7 +45,7 @@ import {
   type Window,
 } from '../../packages/instruments'
 import { lineNote, serialNote } from '../../packages/instruments/serial'
-import type { ScopeSetup } from '../../packages/instruments/setup'
+import { scopePairs, type ScopePairs, type ScopeSetup } from '../../packages/instruments/setup'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { groupFindings, missingAck } from '../../packages/instruments/diagnostics'
 import { download } from './firmware'
@@ -176,40 +176,22 @@ export function Instruments({
         : undefined
   const profile = profiles[c.board]
   const [analogue] = useState(profile.adc && t.used.has('A0'))
-  const { overrides = [], scale = preset?.msPerDiv ?? 100 } = scope
-  const [defaults] = useState(
+  const { overrides, scale = preset?.msPerDiv ?? 100 } = scope
+  const [defaults] = useState<ScopePairs>(
     () =>
       preset?.probes ?? [
         [analogue ? 'A0' : !t.used.size && !lampLesson ? '5V' : profile.input, 'GND'],
         [analogue ? '5V' : !t.used.size && !lampLesson ? '3V3' : profile.output, 'GND'],
       ],
   )
-  // Only suggestions follow components. Setting either terminal explicitly
-  // keeps that pair of sockets fixed through moves, reversals and undo.
-  const { suggested, across } = useMemo(() => {
-    const target = preset?.across
-    if (!target) return { suggested: defaults }
-    const part = c.parts.find((p) => p.id === target.part && p.pins.length === 2)
-    const suggested = defaults.slice()
-    // A missing LED leaves a real resistor to measure. With neither part
-    // present, park the unused lane on a labelled board rail.
-    const remaining = part ?? c.parts.find((p) => p.kind === 'resistor')
-    suggested[target.channel] = remaining?.pins ?? [target.channel === 0 ? '5V' : '3V3', 'GND']
-    if (preset.feed) {
-      const resistor = c.parts.find((p) => p.id === preset.feed && p.kind === 'resistor')
-      const feed = resistor?.pins.find((pin) => !part?.pins.some((p) => t.net(p) === t.net(pin)))
-      if (feed) {
-        const supply = t.headers.find((h) => t.used.has(h.id) && t.net(h.id) === t.net(feed))
-        suggested[0] = [supply?.id ?? feed, 'GND']
-      }
-    }
-    return { suggested, across: remaining && { channel: target.channel, part: remaining.id } }
-  }, [c.parts, t, defaults, preset])
-  const [a, refA] = overrides[0] ?? suggested[0]
-  const [b, refB] = overrides[1] ?? suggested[1]
+  const { pairs, across } = useMemo(
+    () => scopePairs(c, t, defaults, preset, overrides),
+    [c, t, defaults, preset, overrides],
+  )
+  const [[a, refA], [b, refB]] = pairs
   const refs = [refA, refB]
   function setProbe(i: number, pin: string, reference: string) {
-    const copy = overrides.slice()
+    const copy = overrides?.slice() ?? []
     copy[i] = [pin, reference]
     configure({ overrides: copy })
   }
@@ -808,7 +790,7 @@ export function Instruments({
           {tab < 5 && !serialDetails && (tab !== 3 || c.parts.length > 0) && (
             <LiveReadings
               {...{ c, t, f, starting, probes, window, select, saved }}
-              across={!digital && across && !overrides[across.channel] ? across : undefined}
+              across={!digital ? across : undefined}
               branch={preset?.branch ?? preset?.across?.part}
               period={preset?.period}
               compact={(tab === 0 || tab === 3) && !big}

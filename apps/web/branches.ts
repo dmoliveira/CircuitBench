@@ -2,8 +2,11 @@ import type { Part } from '../../packages/topology'
 import { displayPaths } from '../../packages/topology/digit'
 import { rgbKnees, segments, type Driver, type Level, type Reading } from '../../packages/electrical'
 
-export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
-export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
+// A tiny negative solver residual must not suggest a reversed voltage
+// or current when all the displayed digits are zero.
+const digits = (value: number) => value.toFixed(3).replace(/^-0\.000$/, '0.000')
+export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${digits(u)} V`)
+export const current = (i: number | undefined) => (i == null ? '—' : `${digits(i * 1000)} mA`)
 
 // A driver can be high impedance while the *net* has a precise voltage.
 // Likewise, a digital input in the undefined band can be sampled by the ADC.

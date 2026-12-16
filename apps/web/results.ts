@@ -1,4 +1,5 @@
 import { freshConversion } from '../../packages/instruments/adc'
+import type { ScopePairs } from '../../packages/instruments/setup'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
 import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
 import { chargePath, chargePoint } from '../../packages/lessons/charging'
@@ -9,6 +10,7 @@ import { current, voltage } from './branches'
 import { chargeResult } from './charging'
 import { condition } from './conditions'
 import { dividerResult, loadEffect } from './divider'
+import { driverExperiment } from './driver'
 import { ranges } from './LiveControl'
 import { format, readMeter, type MeterState, type meterPaths } from './multimeter'
 import { rgbReading } from './rgb'
@@ -24,6 +26,7 @@ export type Bench = {
   reference?: LampReference
   divider?: DividerState
   charging?: boolean
+  driver?: ScopePairs
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -105,8 +108,20 @@ export function pairedReadings({ c, t, f, press, reference, earlier, divider }: 
   }
 }
 
-export function measurements({ c, t, f, press, earlier, meter, paths, divider, charging }: Bench) {
+export function measurements({
+  c,
+  t,
+  f,
+  press,
+  earlier,
+  meter,
+  paths,
+  divider,
+  charging,
+  driver,
+}: Bench) {
   const options: { source: string; reading?: Reading; reason?: string }[] = []
+  if (driver && f.cycle) options.push(driverExperiment(c, t, f, driver).option)
   const path = charging && chargePath(c, t)
   if (path) {
     const point = chargePoint(path, f)

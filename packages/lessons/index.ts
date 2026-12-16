@@ -354,10 +354,11 @@ export const lessons: Lesson[] = [
     name: 'Measure a GPIO driver',
     level: 'Advanced',
     question: 'Why does a high output fall short of 5 V?',
-    test: 'Run, close DS1.1 and pause when the LED turns red. Tap the right end of the scope traces. CH1 measures across R1 (b15 − b21); CH2 measures 5V − D8. Estimate the output resistance.',
-    why: 'The red current is CH1 / 1 kΩ. That same current flows through the output driver, so its resistance is 1 kΩ × CH2 / CH1. The rounded readings 2.899 V and 0.072 V give 24.84 Ω. The unrounded trace gives 25 Ω.',
+    predict: 'Which lead on R1 will be at a higher voltage? Will swapping the leads change the current?',
+    test: 'Close DS1.1 and step 1 ms. Tap CH1 to mark the leads across R1, then CH2 for 5V − D8. Try Swap CH1 leads. What changes sign?',
+    why: 'Each channel reads red (+) minus black (−). With the original leads, the red LED current is CH1 / R1. The same current flows through the output driver, so its resistance is R1 × CH2 / CH1. Using 2.899 V and 0.072 V gives 24.84 Ω. The unrounded drops give 25 Ω.',
     change:
-      'Set R1 to 2 kΩ and run again. How does the smaller voltage drop affect the estimate? Swap the two CH1 probes to check the sign.',
+      'Reset leads, then Log driver. Set R1 to 2 kΩ. How does the smaller drop affect the estimate from the scope digits? Can you still find the same resistance at full precision?',
     scope: {
       probes: [
         ['b15', 'b21'],

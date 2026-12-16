@@ -1,4 +1,5 @@
-import { sockets, type Board } from '../topology'
+import type { Lesson } from '../lessons'
+import { sockets, type Board, type Circuit, type Topology } from '../topology'
 import { timeDivisions } from './measurement'
 
 export type MeterState = {
@@ -18,6 +19,44 @@ export type ScopeSetup = {
 }
 
 export type ProbeSetup = { meter?: MeterState; scope?: ScopeSetup }
+
+export type ScopePairs = [[string, string], [string, string]]
+
+// Scope, bench markers and worksheets must agree about the two terminals.
+// Only suggestions follow components. A manual selection fixes both sockets
+// on that channel through moves, lead reversals and Undo.
+export function scopePairs(
+  c: Circuit,
+  t: Topology,
+  defaults: ScopePairs,
+  preset?: Lesson['scope'],
+  overrides?: ScopeSetup['overrides'],
+) {
+  const pairs: ScopePairs = [...defaults]
+  const target = preset?.across
+  let across: typeof target
+  if (target) {
+    const part = c.parts.find((p) => p.id === target.part && p.pins.length === 2)
+    // If the LED was removed, try the resistor, then a labelled board rail.
+    const remaining = part ?? c.parts.find((p) => p.kind === 'resistor')
+    pairs[target.channel] = remaining
+      ? [remaining.pins[0], remaining.pins[1]]
+      : [target.channel === 0 ? '5V' : '3V3', 'GND']
+    if (remaining && !overrides?.[target.channel])
+      across = { channel: target.channel, part: remaining.id }
+    if (preset.feed) {
+      const resistor = c.parts.find((p) => p.id === preset.feed && p.kind === 'resistor')
+      const feed = resistor?.pins.find((pin) => !part?.pins.some((p) => t.net(p) === t.net(pin)))
+      if (feed) {
+        const supply = t.headers.find((h) => t.used.has(h.id) && t.net(h.id) === t.net(feed))
+        pairs[0] = [supply?.id ?? feed, 'GND']
+      }
+    }
+  }
+  if (overrides?.[0]) pairs[0] = overrides[0]
+  if (overrides?.[1]) pairs[1] = overrides[1]
+  return { pairs, across }
+}
 
 // These are local instrument settings, separate from the circuit and its
 // electrical history. Recover a usable bench even from an older or damaged
