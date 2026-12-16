@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 export default defineConfig({
   base: './',
+  // Share the very same camera and curve modules between the SVG hit layer
+  // and the optional WebGL renderer. The prebuilt three.core.js is monolithic.
+  resolve: { alias: [{ find: /^three$/, replacement: 'three/src/Three.js' }] },
   plugins: [
     {
       name: 'lesson-index',
@@ -21,7 +24,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'three', test: /node_modules\/three\// },
+            { name: 'projection', test: /node_modules[\\/]three[\\/]/, tags: ['$initial'] },
+            { name: 'webgl', test: /node_modules[\\/]three[\\/]/ },
             { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
             {
               name: 'editor',

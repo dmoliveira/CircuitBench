@@ -8,7 +8,8 @@ import {
   type Ref,
   type PointerEvent,
 } from 'react'
-import { BenchRenderer, home, project, type Camera } from '../../packages/scene/view'
+import { home, project, type Camera } from '../../packages/scene/view'
+import { useRenderer } from './useRenderer'
 import {
   centre,
   curve,
@@ -17,7 +18,7 @@ import {
   terminals,
   type Point,
   type Pose,
-} from '../../packages/scene/models'
+} from '../../packages/scene/geometry'
 import {
   component,
   type Circuit,
@@ -46,6 +47,7 @@ type Props = {
   t: Topology
   frame: Frame
   running: boolean
+  flat: boolean
   camera: Camera
   move: (v: Camera) => void
   tool: Tool
@@ -111,9 +113,7 @@ export default function Bench(props: Props) {
     colour,
     bends,
   } = props
-  const canvas = useRef<HTMLCanvasElement>(null),
-    surface = useRef<SVGSVGElement>(null)
-  const renderer = useRef<BenchRenderer | null>(null)
+  const surface = useRef<SVGSVGElement>(null)
   useEffect(() => {
     // Pointer-up already handles taps here. A compatibility click can land
     // on a newly opened inspector button at the same screen coordinates.
@@ -125,7 +125,6 @@ export default function Bench(props: Props) {
     return () => target.removeEventListener('touchend', finishTap)
   }, [])
   const [[w, h], setSize] = useState([860, 540])
-  const [fallback, setFallback] = useState(false)
   const [hover, H] = useState(''),
     [mouse, M] = useState<Point2>(),
     [hint, Hint] = useState('')
@@ -152,6 +151,8 @@ export default function Bench(props: Props) {
   const encoder = c.parts.find((p) => p.kind === 'encoder')
   const rest = useMemo<Pose>(() => ({ holes: t.holes, layout: c.layout }), [t, c])
   const pose = drag?.pose ?? rest
+  const { canvas, graphics } = useRenderer(props.flat, { c, pose, frame, projection, w, h })
+  const fallback = graphics !== '3d'
   const { pickup, plug } = pose
   const holes = useMemo(
     () => Object.values(pose.holes).map((s) => ({ ...xy(position(s)), s })),
@@ -181,47 +182,13 @@ export default function Bench(props: Props) {
     [c, pose.holes, projection],
   )
   useLayoutEffect(() => {
-    const el = canvas.current!
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
       if (width > 0 && height > 0) setSize([width, height])
     })
-    ro.observe(el)
-    const lost = (e: Event) => {
-      e.preventDefault()
-      setFallback(true)
-    }
-    const restored = () => {
-      setFallback(false)
-      renderer.current?.render()
-    }
-    el.addEventListener('webglcontextlost', lost)
-    el.addEventListener('webglcontextrestored', restored)
-    try {
-      if (el.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true }))
-        renderer.current = new BenchRenderer(el, c)
-      else setFallback(true)
-    } catch (err) {
-      console.error(err)
-      setFallback(true)
-    }
-    return () => {
-      ro.disconnect()
-      renderer.current?.destroy()
-      el.removeEventListener('webglcontextlost', lost)
-      el.removeEventListener('webglcontextrestored', restored)
-    }
+    ro.observe(surface.current!.parentElement!)
+    return () => ro.disconnect()
   }, [])
-  const previous = useRef(c)
-  useLayoutEffect(() => {
-    if (c !== previous.current) {
-      renderer.current?.replace(c)
-      previous.current = c
-    }
-    renderer.current?.pose(pose, frame)
-  }, [c, pose])
-  useLayoutEffect(() => renderer.current?.resize(w, h, projection.cam), [projection])
-  useEffect(() => renderer.current?.update(frame), [frame, c])
 
   function local(clientX: number, clientY: number) {
     const r = surface.current!.getBoundingClientRect()
@@ -585,10 +552,17 @@ export default function Bench(props: Props) {
       .join(' ')
   }
   return (
-    <div className="bench" data-testid="bench">
-      <canvas ref={canvas} aria-label="Three-dimensional electronics workbench" />
+    <div className="bench" data-testid="bench" data-graphics={graphics}>
+      {!props.flat && (
+        <canvas
+          ref={canvas}
+          aria-hidden={fallback}
+          aria-label="Three-dimensional electronics workbench"
+        />
+      )}
       <svg
         ref={surface}
+        aria-label={fallback ? 'Two-dimensional electronics workbench' : 'Workbench controls'}
         className={`targets ${tool} ${motion ? 'carrying' : ''} ${kind ? 'placing' : ''}`}
         viewBox={`0 0 ${w} ${h}`}
         onContextMenu={(e) => e.preventDefault()}
@@ -1035,7 +1009,11 @@ export default function Bench(props: Props) {
           </div>
         )
       )}
-      {fallback && <small className="fallback">2D · SVG</small>}
+      {fallback && graphics !== 'loading' && (
+        <small className="fallback">
+          2D · {graphics === '2d' ? 'SVG' : graphics === 'lost' ? 'Restoring 3D…' : '3D unavailable'}
+        </small>
+      )}
     </div>
   )
 }

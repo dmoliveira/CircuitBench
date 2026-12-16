@@ -66,7 +66,7 @@ import {
   withSettings,
   type Timeline,
 } from '../../packages/topology/history'
-import { centre } from '../../packages/scene/models'
+import { centre } from '../../packages/scene/geometry'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
 import { lessons } from '../../packages/lessons'
@@ -91,6 +91,7 @@ import { prepare, restore, session, useRecovery, type Opened, type Recording } f
 import { NativePads, request } from './Companion'
 import { enableOffline, local } from './offline'
 import { OfflineFiles } from './OfflineFiles'
+import { useGraphics } from './useRenderer'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
@@ -262,6 +263,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [level, Level] = useState('Guided'),
     [high, High] = useState(false),
     [nets, Nets] = useState(true)
+  const [flat, graphics] = useGraphics()
   const [selected, Select] = useState(''),
     [pending, Pending] = useState(''),
     [kind, Kind] = useState<Kind>()
@@ -1131,6 +1133,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <>
             <Bench
               ref={bench}
+              flat={flat}
               probes={tab === 3 && !kind && tool !== 'wire' ? meterTerminals(meter, paths) : undefined}
               {...{
                 c,
@@ -1701,6 +1704,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <label>
               <input type="checkbox" checked={high} onChange={(e) => High(e.target.checked)} /> Classroom
               contrast
+            </label>
+            <label>
+              <input type="checkbox" checked={flat} onChange={(e) => graphics(e.target.checked)} />{' '}
+              Lightweight 2D bench · no WebGL
             </label>
             <OfflineFiles />
             <p>

@@ -1,6 +1,6 @@
 import { RotateCcw, RotateCw } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import { centre } from '../../packages/scene/models'
+import { centre } from '../../packages/scene/geometry'
 import type { Projection } from '../../packages/scene/view'
 import type { Circuit, Part, Topology } from '../../packages/topology'
 import { contacts, positions } from '../../packages/topology/encoder'

@@ -1,5 +1,5 @@
 import type { Frame } from '../../packages/runtime'
-import { switchDeck, type Point } from '../../packages/scene/models'
+import { switchDeck, type Point } from '../../packages/scene/geometry'
 import type { Projection } from '../../packages/scene/view'
 import type { Part, Topology } from '../../packages/topology'
 import { setting } from './LiveControl'

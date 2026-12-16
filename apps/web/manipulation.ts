@@ -9,7 +9,7 @@ import {
   type Wire,
 } from '../../packages/topology'
 import { footprint, leadNames, followPlugs } from '../../packages/topology/placement'
-import { centre, type Pose } from '../../packages/scene/models'
+import { centre, type Pose } from '../../packages/scene/geometry'
 import type { Projection } from '../../packages/scene/view'
 
 export type Point2 = { x: number; y: number }

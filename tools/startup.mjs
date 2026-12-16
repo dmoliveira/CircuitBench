@@ -1,4 +1,4 @@
-// node --import tsx tools/startup.mjs [production URL] > build/startup.json
+// node --import tsx tools/startup.mjs [production URL] [--2d] > build/startup.json
 // Count the requests made by the bench separately from background precaching.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -8,7 +8,8 @@ import { chromium } from 'playwright'
 import { unzipSync } from 'fflate'
 import { lessons } from '../packages/lessons/index.ts'
 
-const site = process.argv[2] ?? 'http://127.0.0.1:4197/'
+const flat = process.argv.includes('--2d')
+const site = process.argv.slice(2).find((arg) => arg !== '--2d') ?? 'http://127.0.0.1:4197/'
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 const manifest = JSON.parse(readFileSync('fixtures/firmware/manifest.json'))
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -24,6 +25,10 @@ async function step(page, lab) {
   await page.goto(new URL(`?lab=${lab}`, site).href)
   await page.getByTitle('Step 1 ms').tap()
   await page.locator('.power', { hasText: 'Paused' }).waitFor()
+  const bench = page.getByTestId('bench')
+  if (flat || (await bench.getAttribute('data-graphics'))) {
+    await page.locator(`[data-graphics="${flat ? '2d' : '3d'}"]`).waitFor()
+  }
   assert.equal(new URL(page.url()).searchParams.get('lab'), String(lab))
   return save(page, page.getByTitle('Export trace JSON'))
 }
@@ -37,14 +42,24 @@ async function cold(lab) {
     files.push(response.body().then((data) => [name, data.length, gzipSync(data).length]))
   })
   const data = await step(page, lab)
-  const requests = await Promise.all(files)
+  const requests = (await Promise.all(files)).sort(([a], [b]) => a.localeCompare(b))
   assert.ok(requests.some(([name]) => name.startsWith('worker-')))
+  if (flat) assert.ok(!requests.some(([name]) => /^(renderer|webgl)-/.test(name)))
   const total = (i) => requests.reduce((sum, f) => sum + f[i], 0)
   await page.close()
   return { lab, trace: sha(data), raw: total(1), gzip: total(2), requests }
 }
 
 try {
+  if (flat) {
+    // Copy just the saved preference to fresh contexts, not a warm HTTP cache.
+    const page = await browser.newPage({ ...options, serviceWorkers: 'block' })
+    await page.goto(site)
+    await page.getByTitle('Lab settings').tap()
+    await page.getByLabel(/Lightweight 2D/).check()
+    options.storageState = await page.context().storageState()
+    await page.close()
+  }
   const startup = [await cold(1), await cold(29)]
   const page = await browser.newPage(options)
   await page.goto(new URL('notebook/', site).href)

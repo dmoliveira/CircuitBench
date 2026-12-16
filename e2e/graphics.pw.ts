@@ -1,0 +1,79 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+test.use({ serviceWorkers: 'block' })
+
+async function graphics(page: Page, flat: boolean) {
+  await page.getByTitle('Lab settings').click()
+  await page.getByLabel(/Lightweight 2D/).setChecked(flat)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('bench')).toHaveAttribute('data-graphics', flat ? '2d' : '3d')
+}
+async function trace(page: Page) {
+  const pending = page.waitForEvent('download')
+  await page.getByTitle('Export trace JSON').click()
+  return readFileSync(await (await pending).path())
+}
+
+test('a delayed renderer picks up current edits; changing graphics preserves the paused trace', async ({
+  page,
+}) => {
+  const module = Promise.withResolvers<Route>()
+  await page.route('**/renderer-*.js', (r) => module.resolve(r), { times: 1 })
+  await page.goto('./?lab=1', { waitUntil: 'domcontentloaded' })
+  const bench = page.getByTestId('bench')
+  await expect(bench).toHaveAttribute('data-graphics', 'loading')
+  const led = page.locator('circle[data-id="LED1"]')
+  await led.click()
+  await page.keyboard.press('ArrowRight')
+  await page.getByTitle('Zoom in').click()
+  await page.getByTitle('Step 1 ms').click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  const before = await trace(page)
+  const target = await led.boundingBox()
+  await (await module.promise).continue()
+  await expect(bench).toHaveAttribute('data-graphics', '3d')
+  await expect(bench.locator('canvas')).toBeVisible()
+  expect(await led.boundingBox()).toEqual(target)
+  await graphics(page, true)
+  await expect(bench.locator('canvas')).toHaveCount(0)
+  expect(await led.boundingBox()).toEqual(target)
+  expect(await trace(page)).toEqual(before)
+  await expect(page.getByTitle('Undo')).toHaveText('1')
+  await page.getByTitle('Undo').click()
+  await page.locator('.run').click()
+  await page.keyboard.down('Space')
+  await expect(page.locator('.readouts')).toContainText('2.899 mA')
+  await page.keyboard.up('Space')
+  await graphics(page, false)
+  await expect(page.locator('.power')).toHaveText('Running')
+  await expect(page.getByTitle('Redo')).toHaveText('1')
+})
+
+test('the saved 2D view opens another lesson without requesting WebGL or allocating a context', async ({
+  page,
+}) => {
+  await page.goto('./?lab=1')
+  await graphics(page, true)
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (/\/(?:webgl|renderer)-.*\.js$/.test(r.url())) requests.push(r.url())
+  })
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(fn, self, args) {
+        if (args[0] === 'webgl2') document.documentElement.dataset.webgl = 'used'
+        return Reflect.apply(fn, self, args)
+      },
+    })
+  })
+  await page.goto('./?lab=12')
+  await expect(page.getByTestId('bench')).toHaveAttribute('data-graphics', '2d')
+  await page.getByTitle('Step 1 ms').click()
+  await expect(page.locator('.readouts')).toContainText('3.15')
+  expect(requests).toEqual([])
+  await expect(page.locator('html')).not.toHaveAttribute('data-webgl', 'used')
+  await graphics(page, false)
+  await expect(page.locator('html')).toHaveAttribute('data-webgl', 'used')
+  await expect(page.locator('.readouts')).toContainText('3.15')
+})
