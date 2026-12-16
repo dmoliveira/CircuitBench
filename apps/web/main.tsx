@@ -185,6 +185,9 @@ type Popup =
   | 'native'
   | null
 const repo = 'https://github.com/dmoliveira/CircuitBench'
+const version = `v${import.meta.env.CB_VERSION}`
+const revision: string = import.meta.env.CB_REVISION
+const buildTag = revision.slice(0, 7)
 
 function recording(f: Frame, initial?: Circuit): Recording | undefined {
   if (initial && f.cycle && f.replayable && f.cycle <= 16e6 * 1800)
@@ -1406,9 +1409,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       />
       <footer>
         <div className="dropdown">
-          <button onClick={() => P('board')} title="Select board">
+          <button onClick={() => P('board')} title="Select board" aria-label={profile.name}>
             <Cpu />
-            {profile.name}
+            <span className="boardName">{profile.name}</span>
+            <span className="boardShort">{c.board === 'uno' ? 'Uno R3' : profile.name}</span>
             <ChevronDown />
           </button>
           {menu(
@@ -1439,11 +1443,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           {running ? 'Running' : f.cycle ? 'Paused' : 'Power off'}
         </span>
         <span>{profile.engine}</span>
-        <button className="footCode" onClick={() => View('Code')}>
+        <button className="footCode" onClick={() => View('Code')} title={program.name}>
           <FileCode2 />
-          {stale ? 'Edited · ' : ''}
-          {program.name}
-          {c.board === 'uno' ? '.hex' : ''}
+          <span>
+            {stale ? 'Edited · ' : ''}
+            {program.name}
+            {c.board === 'uno' ? '.hex' : ''}
+          </span>
         </button>
         <span className="spacer" />
         {status && (
@@ -1456,11 +1462,23 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <span>{status}</span>
           </button>
         )}
-        <span>{hover || `${c.parts.length} parts · ${c.wires.length} wires`}</span>
+        <span className="partCount">{hover || `${c.parts.length} parts · ${c.wires.length} wires`}</span>
         {running && <span>{f.rate.toFixed(2)}× actual</span>}
-        <a href={repo} target="_blank" rel="noreferrer">
-          GitHub ↗
-        </a>
+        <div className="buildLinks">
+          <a
+            className="buildTag"
+            href={revision ? `${repo}/commit/${revision}` : `${repo}/releases`}
+            title={`CircuitBench ${version}${buildTag ? ` · View build ${buildTag}` : ''}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {version}
+            {buildTag && <span>{buildTag}</span>}
+          </a>
+          <a href={repo} target="_blank" rel="noreferrer">
+            GitHub ↗
+          </a>
+        </div>
       </footer>
       {(message || f.error) && !popup && (
         <button

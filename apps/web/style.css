@@ -405,6 +405,7 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
   .diagnosisGrid:has(.observation){grid-template-columns:minmax(320px,0.9fr) minmax(370px,1.1fr);gap:20px}
 }
 @media(max-width:1240px){
+  footer{gap:12px}
   .diagnostics:has(.observation)~.readouts{display:none}
 }
 @media(min-width:761px) and (min-height:601px){
@@ -853,6 +854,14 @@ footer{grid-area:status;background:#171c1f;border-top:1px solid var(--line);colo
 footer button{font:500 11px var(--mono);padding:3px 0}
 footer button svg{width:14px;height:14px}
 footer .dropdown>button{color:#d6dedd}
+.boardShort{display:none}
+.footCode{min-width:0}
+.footCode span,.partCount{overflow:hidden;text-overflow:ellipsis}
+.buildLinks,.buildTag{display:flex;align-items:center;gap:12px}
+.buildLinks a{padding:4px 0}
+.buildTag{font-size:10px;line-height:1.15;color:#95a5a9;gap:0}
+.buildTag span:before{content:'·';margin:0 4px}
+.contrast .buildTag{color:#cdd9da}
 footer button.saveState{color:var(--mint);gap:4px}
 footer button.saveState svg{width:14px}
 footer button.saveState.failed{color:var(--gold)}
@@ -1002,16 +1011,20 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
   .parts{left:0}.guide{right:0}.mobileOnly{display:flex!important}
   .project span{display:none}.project svg:first-child{display:block}.project button{padding:6px}
   .viewportBase{justify-content:center}.viewRow{gap:6px}.viewRow nav button{padding:8px 11px}
-  footer{gap:12px}.partGrid button{font-size:12px}
+  .partGrid button{font-size:12px}
+  footer .saveState span,footer .partCount{display:none}
 }
 @media(max-width:760px){
-  .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2),footer .saveState span{display:none}
+  .brand{font-size:0;gap:0}.brand img{width:30px;height:30px}.rightControls button.notebtn span,.trayTabs button span,.readouts,.footCode,footer>span:nth-last-child(2){display:none}
   .project{border:none;padding-left:0}.project svg:last-child{display:none}.rightControls .notebtn{padding:6px!important}
   .viewportBase{justify-content:space-between}.zoom{position:static}.channelControls{min-width:105px}.scope{gap:16px}
   header{gap:3px;padding:0 10px}.trayTabs button{padding:0 9px}
   .notebook{flex-direction:column}.notebook nav{width:100%;display:flex;overflow-x:auto;padding:8px}.notebook nav .eyebrow{display:none}.notebook nav button{white-space:nowrap;width:auto}
   .notebook article{padding:20px}.notebook article h2{font-size:23px}.noteFooter{flex-wrap:wrap}
   .noteFiles small{order:2;width:100%}.noteFiles button{margin-left:auto}
+}
+@media(max-width:680px){
+  footer>span:not(.power):not(.spacer){display:none}
 }
 @media(max-width:560px){
   main{--b:215px;grid-template-rows:55px minmax(0,1fr) var(--b) 30px}
@@ -1036,11 +1049,20 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
   .channelControls.eight .trigger,.channelControls.eight label{grid-column:span 2}
   .channelControls .scopeChannel{gap:4px}
   .screen{margin-left:30px}.axis,.timeAxis{font-size:8.5px}
-  footer{gap:9px;justify-content:space-between;padding:0 10px;font-size:10px}footer>span:not(.power):not(.spacer){display:none}
+  footer{gap:9px;justify-content:space-between;padding:0 10px;font-size:10px}
+  .buildLinks{gap:9px}
   .schematic{padding:10px}.schematic svg{min-width:410px}
   .modalBody{padding:14px}.examples button{font-size:12px}
 }
+@media(max-width:464px){
+  .boardName{display:none}.boardShort{display:inline}
+  footer{gap:6px;padding-inline:8px}
+  .buildLinks .buildTag{flex-direction:column;padding:2px 0}
+  .buildTag span:before{display:none}
+  .contrast footer .dropdown>button{font-size:12px}
+}
 @media(max-width:360px){
+  footer .dropdown>button .lucide-cpu{display:none}
   .viewRow:has(.dock){gap:2px;left:4px;right:4px}
   .viewRow:has(.dock) nav button{padding-inline:4px}
   .viewRow .dock button{width:28px}

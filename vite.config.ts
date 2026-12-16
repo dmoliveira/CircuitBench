@@ -1,6 +1,29 @@
 import { defineConfig } from 'vite'
+import { execFileSync } from 'node:child_process'
+import pkg from './package.json' with { type: 'json' }
+
+// Stamp the running build, including an offline copy. Never query GitHub
+// from the browser for a version that may be newer than the installed lab.
+function revision() {
+  if (/^[0-9a-f]{40}$/.test(process.env.GITHUB_SHA ?? '')) return process.env.GITHUB_SHA
+  try {
+    return execFileSync('git', ['--no-pager', 'rev-parse', '--verify', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true' },
+      timeout: 2000,
+    }).trim()
+  } catch {
+    return '' // Source archive without a Git checkout.
+  }
+}
+
 export default defineConfig({
   base: './',
+  define: {
+    'import.meta.env.CB_VERSION': JSON.stringify(pkg.version),
+    'import.meta.env.CB_REVISION': JSON.stringify(revision()),
+  },
   // Share the very same camera and curve modules between the SVG hit layer
   // and the optional WebGL renderer. The prebuilt three.core.js is monolithic.
   resolve: { alias: [{ find: /^three$/, replacement: 'three/src/Three.js' }] },
