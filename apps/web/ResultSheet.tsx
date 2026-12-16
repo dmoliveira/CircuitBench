@@ -12,7 +12,7 @@ import {
   measurements,
   observe,
   openResult,
-  pairedPress,
+  pairedReadings,
   saveResult,
   type Bench,
   type Observation,
@@ -93,12 +93,13 @@ export default function ResultSheet(props: Props) {
 
   const identity = useMemo(() => circuitIdentity(c), [c])
   const revision = useDigest(identity)
-  const unoIdentity = useMemo(() => reference && circuitIdentity(reference.circuit), [reference])
-  const unoRevision = useDigest(unoIdentity)
+  const other = reference?.circuit ?? props.divider?.before?.c
+  const otherIdentity = useMemo(() => other && circuitIdentity(other), [other])
+  const otherRevision = useDigest(otherIdentity)
   const blocked = unavailable(props, revision)
   const options = !blocked && readings.length < 2 && !preview ? measurements(props) : []
   const selected = options.find((item) => item.source === source) ?? options[0]
-  const pair = !blocked && !readings.length && unoRevision.length === 64 && pairedPress(props)
+  const pair = !blocked && !readings.length && otherRevision.length === 64 && pairedReadings(props)
   const ready = !!(prediction.trim() && readings.length && explanation.trim())
 
   function change(next: Result, removable = false) {
@@ -112,13 +113,14 @@ export default function ResultSheet(props: Props) {
     change({ ...draft, readings: [...readings, item] })
   }
   function capturePair() {
-    if (!reference || !pair) return
+    if (!pair) return
     change({
       ...draft,
-      readings: [
-        observe(pair.uno, reference.circuit, unoRevision, reference, build),
-        observe(pair.c3, c, revision, props, build),
-      ],
+      readings: pair.items.map(({ reading, circuit }) =>
+        circuit === c
+          ? observe(reading, circuit, revision, props, build)
+          : observe(reading, circuit, otherRevision, reference ?? props, build),
+      ),
     })
   }
   function exportPage() {
@@ -195,17 +197,11 @@ export default function ResultSheet(props: Props) {
           {pair && (
             <div className="resultCapture pairedCapture">
               <div>
-                <b>
-                  Uno {pair.uno.value} · C3 {pair.c3.value}
-                </b>
-                <p>
-                  {pair.matched
-                    ? 'Same resistance and LED knee.'
-                    : 'The resistor or LED knee also differs.'}
-                </p>
+                <b>{pair.title}</b>
+                <p>{pair.detail}</p>
               </div>
               <button className="nextResult" onClick={capturePair}>
-                Capture both presses
+                {pair.action}
               </button>
             </div>
           )}

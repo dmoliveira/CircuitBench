@@ -1,0 +1,51 @@
+.dividerCircuit{display:block;width:100%;max-height:90px;margin:auto;text-anchor:middle;font:600 12px var(--mono)}
+.dividerGuide,.dividerData,.dividerOverview{display:grid;gap:7px;min-width:0}
+.dividerGuide{margin-top:9px}
+.dividerGuide p{font-size:12px;line-height:1.45;color:#c2d0d2}
+.dividerGuide p[role=status]{color:#ffd393;text-wrap:balance}
+.dividerGuide table{table-layout:fixed;border-collapse:collapse;font:500 12px var(--mono);background:#152023;border-radius:7px}
+.dividerGuide th,.dividerGuide td{font-weight:inherit;padding:0;text-align:center}
+.dividerGuide th{font:600 12px 'Inter Variable',sans-serif;color:#cedada}
+.dividerGuide th:first-child{width:18%}
+.dividerGuide thead th{padding:5px 0}
+.dividerGuide thead small{display:block;margin-top:2px;color:#a4b5bb;font-weight:500}
+.dividerGuide td{height:29px;border-top:1px solid #304246;color:#e9efef}
+.dividerGuide td button{width:100%;height:100%;padding:4px 0;color:var(--mint);font:inherit;white-space:normal;background:#203b36;border-radius:0}
+.dividerGuide td button:hover{background:#29534b}
+.dividerGuess,.dividerActions,.dividerLoads{display:flex;gap:5px;align-items:center}
+.dividerGuide :is(.dividerGuess,.dividerActions,.dividerLoads) button{flex:auto;padding:7px 3px;min-height:37px;font-size:12px;background:#293438;border:1px solid #415054;color:#e0ebed;gap:4px;white-space:normal}
+.dividerGuide .dividerActions button:first-child{color:var(--gold)}
+.dividerGuide .dividerActions button:last-child,.dividerGuide .dividerLoads button[aria-pressed=true]{background:#203e37;color:var(--mint);border-color:#477369;opacity:1}
+.dividerGuide div button:hover:not(:disabled){background:#354549;border-color:var(--gold)}
+.dividerLoads b{font-size:12px;color:#c9d6d8}
+.dividerGuide .dividerLoads button{font:500 11px var(--mono);padding:5px 1px;min-height:33px}
+.contrast .dividerGuide :is(p,table,th,div button){font-size:13px}
+.contrast .dividerGuide .dividerLoads button{font-size:12px}
+@media(max-height:800px) and (min-width:1000px),(max-height:620px) and (max-width:560px){
+  .guideBody:has(.dividerGuide){padding-block:9px}
+  .guideBody:has(.dividerGuide) .paper{padding-block:7px}
+  .guideBody:has(.dividerGuide) .paper h2{margin:4px 0 0}
+  .dividerGuide,.dividerData,.dividerOverview{gap:5px}
+  .dividerGuide{margin-top:6px}
+  .dividerGuide td{height:25px}
+  .dividerGuide .dividerActions button{min-height:34px}
+  .dividerGuide thead th{padding-block:3px}
+}
+@media(min-width:561px) and (max-width:999px) and (max-height:530px){
+  .guideBody:has(.dividerGuide) .paper{grid-row:1;z-index:1}
+  .guideBody:has(.dividerGuide) .dividerGuide{grid-column:1/-1;grid-row:1;grid-template-columns:subgrid;column-gap:12px}
+  .dividerGuide>*{grid-column:1/-1}
+  .dividerOverview{grid-column:1;grid-row:1;padding-top:60px;gap:4px}
+  .dividerData{grid-column:2;grid-row:1;align-self:start;gap:6px}
+  .dividerGuide td{height:24px}
+  .dividerGuide thead th{padding-block:2px}
+  .dividerGuide .dividerActions button{min-height:32px;padding-block:5px}
+}
+@media(min-width:561px) and (max-width:999px) and (max-height:355px){
+  .guideBody:has(.dividerLoads) .paper{padding:6px 10px}
+  .guideBody:has(.dividerLoads) .paperMeta{display:none}
+  .guideBody:has(.dividerLoads) .paper h2{margin:0}
+  .dividerGuide:has(.dividerLoads) .dividerOverview{padding:35px 0 36px;gap:2px}
+  .dividerOverview p{line-height:1.24}
+  .dividerGuide .dividerLoads{grid-column:1;grid-row:1;align-self:end;gap:3px;z-index:1}
+}

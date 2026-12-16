@@ -1,12 +1,14 @@
 import { freshConversion } from '../../packages/instruments/adc'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
+import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
 import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
 import { current, voltage } from './branches'
 import { condition } from './conditions'
+import { dividerResult, loadEffect } from './divider'
 import { ranges } from './LiveControl'
-import { readMeter, type MeterState, type meterPaths } from './multimeter'
+import { format, readMeter, type MeterState, type meterPaths } from './multimeter'
 import { rgbReading } from './rgb'
 
 export type Bench = {
@@ -18,6 +20,7 @@ export type Bench = {
   press?: ButtonSteps['light']
   earlier: boolean
   reference?: LampReference
+  divider?: DividerState
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -65,21 +68,47 @@ function pressReading(c: Circuit, press: LampReference['light'], earlier: boolea
   }
 }
 
-// Only pair two observed presses on the lesson paths. The guide's calculated
-// example and its adjustable prediction are never data sources for the report.
-export function pairedPress({ c, t, press, reference, earlier }: Bench) {
+// Pair only measured states on the lesson paths. Examples and calculated
+// predictions are never data sources for a result sheet.
+export function pairedReadings({ c, t, f, press, reference, earlier, divider }: Bench) {
+  if (divider?.before) {
+    const now = dividerReading({ c, t, f })
+    const pair = now && dividerPair(now, divider.before)
+    if (!pair) return
+    const { bare, loaded } = pair
+    // Keep A and B in the same order as the comparison table, even when
+    // the student began in Lab 06 and lifted R3 to take the second reading.
+    return {
+      action: 'Capture both loads',
+      title: `No R3 ${format(bare.volts, 'V')} · With R3 ${format(loaded.volts, 'V')}`,
+      detail: loadEffect(bare, loaded),
+      items: [bare, loaded].map((r) => ({ reading: dividerResult(r), circuit: r.circuit })),
+    }
+  }
   if (!reference || !press || c.board !== 'c3') return
   const path = lampPath(c, t)
   if (!path || path.led.id !== press.id) return
+  const uno = pressReading(reference.circuit, reference.light, reference.earlier)
+  const c3 = pressReading(c, press, earlier)
+  const matched = reference.ohms === path.resistor.value && reference.knee === path.led.value
   return {
-    uno: pressReading(reference.circuit, reference.light, reference.earlier),
-    c3: pressReading(c, press, earlier),
-    matched: reference.ohms === path.resistor.value && reference.knee === path.led.value,
+    action: 'Capture both presses',
+    title: `Uno ${uno.value} · C3 ${c3.value}`,
+    detail: matched ? 'Same resistance and LED knee.' : 'The resistor or LED knee also differs.',
+    items: [
+      { reading: uno, circuit: reference.circuit },
+      { reading: c3, circuit: c },
+    ],
   }
 }
 
-export function measurements({ c, t, f, press, earlier, meter, paths }: Bench) {
+export function measurements({ c, t, f, press, earlier, meter, paths, divider }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string }[] = []
+  const sample = divider && dividerReading({ c, t, f })
+  if (sample) {
+    const reading = dividerResult(sample)
+    options.push({ source: reading.source, reading })
+  }
   if (press && f.cycle) {
     const reading = pressReading(c, press, earlier)
     options.push({ source: reading.source, reading })

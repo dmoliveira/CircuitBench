@@ -18,7 +18,12 @@ import {
 import { format } from './multimeter'
 
 type Groups = ReturnType<typeof groupFindings>
-export type ProbeAction = (pins: [string, string], branch?: string, current?: boolean) => void
+export type ProbeAction = (
+  pins: [string, string],
+  branch?: string,
+  current?: boolean,
+  flipped?: boolean,
+) => void
 
 function source(d: Finding) {
   switch (d.code) {

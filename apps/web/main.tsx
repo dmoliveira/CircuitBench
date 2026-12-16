@@ -70,6 +70,7 @@ import {
   type LampReference,
 } from '../../packages/lessons/button'
 import { firstBuild, type BuildStep } from '../../packages/lessons/firstBuild'
+import type { DividerState } from '../../packages/lessons/divider'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import { parseHex } from '../../packages/board-uno/hex'
 import type { ScopeSetup } from '../../packages/instruments/setup'
@@ -397,6 +398,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     return () => resize.disconnect()
   }, [focus, t, hiddenMetal])
   const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
+  const [divider, setDivider] = useState<DividerState>()
   const [lastCheck, checked] = useState<CheckSummary>()
   const [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
@@ -512,6 +514,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     setTrial(undefined)
     focusScan(undefined)
     chooseAdc(undefined)
+    setDivider(undefined)
     updateSteps((previous) => restartSteps(previous))
     Epoch((x) => x + 1)
   }
@@ -625,6 +628,15 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     // A board translation is purely mechanical. Do not reset a running
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
+      if (dividing) {
+        // Snapshot the last acknowledged DC state before fitting or lifting
+        // the load. Keep an unloaded reference while varying R3 alone.
+        const before =
+          c.parts.length !== next.parts.length
+            ? { c, t, f: { cycle: f.cycle, reading: f.reading, drive: f.drive } }
+            : divider?.before
+        setDivider(!f.cycle || f.error || starting || updating || stale ? undefined : { before })
+      }
       setTrial(undefined)
       setMeter((m) => followPart(next, m))
       clearHolds()
@@ -1127,6 +1139,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     'Orbit'
   const lesson = lessons[num]
   const onLesson = matchesLesson(lesson, key, c.board)
+  const dividing = onLesson && (key === 'divider' || key === 'loaded')
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
@@ -1136,7 +1149,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     (!trial || trial.choice) && (checkingContacts || lampLesson || customLamp)
       ? () => P('check')
       : undefined
-  const probe: ProbeAction = ([positive, negative], branch, current = false) => {
+  const probe: ProbeAction = ([positive, negative], branch, current = false, flipped = false) => {
     close()
     View('Bench')
     mode('select')
@@ -1147,7 +1160,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     }
     Big(innerHeight <= 600)
     Tab(3)
-    const next = { positive, negative, branch: branch ?? meter.branch, current, flipped: false }
+    const next = { positive, negative, branch: branch ?? meter.branch, current, flipped }
     focusMeter(meterTerminals(next, paths))
     setMeter(next)
   }
@@ -1607,6 +1620,22 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          divider={
+            dividing
+              ? {
+                  ...readingTools,
+                  ...divider,
+                  predict: (prediction) => {
+                    setDivider({ prediction })
+                    run(true)
+                  },
+                  measure: (branch) =>
+                    branch
+                      ? probe([meter.positive, meter.negative], branch.part.id, true, branch.reversed)
+                      : probe(['A0', 'GND']),
+                }
+              : undefined
+          }
           mixer={
             onLesson && (key === 'mixer' || key === 'driver')
               ? {
@@ -1868,6 +1897,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <ResultSheet
             {...{ num, c, t, f, meter, paths, stale, imageHash }}
             pending={starting || updating}
+            divider={dividing ? (divider ?? {}) : undefined}
             press={steps.press?.response ?? steps.light}
             earlier={!steps.press?.response}
             reference={comparing ? reference : undefined}

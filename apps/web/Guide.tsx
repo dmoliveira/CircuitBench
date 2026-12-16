@@ -34,6 +34,7 @@ import { ranges, setting } from './LiveControl'
 import { Presets } from './Presets'
 import type { SampleTools } from './SampleGuide'
 import type { MixTools } from './MixGuide'
+import type { DividerTools } from './DividerGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
 import { Palette } from './Palette'
@@ -47,6 +48,7 @@ import { findingKey, groupFindings, type Finding } from '../../packages/instrume
 const BoardComparison = panel('board comparison', () => import('./BoardComparison'))
 const SampleGuide = panel('A0 controls', () => import('./SampleGuide'))
 const MixGuide = panel('RGB currents', () => import('./MixGuide'))
+const DividerGuide = panel('divider comparison', () => import('./DividerGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -84,6 +86,7 @@ type Props = {
   comparison?: Comparison
   sampling?: SampleTools
   mixer?: MixTools
+  divider?: DividerTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
 }
@@ -183,7 +186,7 @@ export default function Guide(props: Props) {
               <ClipDiagram active={props.continuity.active} />
             ) : props.firstGuide || props.comparison ? (
               <LampPath c={c} t={props.t} f={f} />
-            ) : (
+            ) : props.divider ? null : (
               <div className="doodle">
                 <PartArt
                   kind={
@@ -224,6 +227,9 @@ export default function Guide(props: Props) {
             )}
           </button>
           {props.continuity && <Continuity t={props.t} tools={props.continuity} />}
+          {props.divider && (
+            <DividerGuide {...props.divider} c={c} t={props.t} f={f} edit={props.edit} />
+          )}
           {props.plan && (
             <BuildInstruction
               plan={props.plan}
