@@ -176,6 +176,45 @@ test('one setup sweep takes one undo and local copies can be renamed and removed
   await expect(p.getByTitle('Redo')).toBeDisabled()
 })
 
+test('same-name autosaves and snapshots identify the board and the actual wiring', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=1')
+  await p.getByRole('button', { name: 'Schematic', exact: true }).click()
+  await p.getByRole('button', { name: /W2 · GND/ }).click()
+  await p.getByRole('button', { name: 'Disconnect wire' }).click()
+  await stored(p)
+  await p.getByTitle('Select board').click()
+  await p.getByRole('button', { name: 'ESP32-C3 · Teaching' }).click()
+  await p.getByRole('button', { name: 'Load C3 teaching model' }).click()
+  await expect(p.getByTitle('Select board')).toHaveAccessibleName('ESP32-C3')
+  await p.getByTitle('Step 1 ms').click()
+  await stored(p)
+  await p.keyboard.press('Control+s')
+  await expect(p.locator('.toast')).toContainText('Saved to this browser')
+  await p.reload()
+  await projects(p)
+  const copies = p.locator('.openLocal').filter({ hasText: 'Button & LED' })
+  await expect(copies).toHaveCount(3)
+  await expect(copies.locator('svg.benchThumb')).toHaveCount(3)
+  const uno = copies.filter({ hasText: 'Uno R3' })
+  await expect(uno).toContainText('3 parts · 3 wires')
+  await expect(uno.locator('polyline')).toHaveCount(3)
+  await uno.click()
+  await expect(p.getByTitle('Select board')).toHaveAccessibleName('Arduino Uno R3')
+  await p.getByTitle('Undo').click()
+  await stored(p)
+  await projects(p)
+  await expect(uno).toContainText('3 parts · 4 wires')
+  await expect(uno.locator('polyline')).toHaveCount(4)
+  const snapshot = copies.filter({ hasText: 'Snapshot' })
+  await expect(snapshot).toContainText('ESP32-C3')
+  await snapshot.click()
+  await expect(p.getByTitle('Select board')).toHaveAccessibleName('ESP32-C3')
+  await expect(p.getByTitle('Undo')).toBeDisabled()
+  await expect(p.locator('.power')).toHaveText('Power off')
+})
+
 test('resuming in a new tab restores both sides of history and the sketch, without changing lesson links', async ({
   page: p,
   context,

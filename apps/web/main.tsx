@@ -88,7 +88,7 @@ import {
 } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
-import { LocalBenches } from './LocalBenches'
+import { inventory } from './inventory'
 import { prepare, restore, session, useRecovery, type Opened, type Recording } from './workspace'
 import { request } from './companionApi'
 import { enableOffline, local } from './offline'
@@ -108,6 +108,7 @@ const SocketPicker = panel('socket picker', () => import('./SocketPicker'))
 const Code = panel('editor', () => import('./Code'))
 const Schematic = panel('schematic', () => import('./Schematic'))
 const Notebook = panel('lab notebook', () => import('./Notebook'))
+const LocalBenches = panel('saved benches', () => import('./LocalBenches'))
 const LampCheck = panel('circuit check', () => import('./LampCheck'))
 const Sampling = panel('sensor timing', () => import('./Sampling'))
 const NativePads = panel('native C3 pad test', () => import('./Companion'))
@@ -1671,10 +1672,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <span>{status}</span>
           </button>
         )}
-        <span className="partCount">
-          {hover ||
-            `${c.parts.length} part${c.parts.length === 1 ? '' : 's'} · ${c.wires.length} wire${c.wires.length === 1 ? '' : 's'}`}
-        </span>
+        <span className="partCount">{hover || inventory(c)}</span>
         {running && <span>{f.rate.toFixed(2)}× actual</span>}
         <div className="buildLinks">
           <a

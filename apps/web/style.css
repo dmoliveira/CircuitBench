@@ -1210,14 +1210,17 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .examples button,.notebook nav button{justify-content:space-between;background:var(--raised);color:#cbd7d7;white-space:normal;text-align:left}
 .examples svg,.notebook nav svg{color:var(--mint);width:14px}
 .saveInfo{font-size:12px;margin-top:-5px}
-.localList{margin-top:7px;max-height:168px;overflow:auto}
+.localList{margin-top:7px;max-height:211px;overflow:auto}
 .localList>div{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
-.localList>div>span{margin-right:auto;font-size:12px}
+.localList>div>span{margin-right:auto;font-size:12px;overflow-wrap:anywhere;padding-block:8px;line-height:1.45}
 .localList .openLocal{flex:1;min-width:0;justify-content:flex-start;text-align:left;padding:8px 4px}
 .openLocal>span{display:grid;min-width:0;gap:3px}
 .openLocal b{color:#eff5f1;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.openLocal svg{color:var(--mint)}
-.openLocal svg.lucide-bookmark{color:var(--gold)}
+.openLocal small{color:#b7c3c6;font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.openLocal strong{color:var(--mint);font-weight:600}
+.openLocal .pinned{color:var(--gold)}
+.benchThumb,.openLocal svg.benchThumb{width:74px;height:42px;flex:none;background:#172023;border-radius:5px}
+@media(max-width:370px){.openLocal svg.benchThumb{width:58px;height:36px}}
 .notebook{display:flex;height:min(675px,78dvh)}
 .notebook nav{width:235px;overflow:auto;padding:18px 12px;flex-shrink:0;scroll-padding:8px}
 .notebook nav button{display:flex;width:100%;margin-bottom:3px;background:none;justify-content:flex-start;padding:10px;gap:12px}

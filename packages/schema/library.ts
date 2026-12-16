@@ -1,4 +1,5 @@
 import { maxEdits, type Timeline } from '../topology/history'
+import type { Circuit } from '../topology'
 import { examples } from '../topology/examples'
 import { unpack, validateCircuit, validateProject, type Project } from './project'
 
@@ -11,7 +12,18 @@ export type Entry = {
   time: number
   saved: boolean
   revision: string
+  preview?: Preview
 }
+// A normalised wiring thumbnail needs only endpoints and component footprints.
+// Keep programs, recordings and the 500-edit timeline out of the shared index.
+function preview({ board, parts, wires }: Circuit) {
+  return {
+    board,
+    parts: parts.map(({ kind, pins }) => ({ kind, pins })),
+    wires: wires.map(({ id, colour, pins }) => ({ id, colour, pins })),
+  }
+}
+export type Preview = ReturnType<typeof preview>
 export const draftLimit = 12
 const indexKey = 'library-v1'
 const legacy: Entry = { id: 'bench', time: 0, name: 'Earlier saved bench', saved: true, revision: '' }
@@ -63,7 +75,7 @@ export async function library() {
   return older ? [...list, legacy] : list
 }
 
-export async function openWork(entry: Entry): Promise<Work> {
+async function readWork(entry: Entry): Promise<Work> {
   if (entry.id === legacy.id) {
     const archive = await read<Uint8Array>(legacy.id)
     if (!archive) throw Error('This bench is no longer saved.')
@@ -71,6 +83,19 @@ export async function openWork(entry: Entry): Promise<Work> {
   }
   const work = await read<Work>(entry.id)
   if (!work) throw Error('This bench is no longer saved.')
+  return work
+}
+
+// Older entries are read only when visible. Never promote a draft, change its
+// revision or rewrite a snapshot just because someone browsed the library.
+export async function earlierPreview(entry: Entry) {
+  const { project } = await readWork(entry)
+  validateCircuit(project.circuit)
+  return preview(project.circuit)
+}
+
+export async function openWork(entry: Entry): Promise<Work> {
+  const work = await readWork(entry)
   validateProject(work.project)
   const { undo, redo } = work
   if (!Array.isArray(undo) || !Array.isArray(redo) || undo.length + redo.length > maxEdits)
@@ -131,6 +156,7 @@ export function writer(from?: Entry) {
         name: project.name || examples[project.key],
         time: Date.now(),
         saved,
+        preview: preview(project.circuit),
       }
       store.put(work, id)
       const next = [result, ...items.filter((item) => item.id !== id)]

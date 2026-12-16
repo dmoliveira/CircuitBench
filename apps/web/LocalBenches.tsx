@@ -1,8 +1,90 @@
-import { useEffect, useState } from 'react'
-import { History, Bookmark, Trash2 } from 'lucide-react'
-import { library, removeWork, type Entry } from '../../packages/schema/library'
+import { useEffect, useRef, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import {
+  earlierPreview,
+  library,
+  removeWork,
+  type Entry,
+  type Preview,
+} from '../../packages/schema/library'
+import { BenchThumb } from './BenchThumb'
+import { inventory } from './inventory'
 
-export function LocalBenches({
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
+
+function Copy({ entry, open, forget }: { entry: Entry; open: () => void; forget: () => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  const [older, show] = useState<Preview | null>()
+  const preview = entry.preview ?? older
+  const [removing, remove] = useState(false)
+  useEffect(() => {
+    if (preview !== undefined) return
+    let active = true
+    const observer = new IntersectionObserver(([view]) => {
+      if (!view.isIntersecting) return
+      observer.disconnect()
+      earlierPreview(entry).then(
+        (data) => active && show(data),
+        () => active && show(null),
+      )
+    })
+    observer.observe(row.current!)
+    return () => {
+      active = false
+      observer.disconnect()
+    }
+  }, [entry, preview])
+  const board = preview && (preview.board === 'uno' ? 'Uno R3' : 'ESP32-C3')
+  const kind = entry.saved ? 'Snapshot' : 'Autosave'
+  const time = entry.time ? date.format(entry.time) : ''
+  const label = [entry.name, board, kind, time].filter(Boolean).join(' · ')
+  return (
+    <div ref={row}>
+      {removing ? (
+        <>
+          <span>Remove {label}?</span>
+          <button onClick={() => remove(false)}>Cancel</button>
+          <button className="danger" onClick={forget}>
+            Remove
+          </button>
+        </>
+      ) : (
+        <>
+          <button className="openLocal" title={label} onClick={open}>
+            {preview && <BenchThumb preview={preview} />}
+            <span>
+              <b>{entry.name}</b>
+              <small>
+                {preview ? (
+                  <>
+                    <strong>{board}</strong> · {inventory(preview)}
+                  </>
+                ) : preview === null ? (
+                  'Preview unavailable'
+                ) : (
+                  'Reading preview…'
+                )}
+              </small>
+              <small>
+                <span className={entry.saved ? 'pinned' : ''}>{kind}</span>
+                {time && ` · ${time}`}
+              </small>
+            </span>
+          </button>
+          <button
+            title={`Remove local copy of ${entry.name}`}
+            aria-label={`Remove local copy of ${label}`}
+            onClick={() => remove(true)}
+          >
+            <Trash2 />
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function LocalBenches({
   open,
   saving,
   removed,
@@ -12,7 +94,6 @@ export function LocalBenches({
   removed: (id: string) => void
 }) {
   const [items, Items] = useState<Entry[]>([])
-  const [remove, Remove] = useState('')
   const [error, ErrorText] = useState('')
   useEffect(() => {
     if (saving) return
@@ -33,7 +114,6 @@ export function LocalBenches({
       await removeWork(entry.id)
       removed(entry.id)
       Items((list) => list.filter((item) => item.id !== entry.id))
-      Remove('')
     } catch {
       ErrorText('Could not remove this local copy.')
     }
@@ -45,35 +125,12 @@ export function LocalBenches({
       <div className="eyebrow">On this browser · {items.length}</div>
       <div className="localList">
         {items.map((entry) => (
-          <div key={entry.id}>
-            {remove === entry.id ? (
-              <>
-                <span>Remove this copy?</span>
-                <button onClick={() => Remove('')}>Cancel</button>
-                <button className="danger" onClick={() => forget(entry)}>
-                  Remove
-                </button>
-              </>
-            ) : (
-              <>
-                <button className="openLocal" onClick={() => open(entry)}>
-                  {entry.saved ? <Bookmark /> : <History />}
-                  <span>
-                    <b>{entry.name}</b>
-                    <small>
-                      {entry.saved ? 'Snapshot' : 'Autosave'}
-                      {entry.time
-                        ? ` · ${new Date(entry.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
-                        : ''}
-                    </small>
-                  </span>
-                </button>
-                <button title={`Remove local copy of ${entry.name}`} onClick={() => Remove(entry.id)}>
-                  <Trash2 />
-                </button>
-              </>
-            )}
-          </div>
+          <Copy
+            key={entry.id + entry.revision}
+            entry={entry}
+            open={() => open(entry)}
+            forget={() => forget(entry)}
+          />
         ))}
       </div>
     </div>

@@ -69,7 +69,7 @@ export function route(w: Wire, pose: Pose): Point[] {
 export function curve(points: Point[]) {
   return new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, -y, z)))
 }
-export function centre(p: Part, holes: Record<string, Socket>): Point {
+export function centre(p: Pick<Part, 'kind' | 'pins'>, holes: Record<string, Socket>): Point {
   const s = p.pins.map((k) => holes[k])
   const z = {
     led: 13,
