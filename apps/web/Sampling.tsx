@@ -6,6 +6,7 @@ import {
   openAt,
   pulseLimit,
   pulseOrigin,
+  pulses,
   timingCircuit,
   type Comparison,
   type Pulse,
@@ -21,13 +22,6 @@ import './sampling.css'
 
 const programs = [firmware('greenhouse', 'uno'), delayed]
 const labels = ['Original', '160 µs wait']
-const presets = [
-  { label: 'Early', offset: 100 * 16, width: 100 * 16 },
-  { label: 'Middle', offset: 190 * 16, width: 100 * 16 },
-  { label: 'Late', offset: 300 * 16, width: 150 * 16 },
-  { label: 'Wide', offset: 100 * 16, width: 350 * 16 },
-  { label: 'Edge', offset: 2226, width: 1792 },
-]
 type Results = Exclude<Comparison, { unavailable: string }>
 type Props = {
   c: Circuit
@@ -223,7 +217,7 @@ function TickTable({ result }: { result: Results }) {
 
 export default function Sampling({ c, inputs, lesson, replay }: Props) {
   const [circuit] = useState(() => timingCircuit(c, inputs))
-  const [pulse, set] = useState<Pulse>(presets[2])
+  const [pulse, set] = useState<Pulse>(pulses[2])
   const [message, notify] = useState('')
   const request = useMemo<TimingRequest>(() => {
     const build = ({ image, hash }: Program) => ({ image, hash })
@@ -296,7 +290,7 @@ export default function Sampling({ c, inputs, lesson, replay }: Props) {
       </div>
       <div className="pulseControls">
         <div className="pulsePresets" role="group" aria-label="Pulse presets">
-          {presets.map((p) => (
+          {pulses.map((p) => (
             <button
               key={p.label}
               aria-pressed={p.offset === offset && p.width === width}

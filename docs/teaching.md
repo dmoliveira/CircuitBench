@@ -108,6 +108,14 @@ Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` 
 4. **Repair.** In 07, compare the final line in Serial with GPIO and DIS1. Tap the displayed digit to inspect segment g. In **Multimeter → Branch current** measure DIS1G. Predict the current after repair. Rewire while paused and measure again, then Undo. The dashboard starts a new capture at a wiring edit.
 5. **Quantify uncertainty.** Expand the dashboard. Can A4 distinguish 495 lx from 500 lx? Use the [lab 29 cell](CircuitBench.ipynb) to predict codes. Export `greenhouse.csv` beside the notebook, run the cell for 04, then replace the file with 07. Which mask bit changes? On a phone, use the file icon next to **Latest**.
 
+### Can a longer delay catch a shorter outage?
+
+1. Start with [fresh wiring](https://dmoliveira.github.io/CircuitBench/?lab=29), 10 lx and 25 °C. Open **Timing**. Each sketch runs on a separate copy. Purple means both switch contacts are open. A4 and A5 mark when each voltage is held. D8 changes after the display writes.
+2. **Late** starts 300 µs after 80 ms and lasts 150 µs. Before reading the codes, point to each hold that falls inside the pulse. Which program should report `E`? Now choose **Middle**. Can the longer wait make a sketch miss a fault?
+3. **Edge:** open **Exact ticks and sampling order**. The two holds in one sketch coincide with the two applied switch changes. Predict what will happen when you move the opening one tick earlier with **−**. Try it, then undo that increment with **+**.
+4. **Log comparison** saves the measured pair for each sketch in Lab 29. Place **Timing JSON** (`sampling.json`) next to the [workbook](CircuitBench.ipynb) and run the lab 29 cell. Explain any difference between requested and applied time.
+5. **Replay copy** opens a new project with scan 4 selected. Compare its two readings with ADC and the earlier D8 edges in Logic. Download either `.cbench` to share your wiring, sketch and exact replay. Try opening the experiment on the missing-bar circuit: which part of the result depends on the wiring?
+
 <details>
 <summary>Instructor key · scan order, hysteresis and the missing bar</summary>
 
@@ -122,6 +130,18 @@ Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` 
 | 07 Missing bar | `C Partial C C C 0.` | The high-pin pattern and UART agree with 04. On the last scan GPIO is `FF`, but the current mask is `BF`. The missing bit is g. |
 
 **Repair:** W7 is absent. D5 is high, d14 floats, and DIS1G carries 0 mA. Connect D5 to a8 via **Wire → By name**. The segment now draws `3 V / (25 + 1000 + 10) Ω ≈ 2.899 mA`; the display changes from `0.` to `8.` without executing another instruction. The isolated `C` patterns in 07 can also be an `E` missing g. A plausible glyph alone is weak evidence.
+
+**Timing key · default circuit.** The original holds are **112 µs** apart. The extra `delayMicroseconds(160)` in [GreenhouseGap](../fixtures/firmware/GreenhouseGap/GreenhouseGap.ino) widens the measured gap to **272 µs**. Earlier scans also execute this delay; the fourth A4 hold moves from 139.1875 to 147.8125 µs after 80 ms. Neither sketch is always better.
+
+| Pulse | Requested interval after 80 ms (µs) | Original A4 / A5 | With wait A4 / A5 |
+| --- | ---: | ---: | ---: |
+| Early | 100–200 | 1023 / 512 | 1023 / 512 |
+| Middle | 190–290 | 512 / 1023 | 512 / 512 |
+| Late | 300–450 | 512 / 512 | 512 / 1023 |
+| Wide | 100–450 | 1023 / 1023 | 1023 / 1023 |
+| Edge | 139.125–251.125 | 512 / 1023 | 1023 / 512 |
+
+At **Edge**, both changes in the original sketch arrive one tick late. The holds at ticks 1,282,227 and 1,284,019 read the **previous** contact state. The scope shows the **last** voltage at each tick, so use the ADC readings here. Moving the pulse one tick earlier gives 1023 / 512 in both sketches. In **Late** the original D8 update occurs inside the pulse even though both holds missed it.
 
 **Graduate extension:** Compare the [two emulator traces](../evidence/#cycle-24--greenhouse-dashboard) for 06. Mark the opening at tick 1,283,040 on both timelines. Would matching ADC code bins alone make the alarms agree? Predict the result if the opening were 40 µs earlier, then check the separate control. Distinguish voltage quantisation, acquisition time and the later D8 update.
 

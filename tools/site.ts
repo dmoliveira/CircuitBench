@@ -630,7 +630,37 @@ if path.exists():
     with path.open(newline='') as file:
         greenhouse_scans(list(csv.DictReader(file)))
 else:
-    print("Export greenhouse.csv. Try 04 and 07. Which GPIO levels disagree with the display?")`,
+    print("Export greenhouse.csv. Try 04 and 07. Which GPIO levels disagree with the display?")
+
+# Timing → Late or Edge → Timing JSON. Put sampling.json beside this notebook.
+# Reconstruct switch state at each hold using the applied ticks, then compare
+# with the measured code. Opening the switch pulls a stock divider to 5 V.
+import json
+
+def compare_pulse(data):
+    assert data["schema"] == "circuitbench.sampling/1" and data["clockHz"] == 16000000
+    for trial in data["trials"]:
+        start, stop = (e["cycle"] for e in trial["applied"])
+        slip = [a - r["cycle"] for a,r in zip((start, stop), data["requested"])]
+        scan = trial["scans"][3]
+        a, b = scan["light"], scan["heat"]
+        gap = (b["cycle"] - a["cycle"]) / 16
+        print(trial["program"], "· gap", gap, "µs · applied − requested (ticks)", slip)
+        for held in [a, b]:
+            tick = held["cycle"]
+            # At an exact tie the ADC holds first, then the input changes.
+            state = "open" if start < tick <= stop else "closed"
+            v = held["voltage"]
+            if v is not None:
+                assert held["code"] == max(0, min(1023, int(1024 * v / held["reference"])))
+            print(" ", held["pin"], tick, state, "fallback" if v is None else "code", held["code"])
+        print("  D8 update", scan["tick"] - b["cycle"], "ticks after A5")
+
+path = pathlib.Path("sampling.json")
+if path.exists():
+    compare_pulse(json.loads(path.read_text(encoding="utf-8")))
+else:
+    print("Open Timing and export Timing JSON. Can the same pulse reach A4 in one run and A5 in the other?")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

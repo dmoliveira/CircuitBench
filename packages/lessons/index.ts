@@ -515,7 +515,7 @@ export const lessons: Lesson[] = [
     test: 'Run or replay 01. Light sets the digit from 0 to 9. In 02, compare 32 °C before and after warming to 35 °C. In 04 select an E, then C and the final number. Tap A4 or A5 for the held sample.',
     why: 'The Uno samples light on A4, then heat on A5 about every 20 ms. The point turns on around 35 °C and off around 30 °C. This memory is called hysteresis. A code near either rail gives E. The next good pair gives C for checking. A second good pair restores the number.',
     change:
-      'In 06 select the E scan and tap Scope. Which hold caught the open switches? In 07 compare GPIO with DIS1. Measure g current and repair the missing connection.',
+      'In 06 select E and tap Scope. Which hold caught the outage? Open Timing. Compare Late and Middle with a 160 µs wait before A5. Which sketch misses each pulse? In 07 compare GPIO with DIS1 and repair the missing bar.',
     meter: { pins: ['d14', 'd16'], branch: 'DIS1G' },
     scope: {
       probes: [

@@ -7,6 +7,13 @@ import { begin, withSettings } from '../topology/history'
 // integer Uno ticks. The two programs can reach different instruction edges.
 export const pulseOrigin = 80 * 16000
 export const pulseLimit = 500 * 16
+export const pulses = [
+  { label: 'Early', offset: 100 * 16, width: 100 * 16 },
+  { label: 'Middle', offset: 190 * 16, width: 100 * 16 },
+  { label: 'Late', offset: 300 * 16, width: 150 * 16 },
+  { label: 'Wide', offset: 100 * 16, width: 350 * 16 },
+  { label: 'Edge', offset: 2226, width: 1792 },
+]
 export type Pulse = { offset: number; width: number }
 export type Trial = { applied: Stimulus[]; scans: Scan[]; end: number }
 export type Comparison = { requested: Stimulus[]; trials: [Trial, Trial] } | { unavailable: string }

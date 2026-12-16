@@ -109,6 +109,14 @@ These are temporal pairings, not proof that the CPU sampled a particular edge. A
 
 **Calibration.** Expand the instrument to invert the ADC bin. For code `k` the endpoint resistances are `L × (1024/k − 1)` and `L × (1024/(k+1) − 1)`. Invert the appropriate sensor curve at both endpoints. The lower light or temperature limit is inclusive; the upper one is exclusive before rounding. These are nominal ranges under the original divider assumptions. Near-rail codes, floating samples and non-5 V references have no reported range. The settings and 3D board show the present; choosing an earlier scan reads the capture without changing those controls.
 
+### Sensor timing
+
+**Timing** snapshots the wiring and current control settings when opened. The [experiment](../packages/lessons/sampling.ts) starts DS1 with both contacts closed and runs two supplied Uno builds in a disposable worker. The [second sketch](../fixtures/firmware/GreenhouseGap/GreenhouseGap.ino) adds just `delayMicroseconds(160)` between the two `analogRead` calls. Each executable is checked against its manifest hash. Both boot at zero and run to the first instruction boundary at or after 130 ms. Comparison requires six unambiguous A4 → A5 pairs with D8 edges. The dashboard still measures the current bench program separately.
+
+The sliders request a start 0–500 µs after tick 1,280,000 and a width of 1–8,000 ticks at 16 MHz. Each boot applies the same deadlines on its own instruction boundaries. The plot previews requested times during computation, then draws each actual interval. At one boundary the ADC holds first and control changes follow in log order. A hold at tick `h` sees DS1 open exactly when `appliedOpen < h ≤ appliedClose`. Two changes on one tick can leave no intervening hold. This is a simulator ordering rule, not a guarantee about physical switch timing.
+
+**Timing JSON** (`circuitbench.sampling/1`) stores both requests and both sets of applied changes, HEX digests, six paired scans per program and actual end ticks. Each `.cbench` carries one executable, source and the applied replay. **Replay copy** opens that build with scan 4 selected. A4 and A5 are measured ADC codes; `DIS1` shows current-derived glyphs at D8 for scans 4–6. Wiring changes can separate switch timing, voltage, GPIO and displayed glyph. [Timing worksheet and answer key](teaching.md#can-a-longer-delay-catch-a-shorter-outage)
+
 ## CB-7 display
 
 The [CB-7](../packages/topology/digit.ts) is an original ten-pin teaching package, revision 1. Viewed from the front with the decimal point at lower right, pins 1–5 run left to right along the bottom. Pins 6–10 run right to left along the top. Pitch is 2.54 mm with 12.7 mm between rows. Pins 3 and 8 share one metal conductor even without power. The [3D lens](../packages/scene/digit.ts), SVG fallback and inspector use the same segment outlines.
