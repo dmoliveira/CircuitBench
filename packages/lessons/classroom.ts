@@ -12,6 +12,7 @@ export type Classroom = {
   experiments: Experiment[]
   zip?: string
   pdf?: string
+  workbookHint?: string
 }
 
 // The same compiled ButtonLamp sketch sees the same press in every case.
@@ -41,7 +42,13 @@ export const lampClass: Classroom = {
   ],
 }
 
+const switches =
+  'https://github.com/dmoliveira/CircuitBench/releases/download/switches-08-09/CircuitBench-Switches'
 export const contactClass: Classroom = {
+  zip: `${switches}-Classroom.zip`,
+  pdf: `${switches}.pdf`,
+  workbookHint:
+    'Extract the ZIP and run `Compare.ipynb` next to `Data` for all ten recordings. To use one recording below, copy its CSV beside this notebook as `debounce.csv`.',
   prompt:
     'Labs 08 and 09 use the same five input schedules. Compare D2, the sketch on D8 and an ideal filter. How many times does each change? In 05 the button closes twice for 19.5 ms. Will both presses count?',
   experiments: contactPatterns.map((pattern) => ({
@@ -97,6 +104,7 @@ export const displayClass: Classroom = {
   ],
   zip: `${release}-Classroom.zip`,
   pdf: `${release}.pdf`,
+  workbookHint: 'Put the extracted `traces` folder next to this notebook to compare each pair below.',
 }
 
 // Same brush deadlines across runs, even when the DIP setting changes the

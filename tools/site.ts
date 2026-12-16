@@ -604,7 +604,7 @@ lessons.forEach((l, i) =>
         (l.classroom
           ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook)` +
             (l.classroom.zip && l.classroom.pdf
-              ? ` · [Classroom ZIP](${l.classroom.zip}) · [Worksheet and key (PDF)](${l.classroom.pdf})\n\n${l.classroom.prompt} Put the extracted \`traces\` folder next to this notebook to compare each pair below.`
+              ? ` · [Classroom ZIP](${l.classroom.zip}) · [Worksheet and key (PDF)](${l.classroom.pdf})\n\n${l.classroom.prompt} ${l.classroom.workbookHint ?? ''}`
               : `\n\n${l.classroom.prompt}`)
           : ''),
     ),
