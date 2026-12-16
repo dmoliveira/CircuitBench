@@ -90,6 +90,7 @@ export function observeButton(previous: ButtonSteps, c: Circuit, f: Frame): Butt
   function observe(held: Press): Press {
     if (!led || (held.response && held.response === light)) return held
     let response = held.response
+    let firstLight: Response | undefined
     for (let i = f.trace.length - 1; i >= 0; i--) {
       const sample = f.trace[i]
       if (
@@ -100,29 +101,29 @@ export function observeButton(previous: ButtonSteps, c: Circuit, f: Frame): Butt
         break
       if (held.end != null && sample.cycle >= held.end) continue
       if (sample.bits[input] !== 0 || sample.bits[output] !== 1) continue
-      if (sample.cycle === held.start) {
-        // A C3 poll can execute on the contact tick. Require the preceding
-        // low/low state on that tick so an already-high pin cannot qualify.
-        const before = f.trace[i - 1]
-        if (
-          before?.cycle !== held.start ||
-          before.rewired ||
-          before.bits[input] !== 0 ||
-          before.bits[output] !== 0
-        )
-          continue
-      }
+      // A poll can execute on the contact tick. Require a real rising edge
+      // during this press: another pin can change while the lamp stays high.
+      const before = f.trace[i - 1]
+      if (
+        !before ||
+        before.cycle < held.start ||
+        before.rewired ||
+        before.bits[input] !== 0 ||
+        before.bits[output] !== 0
+      )
+        continue
       const { values } = sample
       const amps = values[led.id in sample.bits ? `I:part:${led.id}` : led.id]
       const low = values[input],
         high = values[output]
       if (amps == null || low == null || high == null) continue
-      response = { tick: sample.cycle, amps, id: led.id, input: low, output: high }
-      if (amps > 1e-6) {
-        light = response
-        break
-      }
+      // Keep the earliest light regardless of display frame boundaries.
+      // A dark edge can still supply a measured zero if nothing lit.
+      const edge = { tick: sample.cycle, amps, id: led.id, input: low, output: high }
+      if (amps > 1e-6) firstLight = edge
+      else if (!held.response) response = edge
     }
+    if (firstLight) light = response = firstLight
     return response === held.response ? held : { ...held, response }
   }
   for (let i = previous.events; i < f.log.length; i++) {

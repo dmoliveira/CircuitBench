@@ -95,6 +95,39 @@ test('C3 presses before, on and after a polling tick require the actual low-to-h
   expect(observeButton({ events: 0 }, c, constant.frame()).light).toBeUndefined()
 })
 
+test('unrelated GPIO changes never count as a press, and frame batching preserves the first rising edge', () => {
+  const c = example('button', 'c3')
+  for (const pin of [6, 4]) {
+    const source = `void setup() {
+      pinMode(5, INPUT_PULLUP);
+      pinMode(4, OUTPUT);
+      pinMode(6, OUTPUT);
+      digitalWrite(4, HIGH);
+    }
+    void loop() {
+      digitalWrite(${pin}, !digitalRead(5)); delay(2);
+      digitalWrite(${pin}, LOW); delay(2);
+    }`
+    const lab = new Lab(c, source)
+    lab.events = [
+      { id: 'SW1', cycle: 7 * 16000, value: 1 },
+      { id: 'SW1', cycle: 16 * 16000, value: 0 },
+    ]
+    lab.advance(10 * 16000)
+    const early = observeButton({ events: 0 }, c, lab.frame())
+    lab.advance(18 * 16000)
+    const whole = observeButton({ events: 0 }, c, lab.frame())
+    expect(observeButton(early, c, lab.frame())).toEqual(whole)
+    if (pin === 6) {
+      expect(whole.press?.response).toBeUndefined()
+      expect(whole.light).toBeUndefined()
+    } else {
+      expect(whole.light?.tick).toBeGreaterThan(7 * 16000)
+      expect(whole.light?.tick).toBeLessThan(10 * 16000)
+    }
+  }
+})
+
 test('a partially assembled circuit with alternate sockets and a reversed resistor can pass both patterns', () => {
   const c = example('empty')
   c.parts.push({ ...component(c, 'resistor'), pins: ['d12', 'd6'] })
