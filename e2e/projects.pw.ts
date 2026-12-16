@@ -73,6 +73,8 @@ test.describe('on-demand lesson files', () => {
     await p.keyboard.insertText('// unsaved changes')
     await expect(p.locator('.buildInfo')).toContainText('Edited source')
     await p.getByRole('button', { name: 'Restore example' }).click()
+    await expect(p.getByRole('dialog')).toContainText('edited draft')
+    await p.getByRole('button', { name: 'Replace source' }).click()
     await expect(editor).toContainText('analogRead(A0)')
     await expect(editor).not.toContainText('unsaved changes')
     await stored(p)

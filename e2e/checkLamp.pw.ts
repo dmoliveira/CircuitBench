@@ -193,6 +193,8 @@ test('the loaded HEX runs both checks, a clock-only sketch fails the double and 
   await expect(button(page, 'Log check')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.locator('input[accept=".hex"]').setInputFiles('tests/fixtures/timed-lamp.hex')
+  await expect(page.getByRole('dialog')).toContainText('Imported HEX has no verified source')
+  await button(page, 'Replace source').click()
   await expect(page.locator('.codeActions')).toContainText('timed-lamp.hex')
   await check.click()
   await expect(dialog(page)).toContainText('1/2 patterns passed')

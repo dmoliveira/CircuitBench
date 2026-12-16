@@ -74,7 +74,6 @@ import { observeButton, restartSteps, type ButtonSteps } from '../../packages/le
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
-import { TeachingC3 } from '../../packages/board-c3'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import type { Choice } from './Parts'
 import type { Sweep } from './Guide'
@@ -84,7 +83,15 @@ import { Instruments } from './Instruments'
 import type { ProbeAction } from './Diagnostics'
 import { followPart, initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
-import { download, firmware, sha, type Program as Sketch } from './firmware'
+import {
+  codeMode,
+  download,
+  executable,
+  firmware,
+  importedSource,
+  sha,
+  type Program as Sketch,
+} from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { LocalBenches } from './LocalBenches'
@@ -170,6 +177,8 @@ type Popup =
   | 'check'
   | 'timing'
   | 'opening'
+  | 'replaceSource'
+  | 'leaveDraft'
   | 'project'
   | 'settings'
   | 'migration'
@@ -237,6 +246,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [timingStarter, setTimingStarter] = useState<Sketch>()
   const [program, Program] = useState(first),
     [draft, Draft] = useState(initial?.project.source ?? program.source)
+  const [help, showHelp] = useState(false)
+  const [previousDraft, keepDraft] = useState<string>()
+  const [replacement, propose] = useState<{ program: Sketch; keepReplay: boolean }>()
+  const [previousBoard, rememberBoard] = useState<Opened & { unsaved: boolean }>()
+  const [leaving, setLeaving] = useState<{ name: string; source: string; proceed: () => void }>()
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
     [armed, Arm] = useState<Trigger>(),
@@ -319,6 +333,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     stale = draft !== program.source
   const [epoch, Epoch] = useState(0)
   const [services, Services] = useState({ uno: false, c3: false })
+  const modeLabel = codeMode(c.board === 'c3', services.uno)
   useEffect(() => {
     if (local)
       request<typeof services>('capabilities')
@@ -415,16 +430,26 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     updateSteps((previous) => restartSteps(previous))
     Epoch((x) => x + 1)
   }
+  function openCode(review = false) {
+    P(null)
+    Message('')
+    View('Code')
+    showHelp(review)
+    if (narrow()) {
+      Side(false)
+      Right(false)
+    }
+    if (innerHeight <= 600) {
+      Big(false)
+      Tab(-1)
+    }
+  }
   function run(step = false) {
+    if (stale) return openCode(true)
     if (running && !step) {
       // Only the worker knows the final cycle and serial bytes. Let its
       // acknowledgement drive both "Paused" and the last recovery write.
       post({ type: 'pause' })
-      return
-    }
-    if (stale) {
-      Message('Source changed. Import a new HEX, apply the teaching sketch or restore the example.')
-      View('Code')
       return
     }
     if (trial && (step || f.cycle >= trial.end)) setTrial(undefined)
@@ -631,9 +656,38 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Pending(s)
     return true
   }
+  // The board switcher keeps one return slot. Ask before dropping a draft
+  // that has neither a local save nor a place in that slot.
+  function beforeOpening(next: Circuit, proceed: () => void, opened?: Opened) {
+    const lost =
+      next.board === c.board
+        ? unsaved
+          ? { name: title, source: draft }
+          : undefined
+        : previousBoard?.unsaved && previousBoard !== opened
+          ? previousBoard.project
+          : undefined
+    if (!lost) return proceed()
+    setLeaving({ name: lost.name ?? 'this bench', source: lost.source, proceed })
+    P('leaveDraft')
+  }
   function load(k: Example, i: number, next: Circuit, prog: Sketch, opened?: Opened) {
     ++opening.current
+    if (c.board !== next.board) {
+      // Keep the exact draft, executable, inputs and history even if this tab
+      // cannot write to IndexedDB. Returning opens a copy with power off.
+      rememberBoard({
+        project: snapshot().project,
+        program,
+        timeline: withSettings(timeline, f.inputs),
+        recording: capture,
+        entry: undefined,
+        unsaved,
+      })
+    }
     reset()
+    showHelp(false)
+    keepDraft(undefined)
     updateSteps({ events: 0 })
     mode('select')
     select('')
@@ -690,17 +744,19 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   ) {
     const run = experiment?.build()
     const next = run?.circuit ?? mapped ?? example(k)
-    void whenReady(firmware(k, next.board), (prog) => {
-      load(k, i, next, prog)
-      if (!run || !experiment) return
-      Name(experiment.name)
-      if (k === 'open') {
-        setTrial({ name: experiment.name, end: run.end })
-        Tab(4)
-        Big(true)
-      }
-      playRecording({ initial: run.circuit, events: run.events, end: run.end }, prog.image)
-    })
+    void whenReady(firmware(k, next.board), (prog) =>
+      beforeOpening(next, () => {
+        load(k, i, next, prog)
+        if (!run || !experiment) return
+        Name(experiment.name)
+        if (k === 'open') {
+          setTrial({ name: experiment.name, end: run.end })
+          Tab(4)
+          Big(true)
+        }
+        playRecording({ initial: run.circuit, events: run.events, end: run.end }, prog.image)
+      }),
+    )
   }
   function timing() {
     void whenReady(firmware('greenhouse', 'uno'), (original) => {
@@ -716,25 +772,49 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     next.wires[2].pins[0] = profiles[dest].input
     startExample('button', dest === 'c3' ? 15 : 0, undefined, next)
   }
-  async function importHex(file: File) {
-    try {
+  function editSource(text: string) {
+    if (started.current) {
+      Record(capture)
+      SetTimeline(withSettings(timeline, f.inputs))
+      reset()
+    }
+    Draft(text)
+  }
+  function install(prog: Sketch, keepReplay = false) {
+    reset()
+    if (!keepReplay) Record(undefined)
+    // Restore can select the same cached object; still reset the editor.
+    Program({ ...prog })
+    Draft(prog.source)
+    showHelp(false)
+    propose(undefined)
+    P(null)
+  }
+  function replaceSource(prog: Sketch, keepReplay = false) {
+    if (stale || (program.origin && (prog.image !== program.image || prog.source !== draft))) {
+      propose({ program: prog, keepReplay })
+      P('replaceSource')
+    } else install(prog, keepReplay)
+  }
+  function importHex(file: File) {
+    if (c.board !== 'uno') return
+    async function read(): Promise<Sketch> {
       if (file.size > 150000) throw Error('Expected a small Intel HEX image.')
       const image = await file.text()
       parseHex(image)
-      const hash = await sha(image)
-      reset()
-      Record(undefined)
-      Program({
+      return {
         name: `Imported ${file.name}`,
+        origin: 'file',
         image,
-        source: '// Imported HEX · source association unverified.\n',
-        hash,
-      })
-      Draft('// Imported HEX · source association unverified.\n')
-      Message(`Loaded ${file.name} · ${hash.slice(0, 12)}`)
-    } catch (e) {
-      Message(String(e))
+        source: importedSource,
+        hash: await sha(image),
+      }
     }
+    void whenReady(
+      read(),
+      (prog) => replaceSource(prog),
+      (err) => String(err),
+    )
   }
   const capture = f.cycle ? recording(f, origin.current) : record
   const title = name.trim() || examples[key]
@@ -766,6 +846,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     JSON.stringify(f.inputs),
     f.paused ? f.cycle : !f.cycle && record ? record.end : 0,
   )
+  const unsaved = status !== 'Saved locally' && (stale || !!program.origin)
+  const warnOnExit = unsaved || previousBoard?.unsaved
+  useEffect(() => {
+    if (!warnOnExit) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [warnOnExit])
   async function save(local: boolean) {
     try {
       const work = snapshot()
@@ -798,11 +886,17 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       read(),
       (opened) => {
         const { project: p } = opened
-        load(p.key, p.lesson, opened.timeline.current, opened.program, opened)
-        Message(
-          p.source !== opened.program.source
-            ? 'Project opened with a separate source draft. Review it in Code.'
-            : 'Project opened. Run or replay from the project menu.',
+        beforeOpening(
+          opened.timeline.current,
+          () => {
+            load(p.key, p.lesson, opened.timeline.current, opened.program, opened)
+            Message(
+              p.source !== opened.program.source
+                ? 'Project opened with a separate source draft. Review it in Code.'
+                : 'Project opened. Run or replay from the project menu.',
+            )
+          },
+          opened,
         )
       },
       (err) =>
@@ -810,6 +904,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     )
   }
   function replay() {
+    if (stale) return openCode(true)
     if (!capture) return
     reset()
     close()
@@ -818,6 +913,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   const buttons = c.parts.filter((p) => p.kind === 'button')
   function testContacts(experiment: Experiment) {
+    if (stale) return openCode(true)
     const button = buttons[0]
     const { events, end } = experiment.build()
     // Release the tested switch, keep dial and latch positions, and run
@@ -867,7 +963,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges',
           ))
       )
         return
@@ -987,11 +1083,27 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           </button>
         </div>
         <div className="transport">
-          <button className={`run ${running ? 'pause' : ''}`} onClick={() => run()}>
-            {running ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-            {running ? 'Pause' : 'Run'}
-          </button>
-          <button title={advanced ? 'Step one instruction' : 'Step 1 ms'} onClick={() => run(true)}>
+          {stale ? (
+            <button
+              className="run reviewChanges"
+              aria-label="Review changes"
+              title="How to run my changes"
+              onClick={() => openCode(true)}
+            >
+              <CodeXml /> Review
+            </button>
+          ) : (
+            <button className={`run ${running ? 'pause' : ''}`} onClick={() => run()}>
+              {running ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+              {running ? 'Pause' : 'Run'}
+            </button>
+          )}
+          <button
+            disabled={stale}
+            aria-description={stale ? 'Review source changes first' : undefined}
+            title={advanced ? 'Step one instruction' : 'Step 1 ms'}
+            onClick={() => run(true)}
+          >
             <StepForward />
           </button>
           <button
@@ -1088,10 +1200,21 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               <button
                 key={String(name)}
                 className={view === name ? 'active' : ''}
-                onClick={() => View(String(name))}
+                onClick={() => (name === 'Code' ? openCode() : View(String(name)))}
+                aria-label={name === 'Code' ? 'Code' : undefined}
+                aria-description={name === 'Code' ? modeLabel : undefined}
+                title={name === 'Code' ? modeLabel : undefined}
               >
                 <Icon />
-                {String(name)}
+                {name === 'Code' ? (
+                  <span className="codeTab">
+                    <span>Code</span>
+                    <small>{modeLabel}</small>
+                    <small>{c.board === 'c3' ? 'Teach' : services.uno ? 'Build' : 'HEX'}</small>
+                  </span>
+                ) : (
+                  String(name)
+                )}
               </button>
             ))}
           </nav>
@@ -1241,39 +1364,30 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             program={program}
             draft={draft}
             compiler={services.uno}
+            blank={key === 'empty' && program.name === 'ButtonLamp'}
+            help={help}
+            showHelp={showHelp}
             compiled={(prog) => {
-              reset()
-              Record(undefined)
-              Program(prog)
-              Draft(prog.source)
-              Message(`Compiled · ${prog.hash.slice(0, 12)}`)
+              install(prog)
+              keepDraft(undefined)
+              Message(
+                c.board === 'c3' ? 'Teaching sketch applied.' : `Compiled · ${prog.hash.slice(0, 12)}`,
+              )
             }}
-            write={(s) => {
-              if (started.current) reset()
-              Draft(s)
-            }}
+            write={editSource}
             c3={c.board === 'c3'}
             load={() => input.current?.click()}
-            reset={() => {
-              void whenReady(firmware(key, c.board), (starter) => {
-                reset()
-                Record(undefined)
-                // Recreate the editor even if the current HEX is the cached default.
-                Program({ ...starter })
-                Draft(starter.source)
-              })
-            }}
-            apply={() => {
-              try {
-                new TeachingC3(draft, () => {})
-                reset()
-                Record(undefined)
-                Program({ ...program, image: draft, source: draft })
-                Message('Teaching sketch applied.')
-              } catch (e) {
-                Message(String(e))
-              }
-            }}
+            reset={() => void whenReady(firmware(key, c.board), (starter) => replaceSource(starter))}
+            revert={() => replaceSource(program, true)}
+            recover={
+              previousDraft !== undefined
+                ? () => {
+                    editSource(previousDraft)
+                    Program({ ...program })
+                    keepDraft(undefined)
+                  }
+                : undefined
+            }
           />
         )}
       </section>
@@ -1426,12 +1540,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           {running ? 'Running' : f.cycle ? 'Paused' : 'Power off'}
         </span>
         <span>{profile.engine}</span>
-        <button className="footCode" onClick={() => View('Code')} title={program.name}>
+        <button className="footCode" onClick={() => openCode()} title={program.name}>
           <FileCode2 />
           <span>
             {stale ? 'Edited · ' : ''}
-            {program.name}
-            {c.board === 'uno' ? '.hex' : ''}
+            {executable(program)}
           </span>
         </button>
         <span className="spacer" />
@@ -1510,6 +1623,80 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           </p>
         </Modal>
       )}
+      {popup === 'replaceSource' && replacement && (
+        <Modal
+          title="Replace source?"
+          close={() => {
+            propose(undefined)
+            close()
+          }}
+        >
+          <div className="modalBody replaceSource">
+            <p>
+              This replaces the {stale ? 'edited draft' : 'current program'} with{' '}
+              {executable(replacement.program)}.
+              {replacement.program.origin === 'file' && ' Imported HEX has no verified source.'} Download
+              your source to keep it after leaving this project.
+            </p>
+            <div className="examples">
+              <button
+                onClick={() => {
+                  propose(undefined)
+                  close()
+                }}
+              >
+                Keep editing
+              </button>
+              <button onClick={() => download('Sketch.ino', draft)}>Download source</button>
+            </div>
+            <button
+              className="action danger"
+              onClick={() => {
+                keepDraft(draft)
+                install(replacement.program, replacement.keepReplay)
+              }}
+            >
+              Replace source
+            </button>
+          </div>
+        </Modal>
+      )}
+      {popup === 'leaveDraft' && leaving && (
+        <Modal
+          title="Leave unsaved sketch?"
+          close={() => {
+            setLeaving(undefined)
+            close()
+          }}
+        >
+          <div className="modalBody replaceSource">
+            <p>
+              Opening another project will replace the sketch in {leaving.name}. A local save has not
+              been confirmed. Download the source now or go back to export the whole project.
+            </p>
+            <div className="examples">
+              <button
+                onClick={() => {
+                  setLeaving(undefined)
+                  close()
+                }}
+              >
+                Go back
+              </button>
+              <button onClick={() => download('Sketch.ino', leaving.source)}>Download source</button>
+            </div>
+            <button
+              className="action danger"
+              onClick={() => {
+                setLeaving(undefined)
+                leaving.proceed()
+              }}
+            >
+              Open anyway
+            </button>
+          </div>
+        </Modal>
+      )}
       {popup === 'timing' && timingStarter && (
         <Modal wide close={close} title="Sensor timing">
           <Sampling
@@ -1517,12 +1704,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             c={c}
             inputs={f.inputs}
             lesson={num}
-            replay={(build, circuit, run, title) => {
-              load('greenhouse', num, circuit, build)
-              Name(title)
-              focusScan(run.scans[3].tick)
-              playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
-            }}
+            replay={(build, circuit, run, title) =>
+              beforeOpening(circuit, () => {
+                load('greenhouse', num, circuit, build)
+                Name(title)
+                focusScan(run.scans[3].tick)
+                playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
+              })
+            }
           />
         </Modal>
       )}
@@ -1572,16 +1761,23 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               </button>
             )}
             {stale && (
-              <button
-                className="action"
-                onClick={() => {
-                  Draft(program.source)
-                  Program({ ...program })
-                  close()
-                }}
-              >
-                Use saved {c.board === 'uno' ? 'HEX' : 'teaching sketch'} · discard draft
-              </button>
+              <>
+                <p>
+                  Edited source ·{' '}
+                  {c.board === 'c3'
+                    ? 'Apply your sketch'
+                    : services.uno
+                      ? 'Compile or import a HEX'
+                      : 'Import a rebuilt Uno HEX'}{' '}
+                  before replay.
+                </p>
+                <button className="action" onClick={() => openCode(true)}>
+                  How to run my changes
+                </button>
+                <button className="action" onClick={() => replaceSource(program, true)}>
+                  Use saved {c.board === 'uno' ? 'HEX' : 'teaching sketch'}
+                </button>
+              </>
             )}
             {!f.replayable && (
               <p>
@@ -1617,6 +1813,18 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       {popup === 'migration' && (
         <Modal title="Change board" close={close}>
           <div className="modalBody">
+            {previousBoard && previousBoard.project.circuit.board !== c.board && (
+              <button
+                className="action returnBoard"
+                onClick={() => {
+                  const { project, program, timeline } = previousBoard
+                  load(project.key, project.lesson, timeline.current, program, previousBoard)
+                }}
+              >
+                Return to {profiles[previousBoard.project.circuit.board].name} ·{' '}
+                {previousBoard.project.name}
+              </button>
+            )}
             <p>Open a fresh Button & LED circuit with this mapping:</p>
             <div className="kv">
               Uno R3 · 5 V<strong>ESP32-C3 · 3.3 V</strong>
@@ -1630,6 +1838,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <p>
               The C3 uses a teaching interpreter with JTAG assumed inactive. No native GPIO, radios, boot
               straps or addressable RGB control. Uno HEX files cannot run on this target.
+            </p>
+            <p>
+              Your current wiring, sketch and edit history stay available in this tab. Select this board
+              again to return with power off.
             </p>
             <button className="run" onClick={migrate}>
               Load {c.board === 'uno' ? 'C3 teaching model' : 'Uno firmware'}

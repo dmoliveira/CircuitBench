@@ -13,7 +13,21 @@ The library uses IndexedDB on the current site. It retains 12 recent automatic d
 
 On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab settings → Check files**. Wait for **Ready offline** before disconnecting. The check reads the local copies of the lessons, simulator, source sketches, compiled applications, illustrations and workbook. If any are missing or damaged, reconnect and choose **Restore files**. This repairs the application files on this device. For your own work, use the project library or a `.cbench` backup.
 
-When opening another lesson, the bench checks its sketch and application against the release fingerprints before switching circuits. If the transfer fails, or you close **Opening project**, your current experiment stays open. After repairing the files, try the lesson again. **Code → Restore example** replaces your editor text and application with that lesson's originals; save a copy of your edits first.
+When opening another lesson, the bench checks its sketch and application against the release fingerprints before switching circuits. If the transfer fails, or you close **Opening project**, your current experiment stays open. After repairing the files, try the lesson again.
+
+### Run an edited sketch
+
+**Code** shows the loaded program and the editor text separately. Each short fingerprint is the first 12 characters of a SHA-256 digest. On Uno the HEX and the source are different files, so different fingerprints are expected. On C3 the interpreter reads the applied text itself. [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) starts with empty wiring and ButtonLamp firmware for a future D2 button and D8 LED. Leave the power off for continuity.
+
+Editing stops the simulation. **Review → How to run my changes** explains the next step. Run, Step, replay and tests of your own circuit require an executable for the current revision.
+
+- **Hosted Uno:** choose **Source**. Put `Sketch.ino` in a `Sketch` folder, select Arduino Uno in the Arduino IDE and use **Sketch → Export Compiled Binary**. Or run `arduino-cli compile --fqbn arduino:avr:uno --output-dir build Sketch` from the parent folder. Choose **Import HEX** and select `Sketch.ino.hex` without the bootloader. The bench checks the application format but cannot verify which source produced an external binary. Keep the source file.
+- **Local Uno companion:** choose **Compile Uno**. A successful build loads its application. Editing again while the compiler works prevents that result from replacing the newer draft.
+- **ESP32-C3 teaching model:** edit the `setup()` and `loop()` statements and choose **Apply teaching sketch**. If a statement is unsupported, the editor selects its line. Correct it and apply again. Try `digitalWrite(4, HIGH);` with pin 4 configured as OUTPUT. At 1 ms the supplied lamp should draw 1.256 mA, even without a press.
+
+**Use loaded version** returns to the last loaded program and keeps an eligible replay. **Restore example** reloads the lesson originals. When asked to replace a draft, you can download its source, keep editing, or confirm and then **Recover previous draft** in Code. That one-step recovery is in memory; use a snapshot or `.cbench` file before changing projects or closing the tab.
+
+The board selector opens a fresh circuit. To get back, select the previous board and choose **Return to …**. This restores its wiring, history, sketch, program and eligible recording with power off, even if browser storage is unavailable. Each tab keeps one return slot. Loading a fresh example for that board replaces the slot.
 
 ### Share a display fault
 

@@ -1,47 +1,279 @@
-import {useEffect,useRef,useState} from 'react'
-import {EditorView,basicSetup} from 'codemirror'
-import {cpp} from '@codemirror/lang-cpp'
-import {oneDark} from '@codemirror/theme-one-dark'
-import {Download,Upload} from 'lucide-react'
-import {type Program,download} from './firmware'
-import {request} from './companionApi'
-import {parseHex} from '../../packages/board-uno/hex'
-import {sha} from '../../packages/schema/project'
+import { useEffect, useRef, useState } from 'react'
+import { EditorView, basicSetup } from 'codemirror'
+import { cpp } from '@codemirror/lang-cpp'
+import { oneDark } from '@codemirror/theme-one-dark'
+import { Download, Upload } from 'lucide-react'
+import { codeMode, download, executable, type Program } from './firmware'
+import { request } from './companionApi'
+import { parseHex } from '../../packages/board-uno/hex'
+import { TeachingC3, TeachingError } from '../../packages/board-c3'
+import { sha } from '../../packages/schema/project'
 
-export default function Code({program,draft,write,load,reset,apply,c3,compiler,compiled}:{program:Program;draft:string;write:(s:string)=>void;load:()=>void;reset:()=>void;apply:()=>void;c3:boolean;compiler:boolean;compiled:(p:Program)=>void}){
-  const [busy,Busy]=useState(false),[log,Log]=useState('')
-  const revision=useRef(0)
-  async function build(){
-    Busy(true);Log('Building Arduino Uno application…')
-    const version=revision.current
-    try{
-      const {image,hash,diagnostics}=await request<{image:string;hash:string;diagnostics:string}>('compile',{source:draft})
-      parseHex(image)
-      if(await sha(image)!==hash)throw Error('Inconsistent build hash')
-      if(version!==revision.current)throw Error('Source changed; rebuild the new revision.')
-      compiled({image,source:draft,name:'Sketch',hash});Log(diagnostics)
-    }catch(e){Log(String(e))}finally{Busy(false)}
+type Props = {
+  program: Program
+  draft: string
+  write: (text: string) => void
+  load: () => void
+  reset: () => void
+  revert: () => void
+  recover?: () => void
+  c3: boolean
+  compiler: boolean
+  blank: boolean
+  help: boolean
+  showHelp: (open: boolean) => void
+  compiled: (program: Program) => void
+}
+
+// Display only the digest of the text that is still on screen, including
+// after Undo, switching projects and a slow asynchronous digest.
+function useRevision(text?: string) {
+  const [result, setResult] = useState<{ text: string; hash: string }>()
+  useEffect(() => {
+    if (text === undefined) return
+    let active = true
+    sha(text).then(
+      (hash) => {
+        if (active) setResult({ text, hash: hash.slice(0, 12) })
+      },
+      () => {
+        if (active) setResult({ text, hash: 'unavailable' })
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [text])
+  return result && result.text === text ? result.hash : '…'
+}
+
+function Instructions({ c3, compiler }: Pick<Props, 'c3' | 'compiler'>) {
+  if (c3)
+    return (
+      <>
+        <p>
+          Use <code>void setup()</code> followed by <code>void loop()</code>. Write one or more
+          statements in the loop. End each with a semicolon. Choose <b>Apply teaching sketch</b>, then
+          Run. A rejected edit stays in the editor.
+        </p>
+        <ul>
+          <li>
+            GPIO 0–10, 18 and 19. Set INPUT, INPUT_PULLUP or OUTPUT with <code>pinMode</code>.
+          </li>
+          <li>
+            Write HIGH, LOW, 1, 0, <code>digitalRead(5)</code> or its inverse with{' '}
+            <code>digitalWrite</code>.
+          </li>
+          <li>
+            <code>delay(10)</code> waits 10 simulated ms. Use a whole number from 0 to 999999.
+          </li>
+          <li>
+            <code>Serial.println</code> prints a quoted message, <code>millis()</code> or a pin reading.
+          </li>
+        </ul>
+        <p>Teaching events only. No variables, control blocks, libraries, ADC, PWM or wireless APIs.</p>
+      </>
+    )
+  return (
+    <>
+      {compiler && (
+        <p>
+          Choose <b>Compile Uno</b>. Once the new HEX is loaded, press Run.
+        </p>
+      )}
+      <p>
+        {compiler ? 'For an external build, ' : 'The hosted lab runs an Uno application HEX. '}
+        Download <b>Source</b> and save it as <code>Sketch/Sketch.ino</code>. Compile for Arduino Uno in
+        the Arduino IDE using <b>Sketch → Export Compiled Binary</b>, or with Arduino CLI:
+      </p>
+      <code className="buildCommand">
+        arduino-cli compile --fqbn arduino:avr:uno --output-dir build Sketch
+      </code>
+      <p>
+        Choose <b>Import HEX</b> and select <code>Sketch.ino.hex</code> without the bootloader. Only the
+        imported binary runs. Keep the source alongside it.
+      </p>
+    </>
+  )
+}
+
+export default function Code({
+  program,
+  draft,
+  write,
+  load,
+  reset,
+  revert,
+  recover,
+  c3,
+  compiler,
+  blank,
+  compiled,
+  help,
+  showHelp,
+}: Props) {
+  const [busy, setBusy] = useState(false)
+  const [log, setLog] = useState('')
+  const [issue, setIssue] = useState<TeachingError>()
+  const revision = useRef(0)
+  const parent = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | undefined>(undefined)
+  const change = useRef(write)
+  change.current = write
+  const stale = draft !== program.source
+  const unverified = program.origin === 'file' || program.origin === 'project'
+  const sourceId = useRevision(unverified && !stale ? undefined : draft)
+  const appliedId = useRevision(c3 && stale ? program.image : undefined)
+  const imageId = c3 ? (stale ? appliedId : sourceId) : program.hash.slice(0, 12)
+  const instructions = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (help) instructions.current?.scrollIntoView({ block: 'nearest' })
+  }, [help])
+  useEffect(() => {
+    setIssue(undefined)
+    const editor = new EditorView({
+      doc: draft,
+      parent: parent.current!,
+      extensions: [
+        basicSetup,
+        cpp(),
+        oneDark,
+        EditorView.contentAttributes.of({ 'aria-label': 'Sketch source' }),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return
+          revision.current++
+          setIssue(undefined)
+          setLog('')
+          change.current(update.state.doc.toString())
+        }),
+      ],
+    })
+    view.current = editor
+    return () => {
+      revision.current++
+      view.current = undefined
+      editor.destroy()
+    }
+  }, [program])
+  function highlight(problem: TeachingError) {
+    const editor = view.current
+    if (!editor) return
+    const doc = editor.state.doc
+    const { from, to } = doc.line(Math.min(doc.lines, problem.line))
+    editor.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true })
+    editor.focus()
   }
-  const ref=useRef<HTMLDivElement>(null)
-  const change=useRef(write);change.current=write
-  useEffect(()=>{
-    const view=new EditorView({doc:draft,parent:ref.current!,extensions:[basicSetup,cpp(),oneDark,EditorView.updateListener.of(u=>{if(u.docChanged)change.current(u.state.doc.toString())})]})
-    return ()=>{revision.current++;view.destroy()}
-  },[program])
-  return <div className="codePane">
-    <div className="codeActions" onInput={()=>revision.current++}>
-      <b>{program.name}{program.hash==='interpreted'?'':'.ino'}</b>
-      <button className="action" onClick={()=>download('Sketch.ino',draft)}><Download/>Source</button>
-      {compiler&&!c3&&<button className="action" disabled={busy} onClick={build}>{busy?'Building…':'Compile Uno'}</button>}
-      {c3?<button className="action" onClick={apply}>Apply teaching sketch</button>:<button className="action" onClick={load}><Upload/>Import HEX</button>}
-      <button onClick={reset}>Restore example</button>
+  function apply() {
+    try {
+      new TeachingC3(draft, () => {})
+      compiled({ ...program, image: draft, source: draft, origin: 'applied' })
+    } catch (err) {
+      if (!(err instanceof TeachingError)) return setLog(String(err))
+      showHelp(false)
+      setIssue(err)
+      highlight(err)
+    }
+  }
+  async function build() {
+    setBusy(true)
+    setLog('Building Arduino Uno application…')
+    const version = revision.current
+    try {
+      const { image, hash, diagnostics } = await request<{
+        image: string
+        hash: string
+        diagnostics: string
+      }>('compile', { source: draft })
+      parseHex(image)
+      if ((await sha(image)) !== hash) throw Error('Inconsistent build hash')
+      if (version !== revision.current) return
+      compiled({ image, source: draft, name: 'Sketch', hash, origin: 'compiled' })
+      setLog(diagnostics)
+    } catch (err) {
+      if (version === revision.current) setLog(String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="codePane">
+      <div className="codeActions">
+        <b title={codeMode(c3, compiler)}>
+          {c3 ? 'ESP32-C3' : 'Uno R3'} · {unverified ? executable(program) : codeMode(c3, compiler)}
+        </b>
+        <button className="action" onClick={() => download('Sketch.ino', draft)}>
+          <Download />
+          Source
+        </button>
+        {compiler && !c3 && (
+          <button className="action" disabled={busy} onClick={build}>
+            {busy ? 'Building…' : 'Compile Uno'}
+          </button>
+        )}
+        {c3 ? (
+          <button className="action" onClick={apply}>
+            Apply teaching sketch
+          </button>
+        ) : (
+          <button className="action" disabled={busy} onClick={load}>
+            <Upload />
+            Import HEX
+          </button>
+        )}
+        <button onClick={reset} disabled={busy}>
+          Restore example
+        </button>
+      </div>
+      <div ref={parent} className="editor" />
+      <div className="buildInfo">
+        {issue && (
+          <div className="sourceIssue" role="alert">
+            <button onClick={() => highlight(issue)}>Line {issue.line}</button> {issue.reason}
+            <div>Use pinMode, digitalWrite, delay or Serial.println. Your draft is intact.</div>
+          </div>
+        )}
+        <div className="revisions" title="First 12 characters of each SHA-256 digest">
+          <span>
+            Loaded · {executable(program)} <code>{imageId}</code>
+          </span>
+          {unverified && !stale ? (
+            <span>Source unverified</span>
+          ) : (
+            <span>
+              {stale ? <b>Edited source</b> : 'Source'} <code>{sourceId}</code>
+            </span>
+          )}
+        </div>
+        {blank && (
+          <p>
+            The wiring starts blank. ButtonLamp is ready for a D2 button and D8 LED. Keep power off for
+            continuity.
+          </p>
+        )}
+        {stale && (
+          <p className="draftState" role="status">
+            {c3
+              ? 'Apply the draft to enable Run, Step and Replay.'
+              : compiler
+                ? 'Compile Uno or import a new HEX to enable Run, Step and Replay.'
+                : 'Build the draft externally and import its HEX to enable Run, Step and Replay.'}
+          </p>
+        )}
+        <div className="codeHelp">
+          <details ref={instructions} open={help} onToggle={(e) => showHelp(e.currentTarget.open)}>
+            <summary>{stale ? 'How to run my changes' : 'What runs here?'}</summary>
+            <Instructions c3={c3} compiler={compiler} />
+          </details>
+          {stale ? (
+            <button disabled={busy} onClick={revert}>
+              Use loaded version
+            </button>
+          ) : (
+            recover && <button onClick={recover}>Recover previous draft</button>
+          )}
+        </div>
+        {log && <pre role="status">{log}</pre>}
+      </div>
     </div>
-    <div ref={ref} className="editor" onInput={()=>revision.current++}></div>
-    <div className="buildInfo">
-      {draft!==program.source&&<b>Edited source · Run disabled until {c3?'applied':'rebuilt or restored'}.</b>}
-      <p>{c3?'Teaching model · pinMode, digitalRead, digitalWrite, millis, delay and Serial.println only.':`${compiler?'Arduino CLI 1.6.0 · AVR 1.8.7':'Examples and imported firmware available'} · HEX ${program.hash.slice(0,12)}`}</p>
-      {log&&<pre>{log}</pre>}
-      {!c3&&<details><summary>Compile locally</summary>Save as Sketch/Sketch.ino. Run <code>arduino-cli compile --fqbn arduino:avr:uno --output-dir build Sketch</code> and import build/Sketch.ino.hex. Use the application image without a bootloader.</details>}
-    </div>
-  </div>
+  )
 }

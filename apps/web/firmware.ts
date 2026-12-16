@@ -16,7 +16,23 @@ const files = import.meta.glob<string>(
   ],
   { query: '?url&no-inline', import: 'default', eager: true },
 )
-export type Program = { name: string; source: string; image: string; hash: string }
+export type Program = {
+  name: string
+  source: string
+  image: string
+  hash: string
+  origin?: 'compiled' | 'applied' | 'file' | 'project'
+}
+export const importedSource = '// Imported HEX · source association unverified.\n'
+const projectSource = '// Project HEX · source association unverified.\n'
+export function executable(program: Program) {
+  return program.hash === 'interpreted' || program.origin === 'file' || program.origin === 'project'
+    ? program.name
+    : `${program.name}.hex`
+}
+export function codeMode(c3: boolean, compiler: boolean) {
+  return c3 ? 'Editable teaching sketch' : compiler ? 'Local Uno compiler' : 'Runs supplied firmware'
+}
 type Name = keyof typeof manifest
 const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
 const loaded = new Map<Name, Program>([['ButtonLamp', firstProgram]])
@@ -75,8 +91,18 @@ export function firmware(
 export async function projectProgram(p: Project): Promise<Program> {
   const { source, image } = p
   if (p.circuit.board === 'c3')
-    return { name: 'Teaching model', source: image, image, hash: 'interpreted' }
+    return {
+      name: 'Teaching model',
+      source: image,
+      image,
+      hash: 'interpreted',
+      origin: image === lessonSource ? undefined : 'applied',
+    }
   const hash = await sha(image)
+  // These are the two placeholders written by the editor when there is no
+  // associated source. Reopening a bare HEX must not invent a pending edit.
+  if (source === importedSource || source === projectSource)
+    return { name: 'Project HEX', origin: 'project', hash, image, source }
   const name = programs[p.key] ?? 'ButtonLamp'
   if (hash === manifest[name].hex) {
     const original = await Promise.resolve(firmware(p.key, 'uno', p)).catch(() => undefined)
@@ -89,9 +115,10 @@ export async function projectProgram(p: Project): Promise<Program> {
   }
   return {
     name: 'Project HEX',
+    origin: 'project',
     hash,
     image,
-    source: '// Project HEX · source association unverified.\n',
+    source: projectSource,
   }
 }
 const programs: Partial<Record<Example, Name>> = {
