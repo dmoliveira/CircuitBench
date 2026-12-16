@@ -19,33 +19,48 @@ export function terminals(w: Wire, { holes, plug, replug }: Pose) {
   )
 }
 export function route(w: Wire, pose: Pose): Point[] {
-  const [a, b] = terminals(w, pose)
+  const [first, last] = terminals(w, pose)
+  const rightHeader = pose.holes.IO4
+  const reversed = rightHeader && !first.header && last.header && !w.bends?.length
+  const [a, b] = reversed ? [last, first] : [first, last]
   const [tx, ty] = pose.layout?.controller ?? [0, 0]
   const [bx, by] = pose.layout?.breadboard ?? [0, 0]
   const x = a.x,
     y = a.y,
     end = b.x,
     z = b.y
-  const top = y < ty ? -1 : 1,
-    lift = Math.min(20, Math.hypot(x - end, y - z) * 0.35 + 6)
+  const lift = Math.min(20, Math.hypot(x - end, y - z) * 0.35 + 6)
   let path: Point[] = [
     [x, y, a.z + lift * 0.55],
     [(x + end) * 0.5, (y + z) * 0.5, lift + 5],
     [end, z, b.z + lift * 0.55],
   ]
   if (a.header && !b.header) {
-    const edge =
-      (top < 0 ? Math.min(ty, by) : Math.max(ty, by)) +
-      top * (a.id === 'GND' || a.id === 'GND2' ? 40 : 33)
-    path = [
-      [x, y + top * 3, 17],
-      [x + 6, edge, 20],
-      [x + 17, edge + top * 2, 21],
-      [end - 11, edge + top, 19],
-      [end, edge - top * 4, 15],
-      [end, z, b.z + 6],
-    ]
-    if (y < ty && z > by)
+    const top = (rightHeader ? z < by : y < ty) ? -1 : 1
+    const outer = rightHeader ? a.strip === 'GND' : a.id === 'GND' || a.id === 'GND2'
+    const edge = (top < 0 ? Math.min(ty, by) : Math.max(ty, by)) + top * (outer ? 40 : 33)
+    if (end < x + 32)
+      path = [
+        [x, y, 16],
+        [(x + end) * 0.5, edge, 20],
+        [end, z, b.z + 7],
+      ]
+    else if (rightHeader) {
+      // C3 headers run down the sides. Exit outwards, then approach the
+      // destination half from its own edge. Keep crossing jumpers at
+      // different heights instead of laying IO4 and IO5 on the same line.
+      const side = x === rightHeader.x ? 1 : -1
+      const height = top < 0 ? 16 : 22
+      path = [
+        [x + side * 3, y, height - 2],
+        [x + side * 9, y + top * 5, height],
+        [x + side * 13, edge - top * 4, height],
+        [(x + end) / 2, edge + top, 20],
+        [end - 9, edge, 19],
+        [end, edge - top * 4, 15],
+        [end, z, b.z + 6],
+      ]
+    } else if (y < ty && z > by)
       path = [
         [x + 2, y - 2, 17],
         [tx - 8, ty - 25, 20],
@@ -56,15 +71,19 @@ export function route(w: Wire, pose: Pose): Point[] {
         [end, by + 27, 18],
         [end, z, b.z + 7],
       ]
-    if (end < x + 32)
+    else
       path = [
-        [x, y, 16],
-        [(x + end) * 0.5, edge, 20],
-        [end, z, b.z + 7],
+        [x, y + top * 3, 17],
+        [x + 6, edge, 20],
+        [x + 17, edge + top * 2, 21],
+        [end - 11, edge + top, 19],
+        [end, edge - top * 4, 15],
+        [end, z, b.z + 6],
       ]
   }
   if (w.bends?.length) path = w.bends.map((p) => [p[0], p[1], 18])
-  return [[x, y, a.z + 2], ...path, [end, z, b.z + 2]]
+  const points: Point[] = [[x, y, a.z + 2], ...path, [end, z, b.z + 2]]
+  return reversed ? points.reverse() : points
 }
 export function curve(points: Point[]) {
   return new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, -y, z)))
