@@ -99,6 +99,21 @@ test('a 7 ms outage misses both holds, a later one between holds affects only A5
   )
 })
 
+test('freezing the display at 3 removes the previous C, independent of frame cadence', () => {
+  for (const interval of [20, 50, 130]) {
+    const { circuit, events, end } = greenhouseClass.experiments[5].build()
+    const lab = new Lab(circuit, image)
+    lab.events = events
+    lab.advance(end - interval * 16000)
+    lab.frame(false)
+    lab.advance(end)
+    const f = lab.frame(true)
+    expect(f.brightness).toMatchObject({ DIS1E: 0, DIS1F: 0, DIS1DP: 0 })
+    for (const bar of 'ABCDG') expect(f.brightness[`DIS1${bar}`]).toBeGreaterThan(0.98)
+    expect(greenhouse(f).scans.map((s) => glyph(s.lit))).toEqual(['C', '3', '3', 'E', 'C', '3'])
+  }
+})
+
 test('floating samples, unpaired markers, unknown GPIOs and missing segments stay distinguishable', () => {
   const c = example('greenhouse')
   c.wires = c.wires.filter((w) => !w.pins.includes('A4'))

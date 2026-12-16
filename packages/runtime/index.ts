@@ -6,6 +6,7 @@ import { CBT, type ThermometerStatus } from '../electrical/cbt'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import { brush, chatterUs, phaseTicks, positions } from '../topology/encoder'
 import { bounceUs } from '../topology/button'
+import { displayPaths, isDigit } from '../topology/digit'
 import {
   blank,
   diagnosed,
@@ -85,6 +86,7 @@ export const ps = (cycle: number) => String(BigInt(cycle) * 62500n)
 // During replay the recovered draft can already contain a control's final
 // setting. Only the worker knows its position at the displayed instant.
 export const inputSetting = (p: Part, f: Frame) => (f.cycle ? f.inputs[p.id] : p.setting)
+const intensity = (amps: number) => Math.sqrt(Math.max(0, Math.min(1, amps / 0.003)))
 export class Lab {
   cpu: Uno | TeachingC3
   c: Circuit
@@ -371,7 +373,7 @@ export class Lab {
     for (const [id, i] of Object.entries(this.reading.amps))
       if (i > 0) this.energy[id] = -i * (this.lastFrame - this.time)
   }
-  frame(): Frame {
+  frame(paused?: boolean): Frame {
     const cycle = this.cpu.cycles
     for (const sensor of this.sensors) sensor.convert(cycle)
     const adc = this.cpu instanceof Uno ? this.cpu.adc : undefined
@@ -383,11 +385,18 @@ export class Lab {
           ? ((this.energy[id] ?? 0) + this.reading.amps[id] * (cycle - this.time)) /
             (cycle - this.lastFrame)
           : this.reading.amps[id]
-      brightness[id] = Math.sqrt(Math.max(0, Math.min(1, avg / 0.003)))
+      brightness[id] = intensity(avg)
     }
+    // A frozen exposure spanning two glyphs can spell a third, unrelated
+    // number. Stop the display on the actual conducting paths at this tick.
+    if (paused)
+      for (const p of this.c.parts)
+        if (isDigit(p.kind))
+          for (const { id } of displayPaths(p)) brightness[id] = intensity(this.reading.amps[id])
     this.beginExposure()
     return {
       cycle,
+      paused,
       brightness,
       drive: this.drive,
       registers:

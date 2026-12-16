@@ -33,13 +33,13 @@ function publish(update: Update = {}) {
     postMessage({ ...emptyFrame, runId, error: update.error, paused: true } satisfies WorkerFrame)
     return
   }
-  const frame = lab.frame()
+  const frame = lab.frame(!run)
   // Bound structured clone traffic. Retain the full-resolution ring for short captures.
   if (frame.trace.length > 2048) {
     frame.trace = frame.trace.slice(-2048)
     frame.gap = true
   }
-  postMessage({ ...frame, runId, paused: !run, rate, ...update } satisfies WorkerFrame)
+  postMessage({ ...frame, runId, rate, ...update } satisfies WorkerFrame)
 }
 function stopOnEdge() {
   const fired = trigger
