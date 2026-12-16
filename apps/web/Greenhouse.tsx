@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, BookOpen, ChevronRight, FileDown, Sun, Thermometer } from 'lucide-react'
+import { Activity, BookOpen, ChevronRight, FileDown, Sun, Thermometer, Timer } from 'lucide-react'
+import { holdTrace } from '../../packages/instruments/adc'
 import {
   greenhouse,
   glyph,
@@ -17,8 +18,8 @@ import { download } from './firmware'
 import { tones } from './Scope'
 import { contactName, type Contact } from './Switches'
 
-export function useGreenhouse(f: Frame, enabled: boolean) {
-  const [tick, choose] = useState<number>()
+export function useGreenhouse(f: Frame, enabled: boolean, initialScan?: number) {
+  const [tick, choose] = useState<number | undefined>(initialScan)
   const result = useMemo(() => (enabled ? greenhouse(f) : undefined), [enabled, f])
   const scans = result?.scans ?? []
   const index = tick == null ? scans.length - 1 : scans.findIndex((s) => s.tick === tick)
@@ -29,6 +30,8 @@ export function useGreenhouse(f: Frame, enabled: boolean) {
 export type EnvironmentControls = {
   set: (id: string, value: number) => void
   contact: Contact
+  timing: () => void
+  initialScan?: number
 }
 
 type Props = EnvironmentControls & {
@@ -196,17 +199,34 @@ function Calibration({ scan }: { scan: Scan }) {
   )
 }
 
-export function Greenhouse({ c, f, set, contact, select, replays, state, mark, adc, expanded }: Props) {
+export function Greenhouse({
+  c,
+  f,
+  set,
+  contact,
+  select,
+  replays,
+  timing,
+  state,
+  mark,
+  adc,
+  expanded,
+}: Props) {
   const { result, scan, tick, choose } = state
   if (!result) return null
   const { scans, clipped, skipped, rewired } = result
-  const expired = tick != null && !scan
+  const expired = tick != null && f.cycle >= tick && !scan
+  const changed =
+    scan && !mark && f.paused && [scan.light, scan.heat].some((s) => holdTrace(f, s) === 'changed')
   const display = c.parts.find((p) => p.id === 'DIS1' && isDigit(p.kind))
   return (
     <div className="climateInstrument">
       <div className="climateHead">
-        <button onClick={replays} title="Open greenhouse replays">
-          <BookOpen /> Replays
+        <button onClick={replays} title="Open greenhouse replays" aria-label="Replays">
+          <BookOpen /> <span>Replays</span>
+        </button>
+        <button onClick={timing} title="Compare sensor timing">
+          <Timer /> Timing
         </button>
         <select
           aria-label="Greenhouse scan"
@@ -235,6 +255,11 @@ export function Greenhouse({ c, f, set, contact, select, replays, state, mark, a
         <small>Amber · A4 light &nbsp; Blue · A5 heat &nbsp; Digit · DIS1</small>
       </div>
       {!!scans.length && <Strip state={state} />}
+      {changed && (
+        <small className="scanGap">
+          Voltage changed on a hold tick. Scope shows the last state. Open A4 or A5 for the held value.
+        </small>
+      )}
       {!!(clipped || skipped || rewired) && (
         <small className="scanGap">
           {[clipped && 'Clipped', rewired && 'After edit', !!skipped && `${skipped} unpaired D8 edges`]
@@ -263,7 +288,11 @@ export function Greenhouse({ c, f, set, contact, select, replays, state, mark, a
                 disabled={!mark}
                 onClick={mark}
                 title={
-                  mark ? 'Mark both ADC holds on the oscilloscope' : 'Pause with both holds in the trace'
+                  mark
+                    ? 'Mark both ADC holds on the oscilloscope'
+                    : f.paused
+                      ? 'Scope needs both held voltages in the trace. Open A4 or A5 for the ADC reading.'
+                      : 'Pause with both holds in the trace'
                 }
               >
                 <Activity /> {(scan.heat.cycle - scan.light.cycle) / 16} µs · Scope

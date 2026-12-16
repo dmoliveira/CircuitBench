@@ -16,17 +16,24 @@ export function adcNote(s: Conversion) {
   return `[${s.cycle / 16000} ms] ADC ${s.pin} · ${reading} · Vref ${s.reference} V · ready at ${s.ready / 16000} ms`
 }
 
+// The ADC holds before a scheduled or paused input on the same tick.
+// The scope intentionally shows the last electrical state of that tick.
+export function holdTrace(f: Frame, s: Conversion) {
+  let i = f.trace.length - 1
+  while (i >= 0 && f.trace[i].cycle > s.cycle) i--
+  const sample = f.trace[i]
+  if (!sample) return 'unavailable'
+  const value = sample.values[s.pin]
+  if (value === undefined) return 'unavailable'
+  if (value === s.voltage || (value != null && s.voltage != null && Math.abs(value - s.voltage) <= 1e-9))
+    return 'match'
+  return sample.cycle === s.cycle ? 'changed' : 'unavailable'
+}
+
 export function adcMarker(f: Frame, s: Conversion, scale: number, anchored = false) {
   if (!f.paused) return
   const event = locateEvent(f.trace, f.cycle, anchored ? s.ready : s.cycle, scale, anchored)
-  if (!event) return
-  // A control moved while paused can produce another state on the exact
-  // hold tick. The scope uses the last state, which may no longer agree.
-  let i = f.trace.length - 1
-  while (i >= 0 && f.trace[i].cycle > s.cycle) i--
-  const value = f.trace[i]?.values[s.pin]
-  if (value !== s.voltage && (value == null || s.voltage === null || Math.abs(value - s.voltage) > 1e-9))
-    return
+  if (!event || holdTrace(f, s) !== 'match') return
   const { start } = windowAt(f.cycle, event.scale * 160000, anchored)
   return { scale: event.scale, hold: s.cycle - start, ready: s.ready - start }
 }

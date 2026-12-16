@@ -1,0 +1,88 @@
+.sampling{
+  --pulse:#bda7fc;--light:#ffc05e;--heat:#61caff;
+  gap:11px;padding-block:16px;grid-template-columns:minmax(0,1fr)
+}
+.pulseIntro strong{display:block;margin-bottom:3px;font-size:16px;color:var(--mint)}
+.pulseIntro p,.sampling .pulseHint{font-size:12px;line-height:1.5}
+.pulseControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px}
+.pulsePresets{grid-column:1/-1;display:flex;gap:4px}
+.pulsePresets button{flex:1;background:#303b40;color:#cfdcde;min-height:32px}
+.pulsePresets button[aria-pressed=true]{background:#493d62;color:#e4dcff;box-shadow:inset 0 0 0 1px #9478c4}
+.pulseAdjust{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;font-size:12px;color:#d2dcdf}
+.pulseAdjust button{width:31px;height:31px;color:#d0c6ee}
+.pulseAdjust svg{width:14px;height:14px}
+.pulseAdjust b{color:#e4dcff;font:500 13px var(--mono);text-align:center;min-width:88px}
+.pulseAdjust input{grid-column:1/-1;width:100%;margin:0;padding:0;height:23px;accent-color:var(--pulse);cursor:pointer}
+.pulseLegend,.pulseLane h3,.pulseReading,.pulseReading>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.pulseLegend{font-size:12px}
+.pulseLegend small{margin-left:auto;color:var(--muted);font:500 11px var(--mono)}
+.pulseLegend span:first-child{color:#d1c2ff;display:flex;align-items:center;gap:6px}
+.pulseLegend span:first-child::before{content:'';display:block;width:18px;height:9px;background:#51426e;border:1px solid var(--pulse)}
+.pulseLegend span:nth-child(2),.pulsePlot span:nth-of-type(1),.pulseReading>div:first-child span:nth-child(1){color:var(--light)}
+.pulseLegend span:nth-child(3),.pulsePlot span:nth-of-type(2),.pulseReading>div:first-child span:nth-child(2){color:var(--heat)}
+.pulseLegend span:nth-child(4),.pulsePlot span:nth-of-type(3){color:var(--mint)}
+.pulsePair{display:grid;gap:9px}
+.pulseLane{border-radius:10px;padding:11px 15px 9px;background:#141b1e;border:1px solid #3c474e}
+.pulseLane h3{font-size:13px;font-weight:550;gap:5px 12px;min-height:19px}
+.pulseLane h3 span{color:var(--muted);font-size:12px}
+.pulseLane h3 b{margin-left:auto;font-weight:500;color:#d1c2ff;font-size:12px}
+.pulsePlot{
+  position:relative;height:30px;margin:26px 11px 24px;border-bottom:1px solid #687379;
+  background:linear-gradient(to right,#455056 1px,transparent 1px) left / 20% 100%;
+  box-shadow:inset -1px 0 #455056;font:500 11px var(--mono)
+}
+.pulseBand{position:absolute;background:#51426e;inset-block:4px 0;border:1px solid var(--pulse);border-bottom:0;min-width:1px}
+.pulsePlot span,.pulsePlot i{position:absolute;white-space:nowrap;text-align:center;transform:translateX(-50%);font-style:normal;top:-17px}
+.pulsePlot span::after{content:'';position:absolute;top:17px;left:50%;width:2px;height:30px;background:currentColor;transform:translateX(-50%);box-shadow:0 0 2px #0008}
+.pulsePlot i{color:var(--muted);top:31px}
+.pulseReading{justify-content:space-between;color:#c2d0d2;font-size:12px;gap:7px}
+.pulseReading b{color:#edf1f1;font:500 13px var(--mono);margin-left:2px}
+.pulseReading>div:last-child{gap:5px}
+.pulseReading button{font-size:12px;color:#d9e2e5;background:#293338;min-height:32px;padding:6px 9px;gap:6px}
+.pulseReading button:first-child{background:#243d39;color:var(--mint)}
+.pulseReading button:hover:not(:disabled){background:#35474b;color:white}
+.pulseReading svg{width:14px;height:14px}
+.sampling table{width:100%;border-collapse:collapse;margin:7px 0;text-align:right;font:500 12px var(--mono)}
+.sampling th,.sampling td{padding:5px 3px;border-bottom:1px solid var(--line)}
+.sampling th{font:500 12px 'Inter Variable',sans-serif;color:#c9d2d5}
+.sampling th:first-child{text-align:left}
+@container check (max-width:645px){
+  .pulseControls{grid-template-columns:minmax(0,1fr);gap:4px}
+  .pulseAdjust button{height:34px;width:34px}
+  .pulseReading>div{gap:5px 9px}
+  .pulseReading>div:first-child{min-height:18px}
+  .pulseReading>div:last-child{width:100%}
+  .pulseReading button{flex:1;min-height:35px}
+  .pulseLane{padding:10px}
+  .pulseLegend{gap:5px 11px}
+}
+@container check (max-width:425px){
+  .pulsePresets button{font-size:12px;padding-inline:4px}
+  .pulseLane h3{gap:5px 8px;font-size:12px}
+  .pulseLane h3 b,.pulseLane h3 span{font-size:11px}
+  .pulseLegend small{font-size:10px}
+  .pulseLegend{font-size:11px;gap:5px 9px}
+  .pulsePlot{margin-inline:10px}
+  .pulseReading>div:first-child{min-height:22px;align-content:center}
+  .pulseReading b{font-size:12px}
+  .sampling .checkActions button{flex:1}
+}
+@container check (max-width:320px){
+  .pulseLane h3 b{flex-basis:100%}
+  .pulseLane h3 span{margin-left:auto}
+  .pulseLane{padding:9px 7px}
+  .pulseLegend{gap:5px}
+  .pulseLegend span:first-child::before{width:9px}
+  .pulseAdjust b{font-size:12px;min-width:79px}
+  .sampling .checkActions button{gap:4px;padding-inline:4px}
+}
+@media(max-height:450px){
+  dialog:has(.sampling) .dialogTitle{height:42px}
+  .sampling{gap:8px;padding:10px}
+  .pulseIntro strong{font-size:14px}
+  @container check (min-width:490px){
+    .pulseControls{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+    .pulseAdjust button{height:29px;width:24px}
+    .pulseAdjust b{min-width:80px;font-size:12px}
+  }
+}

@@ -213,7 +213,7 @@ export function Instruments({
   const interruptTab = tab === 9
   const contactTab = tab === 10
   const climateTab = tab === 11
-  const climate = useGreenhouse(f, climateTab)
+  const climate = useGreenhouse(f, climateTab, environment?.initialScan)
   const scan = climate.scan
   const holds = scan && adcMarker(f, scan.light, 0.02)
   const matchingHolds = scan && holds && adcMarker(f, scan.heat, holds.scale)

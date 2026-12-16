@@ -98,6 +98,7 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 
 const Code = lazy(() => import('./Code'))
+const Sampling = lazy(() => import('./Sampling'))
 const tools = [
   ['select', 'Select', MousePointer2],
   ['pan', 'Pan', Hand],
@@ -158,6 +159,7 @@ const firstLab = Math.max(
 type Popup =
   | 'notebook'
   | 'check'
+  | 'timing'
   | 'project'
   | 'settings'
   | 'migration'
@@ -309,6 +311,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const projectFile = useRef<HTMLInputElement>(null)
   const [record, Record] = useState<Recording | undefined>(initial?.recording)
   const [trial, setTrial] = useState<LampTrial>()
+  const [initialScan, focusScan] = useState<number>()
   useEffect(() => {
     const tutorial = tab === 10 || tab === 11
     if (!trial && !focus && !tutorial) return
@@ -390,6 +393,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     F(emptyFrame)
     chooseIssue('')
     setTrial(undefined)
+    focusScan(undefined)
     Progress(0)
     Epoch((x) => x + 1)
   }
@@ -1263,7 +1267,11 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         checkCircuit={checkCircuit}
         replays={() => P('notebook')}
-        environment={key === 'greenhouse' && c.board === 'uno' ? { set, contact } : undefined}
+        environment={
+          key === 'greenhouse' && c.board === 'uno'
+            ? { set, contact, timing: () => P('timing'), initialScan }
+            : undefined
+        }
         contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
         probe={([positive, negative], branch, current = false) => {
           View('Bench')
@@ -1415,6 +1423,25 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
                 : undefined
             }
           />
+        </Modal>
+      )}
+      {popup === 'timing' && (
+        <Modal wide close={close} title="Sensor timing">
+          <Suspense fallback={<p className="modalBody">Opening timing experiment…</p>}>
+            <Sampling
+              c={c}
+              inputs={f.inputs}
+              lesson={num}
+              replay={(build, circuit, run, title) => {
+                load('greenhouse', num, circuit)
+                Name(title)
+                Program(build)
+                Draft(build.source)
+                focusScan(run.scans[3].tick)
+                playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
+              }}
+            />
+          </Suspense>
         </Modal>
       )}
       {popup === 'check' && (

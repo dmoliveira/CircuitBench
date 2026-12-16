@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Activity, ChevronLeft, ChevronRight, Cpu, FileDown } from 'lucide-react'
 import type { Conversion } from '../../packages/board-uno/adc'
 import type { Frame } from '../../packages/runtime'
-import { adcCsv, conversion } from '../../packages/instruments/adc'
+import { adcCsv, conversion, holdTrace } from '../../packages/instruments/adc'
 import { download } from './firmware'
 
 type Props = {
@@ -71,7 +71,7 @@ export function Adc({ f, selected, choose, mark, expanded }: Props) {
         <>
           <div className="adcPanels">
             <CodeWord s={sample} />
-            <Timing s={sample} mark={mark} paused={!!f.paused} />
+            <Timing s={sample} mark={mark} f={f} />
           </div>
           {expanded && sample.voltage !== null && <Transfer s={sample} />}
         </>
@@ -128,10 +128,15 @@ function CodeWord({ s }: { s: Conversion }) {
   )
 }
 
-function Timing({ s, mark, paused }: { s: Conversion; mark: Props['mark']; paused: boolean }) {
+function Timing({ s, mark, f }: { s: Conversion; mark: Props['mark']; f: Frame }) {
   const stamps = [s.request, s.cycle, s.ready]
   const unit = s.ready >= 160000 ? 'ms' : 'µs'
-  const reason = !paused ? 'Pause to mark the sample' : 'Matching trace unavailable'
+  const changed = !mark && f.paused && holdTrace(f, s) === 'changed'
+  const reason = !f.paused
+    ? 'Pause to mark the sample'
+    : changed
+      ? 'Voltage changed on the hold tick. Scope shows the last state.'
+      : 'Matching trace unavailable'
   return (
     <div className="adcTiming">
       <div className="adcConfig">
@@ -165,7 +170,9 @@ function Timing({ s, mark, paused }: { s: Conversion; mark: Props['mark']; pause
         >
           Hold → ready
         </button>
-        {!mark && <small>{paused ? 'Trace unavailable' : 'Pause first'}</small>}
+        {!mark && (
+          <small>{changed ? 'Changed at hold' : f.paused ? 'Trace unavailable' : 'Pause first'}</small>
+        )}
       </div>
     </div>
   )

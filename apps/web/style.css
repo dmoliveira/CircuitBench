@@ -607,6 +607,7 @@ main.expanded .spiData{gap:9px}
 .climateInstrument button[aria-pressed=true],.climateHolds button:last-child,.climateHead button:first-child{color:var(--mint);background:#243d39}
 .climateHead,.scanStrip,.climateDetail{display:flex;align-items:center;gap:7px}
 .climateHead select{min-width:0;font:500 12px var(--mono)}
+.climateHead button:nth-child(2){color:#d9c9ff;background:#3b334c}
 .climateHead small{margin-left:auto;color:var(--muted)}
 .scanStrip{gap:4px;overflow-x:auto;position:relative;scrollbar-width:none}
 .scanStrip button{flex:1;min-width:37px;height:34px;color:#d8e0e0;background:#293237;border:1px solid transparent;gap:3px;padding:4px;border-radius:5px}
@@ -659,14 +660,16 @@ main.expanded .spiData{gap:9px}
   .scanStrip button{gap:2px;min-width:33px}
   .scanStrip b{margin-left:2px}
 }
+@container climate (max-width:460px){
+  .climateHead button span{display:none}
+  .climateHead{gap:2px}
+  .climateHead select,.climateHead button{padding-inline:4px}
+}
 @container climate (max-width:410px){
   .climateNow>div>button{gap:1px}
   .climateNow .climateReturn span{display:none}
   .climateNow .climateReturn{flex:.9}
   .climateNow>div>div button{padding-inline:3px}
-  .climateHead button span{display:none}
-  .climateHead{gap:2px}
-  .climateHead select,.climateHead button{padding-inline:4px}
   .climateHolds button:not(:last-child){gap:3px;grid-template-columns:auto 1fr 30px auto}
   .climateHolds b,.climateGlass b{font-size:12px}
   .climateGlass b{margin-left:1px}
@@ -674,6 +677,7 @@ main.expanded .spiData{gap:9px}
   .climateHead select{font-size:11px}
 }
 @container climate (max-width:330px){
+  .climateHead button:nth-child(2) svg{display:none}
   .climateSet svg{display:none}
   .climateNow>div b{margin:auto}
 }
