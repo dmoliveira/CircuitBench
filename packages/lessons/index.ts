@@ -352,6 +352,11 @@ export const lessons: Lesson[] = [
   {
     key: 'driver',
     name: 'Measure a GPIO driver',
+    figure: {
+      image: 'driver.webp',
+      caption:
+        'Swapping the two CH1 leads changes 2.899 V to −2.899 V. R1 still carries 2.899 mA from D8. With the original leads, 470 Ω, 1 kΩ and 2 kΩ give 25.08, 24.84 and 25.10 Ω from the displayed digits, but 25.00 Ω from the full trace.',
+    },
     level: 'Advanced',
     question: 'Why does a high output fall short of 5 V?',
     predict: 'Which lead on R1 will be at a higher voltage? Will swapping the leads change the current?',

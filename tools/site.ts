@@ -618,13 +618,75 @@ if not measurements:
 switch_codes()
 switch_codes(r1=10000)`,
   ),
-  `# Measure the output resistance using two voltage drops, then repeat
-# with the precision of the scope cursor display.
-for r1 in (1000,2000):
+  `# Lab 19 · Probe direction and the limits of a three-decimal display
+import json, math, pathlib
+
+def display_estimate(r1, a, b):
+    x, y = abs(round(a, 3)), abs(round(b, 3))
+    if not x or not y:
+        print("  A drop rounds to zero. Change the load to resolve it.")
+        return
+    # Each displayed voltage has a half-digit uncertainty. Hold R1 fixed.
+    half = 0.0005
+    low = r1 * (y - half) / (x + half)
+    high = r1 * (y + half) / (x - half)
+    print(f"  Scope digits: {r1*y/x:.2f} Ω · rounding alone permits {low:.3f} to {high:.3f} Ω")
+
+print("Prediction: 5 V driver, 25 Ω output, red knee 2 V and slope 10 Ω")
+for r1 in (470, 1000, 2000):
     amps = (5-2)/(r1+25+10)
     ch1, ch2 = amps*r1, amps*25
     print(f"R1 {r1} Ω: CH1 {ch1:.3f} V, CH2 {ch2:.3f} V")
-    print(f"Driver: {r1*ch2/ch1:.2f} Ω full precision, {r1*round(ch2,3)/round(ch1,3):.2f} Ω rounded")`,
+    display_estimate(r1, ch1, ch2)
+
+def inspect_driver(path):
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    probes = trace.get("scope", {}).get("probes", [])
+    order = [(p["pin"], p.get("reference")) for p in probes]
+    starter = [("b15", "b21"), ("5V", "D8")]
+    if (trace.get("board") != "uno" or trace.get("clockHz") != 16000000 or len(order) != 2
+            or any(set(pair) != set(default) for pair, default in zip(order, starter))):
+        print(path, "· use Lab 19 with the starter scope terminals, in either direction.")
+        return
+    # The guide reads the state held at the end, not an earlier cursor.
+    # Several edits can share that tick. The last row wins.
+    if not trace["signals"]:
+        print(path, "· no recorded signals. Step and export again.")
+        return
+    row = trace["signals"][-1]
+    v = row["values"]
+    tick = int(trace["endPs"]) // 62500
+    print(f"\\n{path} · end tick {tick}, last change at {int(row['tPs'])//62500}")
+    if any(v.get(k) is None for k in ("b15", "b21", "D8", "5V", "R1", "I:D8")):
+        print("  Missing or floating terminal. Check the starter circuit.")
+        return
+    a, b = [v[pin] - v[ref] for pin, ref in order]
+    for (pin, ref), drop in zip(order, (a, b)):
+        print(f"  {pin} − {ref}: {0 if abs(drop)<1e-12 else drop:.9f} V")
+    # I:D8 points into the chip. Check independently that R1 carries the load.
+    supplied = -v["I:D8"]
+    if row["bits"].get("D8") != 1 or supplied <= 1e-12:
+        print("  Need a high D8 supplying current. Check DS1.1 and the return.")
+        return
+    if (not math.isclose(v["b15"], v["D8"], abs_tol=1e-12)
+            or not math.isclose(abs(v["R1"]), supplied, abs_tol=1e-12)
+            or v["b15"] <= v["b21"] or v["5V"] <= v["D8"]):
+        print("  Check the R1 wiring and any extra loads on D8.")
+        return
+    r = (v["b15"] - v["b21"]) / abs(v["R1"])
+    flips = sum(pair != default for pair, default in zip(order, starter))
+    signed = r*b/a
+    print(f"  R1 ≈ {r:.3f} Ω · {supplied*1000:.6f} mA supplied · R1 × CH2 / CH1 = {signed:+.6f} Ω")
+    print(f"  Reversed pairs: {flips} · corrected result: {(-1)**flips * signed:.6f} Ω")
+    display_estimate(r, a, b)
+
+trials = ("normal", "swap1", "both", "swap2", "2000", "470", "low", "open")
+files = [pathlib.Path(f"driver-{name}.json") for name in trials]
+for path in files:
+    if path.is_file():
+        inspect_driver(path)
+if not any(path.is_file() for path in files):
+    print("Optional: put driver-normal.json and driver-swap1.json beside this notebook.")`,
   `# Each powered divider has a Thevenin voltage and series resistance.
 # With power off, the rails are separate floating conductors.
 def parallel(*resistors):
@@ -1053,6 +1115,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'mixer'
           ? `\n\n**Check your data:** Close all three switches. When Serial shows \`R=1 G=1 B=1\`, pause and choose **Export trace JSON**. Save it as \`rgb-7.json\`. In Schematic remove W10 and export again as \`rgb-open.json\`. Compare the final states at the same tick. For other combinations, name each trace \`rgb-N.json\`: add 1 for DS1.1 closed, 2 for DS1.2 and 4 for S1. The filename labels a trial; only the trace supplies measurements.`
+          : '') +
+        (l.key === 'driver'
+          ? `\n\n**Check your data:** With DS1.1 closed, D8 high and the original scope leads, save **Export trace JSON** as \`driver-normal.json\`. Stay paused and swap only CH1. Export \`driver-swap1.json\`. Reset the leads and compare the other R1 presets in \`driver-470.json\` and \`driver-2000.json\`. The cell uses the final held state of each capture and the actual probe order. Does a negative ratio mean a negative resistance? Which load has the widest rounding interval?`
           : '') +
         (l.sweep
           ? `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`

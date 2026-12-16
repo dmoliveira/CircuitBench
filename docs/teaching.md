@@ -526,14 +526,26 @@ The endpoints have no measurable switching frequency. At intermediate settings a
 
 **[12 · Time constant](https://dmoliveira.github.io/CircuitBench/?lab=12)** In Guided mode press **Step 1 ms** once. The shaded four milliseconds are still unobserved. Focus the grid and press **End** to see 3.151 V at A0. **Home → Enter → End** places two cursors, giving Δt and the signed change in voltage. Arrow keys move the latest cursor; hold Shift for one clock tick. The mouse snaps near grid lines and the selected signal's digital edges; hold Alt to bypass snapping.
 
-**[19 · Output resistance](https://dmoliveira.github.io/CircuitBench/?lab=19)** Run with only DS1.1 closed. Pause, then press End on the grid. The amber channel measures b15 − b21 across R1. Blue measures 5V − D8 across the modelled output resistance. Compute `Rout = R1 × CH2 / CH1`. Now replace 1 kΩ with 2 kΩ and repeat.
+## GPIO driver practical
 
-| R1 | CH1 | CH2 | Estimate from the display | From the full trace |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 kΩ | 2.899 V | 0.072 V | 24.84 Ω | 25.00 Ω |
-| 2 kΩ | 2.948 V | 0.037 V | 25.10 Ω | 25.00 Ω |
+**[Lab 19 · Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19)** · Allow ten minutes. Keep the starter wiring. Ask which end of R1 will be at the higher potential, and whether swapping probes will change the brightness of the red LED.
 
-Have students reverse the CH1 probes, then export a JSON capture. Place `circuitbench.json` beside the [Jupyter notebook](CircuitBench.ipynb) and execute its last cell. Discuss sign convention, finite displayed resolution, and why a fixed 25 Ω model cannot characterise a physical output pin over its operating range.
+1. **Find a useful measurement.** Leave DS1.1 open and **Step 1 ms**. CH1 reads 0 V, CH2 reads 5 V. D8 is low and no current flows through R1. Why can't we divide those readings to find the high-side output resistance?
+2. **Follow the leads.** Close only **DS1.1** and step again. In the guide tap **CH1**. The red tip is at b15 (4.92754 V to ground), black at b21 (2.02899 V). Subtract to get 2.899 V. Tap **CH2** to see the smaller drop from the 5 V rail to D8. On a phone reopen the guide after each close-up. On a keyboard, focus the scope grid and press **End** to inspect the same instant.
+3. **Test the prediction.** Choose **Log driver**, then **Swap CH1 leads**. Open **Why does the sign change?** The display now subtracts 4.92754 V from 2.02899 V. The current remains **2.899 mA** towards the LED. Reversing just one pair negates the raw ratio. Reversing both restores its sign. Use **Reset leads** to follow the suggested terminals again.
+4. **Measure the effect of rounding.** With the original leads `I = CH1 / R1`, so `Rout = CH2 / I`. Select **470 Ω** and **2 kΩ** in turn. Compare readings while paused. Each substitution is one Undo step. For a hand-in, use **Lab notebook → One-page result → Capture A**, go back, change one variable and **Capture B**. Explain the result before exporting.
+
+![The same resistor marked in both directions and three measurements with the original leads.](images/driver.webp)
+
+| R1 | CH1 | CH2 | Display estimate | Full trace | Bounds from rounding alone |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 470 Ω | 2.792 V | 0.149 V | 25.08 Ω | 25.00 Ω | 24.994–25.171 Ω |
+| 1 kΩ | 2.899 V | 0.072 V | 24.84 Ω | 25.00 Ω | 24.659–25.013 Ω |
+| 2 kΩ | 2.948 V | 0.037 V | 25.10 Ω | 25.00 Ω | 24.758–25.445 Ω |
+
+**Instructor key.** Each voltage can differ from its display by up to 0.0005 V. For the lower bound, decrease the numerator and increase the denominator by that amount; reverse for the upper bound. At 2 kΩ the smaller current makes CH2 only 37 mV. The same half-digit error is a larger fraction of that drop, so the interval is widest, even though this point estimate is closer to 25 Ω than the 1 kΩ result. These bounds assume exact R1. A physical pin's output resistance also varies with operating conditions.
+
+**Check the raw data.** At 1 kΩ export trace JSON as `driver-normal.json` and, after swapping only CH1, `driver-swap1.json`. Reset the leads and save `driver-470.json` and `driver-2000.json` at the other loads. Run the [Lab 19 Python cell](CircuitBench.ipynb) beside the files. It uses the final held state and actual probe order. For a fault case, disconnect W10 in **Schematic**. D8 is now high at 5 V but lacks a return path. Save `driver-open.json` and explain why the estimate disappears.
 
 ## Filter practical
 

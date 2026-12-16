@@ -203,6 +203,14 @@ The [CB8](../packages/electrical/cb8.ts) is a CircuitBench teaching IC. In [lab 
 * **Running or paused.** DC voltage is the instantaneous red potential minus black. An unreferenced terminal reads **Floating**. The ideal current probe reads an existing branch with positive current in the indicated direction, including individual RGB dies, switch contacts and GPIO drivers. Reversing the arrow negates the reading. No series resistance or burden voltage is inserted. Removed branches are labelled separately from zero current.
 * **Recording.** The worksheet logs displayed values with units, direction and simulation time, or a power-off label. Cursor observations include A/B times and the interval for two cursors. `Not recorded` is outside available samples; `Z` and `X` are observations. Display rounding and automatic prefixes do not imply physical precision. Use the JSON trace for unrounded values.
 
+## GPIO output resistance
+
+[Lab 19](https://dmoliveira.github.io/CircuitBench/?lab=19) measures two signed drops in the same held scope state. The original CH1 is `V(D8) − V(load)` across R1 and CH2 is `V(5V) − V(D8)`. With D8 driving high and the same current in both elements, `Rout = R1 × CH2 / CH1`. The [estimate](../packages/lessons/driver.ts) uses the actual resistance and voltages. It checks terminal order against the compiled nets, correcting the sign when exactly one pair is reversed. The marked leads, scope, notes and results retain the learner's polarity.
+
+The inferred current from D8 must be positive, at least 1 pA, and agree with `−I:D8` within 1 pA. A low or undriven output, open return, different current through a parallel path, incompatible probes or missing sample prevents the estimate. A changed input needs another step. A resistor edit instead solves immediately at the paused tick. The guide uses the final recorded state held at the observation tick, independently of earlier scope cursors.
+
+**Scope digits** uses the displayed millivolt readings. If either rounds to zero the ratio is unresolved. **Full precision** divides before rounding to hundredths of an ohm. A displayed zero has no sign; the JSON retains solver residuals. The [workbook](CircuitBench.ipynb) uses the starter terminals in either order, infers R1 from its recorded current and drop, then bounds the ratio for a half-digit change in either voltage. This is a check of the simulator's fixed-resistance driver model.
+
 ## Serial monitor
 
 * **Host input.** The Uno adapter encodes the input and chosen ending as UTF-8. Send requires RX enabled. The 4,096-byte pending limit includes the byte currently entering the emulated receiver. A packet fits in full or is rejected. Pausing freezes delivery; Run and Step advance it. A queued byte is not proof that the sketch read it. RX buffer handling and the [overlapping interrupt regression](../evidence/#cycle-10--serial-byte-integrity) are specific to AVR8js 0.21.1.

@@ -204,7 +204,15 @@ Close **DS1.2** too. Pause when Serial says `R=1 G=1 B=1`. Capture A in **Notebo
 
 Run the [Arduino PWM dimmer](https://dmoliveira.github.io/CircuitBench/?lab=11) at the default 50% dial setting. Pause and tap **High** beneath the trace. Clear the cursors with **×**, then tap **T**. Dividing **1.024 ms** by **2.040 ms** gives **50.2%**. Can you explain the extra 0.2 percentage points? [Compare three emulators on the same sketch](evidence/#cycle-14--timer1-pwm).
 
-Try [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19) to estimate the output resistance from two voltage drops. Export the scope JSON and open it in the [Python notebook](docs/CircuitBench.ipynb) to see how rounding changes the answer. [Teaching notes and answers](docs/teaching.md#oscilloscope-practical).
+## 🔴 Which way does the current flow?
+
+In [Measure a GPIO driver](https://dmoliveira.github.io/CircuitBench/?lab=19), close **DS1.1** and **Step 1 ms**. Tap **CH1** to find both ends of R1 on the breadboard. Predict what will happen to the red LED, then **Swap CH1 leads**. The voltage changes sign. Does the current?
+
+[![Lab 19: swapping the marked probes changes CH1 from +2.899 V to −2.899 V at the same 2.899 mA. Three loads give the same 25 Ω driver estimate before rounding.](docs/images/driver.webp)](https://dmoliveira.github.io/CircuitBench/?lab=19#notebook)
+
+Choose **Reset leads → Log driver**. Try **470 Ω** and **2 kΩ**. Which gives you a better measurement of the small voltage drop between 5V and D8? Compare the **Scope digits** and **Full precision** columns, then calculate the range allowed by rounding in the [Python notebook](docs/CircuitBench.ipynb).
+
+[Instructor key](docs/teaching.md#gpio-driver-practical) · [Polarity and current conventions](docs/models.md#gpio-output-resistance) · [ngspice comparison](evidence/#cycle-38--gpio-output-resistance)
 
 ## 〰️ Turn PWM into a smoother voltage
 

@@ -669,6 +669,24 @@ The [first workbook deployment](https://github.com/dmoliveira/CircuitBench/actio
 
 All 140 unit tests passed. The local browser suite passed 131/134 on the first run; three five-second assertions (catalogue, charging, debounce) timed out and passed on a single-worker retry. The full [Pages build and publication](https://github.com/dmoliveira/CircuitBench/actions/runs/49913743366) passed. The hosted bench, catalogue, workbook and charging SVG matched the release bytes. Hosted WebGL reproduced all five matched traces, 108/108 visible guide layouts, both result IDs and both single-page prints offline.
 
+## Cycle 38 · GPIO output resistance
+
+**[Lab 19](https://dmoliveira.github.io/CircuitBench/?lab=19) · [practical](../docs/teaching.md#gpio-driver-practical) · [marked leads](../docs/images/driver.webp).** With a production preview on port 4197, Chromium and ngspice installed, run `node tools/driver.mjs`. The [script](../tools/driver.mjs) disconnects the cached bench from the network, takes one step with DS1.1 open, closes it and takes one more step. At tick **32,001** it exports all four lead orientations and then varies R1. Switching leads preserved every signal sample. The last signal change with the original load was at tick **16,332**. Both load edits produced new states at tick **32,001**.
+
+| R1 | CH1 (V) | CH2 (V) | Supplied (mA) | From scope digits (Ω) | Before rounding (Ω) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 470 Ω | 2.792079 | 0.148515 | 5.940594 | 25.08 | 25.00 |
+| 1 kΩ | 2.898551 | 0.072464 | 2.898551 | 24.84 | 25.00 |
+| 2 kΩ | 2.948403 | 0.036855 | 1.474201 | 25.10 | 25.00 |
+
+**Reference check.** A separate ngspice 47 deck models the high-side driver and conducting red die. Maximum absolute differences were below **1.78 × 10⁻¹⁵ V** across nine voltages and **3.60 × 10⁻¹⁷ A** across nine currents. `I:D8` has the opposite sign to the supplied current. The [unit checks](../tests/driver.test.ts) also recover a synthetic 50 Ω case and reject a second load on D8. A 1 MΩ load gives an unresolved three-decimal estimate. At low D8 and with W10 removed, the guide withholds the ratio.
+
+**Workbook.** Run the [notebook](../docs/CircuitBench.ipynb) beside the eight `build/driver/driver-*.json` files. Six conducting cases recovered 25.000000 Ω; reversing exactly one pair gave a raw ratio of −25 Ω in two cases. All three rounding intervals contained 25 Ω. The two dark cases and six variants (other board, empty capture, wrong probe, floating socket, extra load and missing branch) produced no estimate. All 90 cells validated. All 30 Python cells executed with and without the exports. All 24 lesson images decoded offline. The [polarity search](https://dmoliveira.github.io/CircuitBench/notebook/?q=polarity) returned only Lab 19 at 320 px. The WebP download matched its 124,710 source bytes.
+
+**Browser checks.** In WebGL and lightweight graphics, nine exports matched `bc7ea63` by SHA-256, including `26685de204f97be073da1ab31d4414ee69c7fa53651aeadbb363a49d3e0193e6` at 1 kΩ. Logging preserved the trace. Across 18 sizes the controls fit **72/72** layouts (off and both leads reversed, two contrast settings); marked pairs cleared the toolbars in **36/36**, up from 68/72 and 35/36 in the first prototype. The [regression suite](../e2e/driver.pw.ts) covers keyboard and touch, manual probe changes, delayed edits, stale code, Undo/Redo, an open return and offline recovery.
+
+**One-page results.** Starting with DS1.1 closed, both captures used tick **16,001**. A measured +2.899 V across 1 kΩ; B measured −2.792 V with 470 Ω and CH1 reversed. The results matched the exported `.cbench` circuit IDs `24905d01a995` / `3865f7af5562` and the trace's `ColourMixer.hex` digest across an offline reload. Both capture buttons fit 18/18 sizes in each renderer. With maximum-length responses the preview and downloaded HTML printed on one Letter and one A4 page respectively. The HTML made no network requests.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
