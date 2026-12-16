@@ -665,7 +665,9 @@ The [first workbook deployment](https://github.com/dmoliveira/CircuitBench/actio
 
 **Regressions.** [Browser checks](../e2e/charging.pw.ts) exercised a delayed edit, Undo/Redo, stale code, missing wiring and history, keyboard operation, touch and offline recovery. Five matched pre-change JSON exports retained their SHA-256 digests in both renderers, including `4b7c5ead02a6ee9953671d5678eae17f72d8ad2849d3be546979155fcf1bdd4b` at 1 ms. Logging left the traces byte-identical. At 18 viewport sizes and two contrast settings the presets, readout and actions fit **108/108** layouts per renderer (off, at τ and after crossing). The A/B result at ticks 16,000 and 112,000 retained circuit IDs `f83d8b22da6a` and `7f83211eb5d3` across offline reload, with the same sketch digest. Both capture actions fit at 18/18 sizes. Maximum-length responses printed on one Letter and one A4 page; the standalone HTML made zero requests.
 
-**Startup.** Compared with the divider release, `node --import tsx tools/startup.mjs --2d` retained all 29 one-step trace digests and 614,071 bytes. Cold JS and sketch cost increased by 422 / 426 gzip bytes in Labs 01 / 29 in the measurement build. Neither fetched the RC guide.
+**Release `bc7ea63`.** Compared with the divider release, `node --import tsx tools/startup.mjs --2d` retained all 29 one-step trace digests and 614,071 bytes. Cold JS and sketch cost increased by 426 / 427 gzip bytes in Labs 01 / 29. Neither fetched the RC guide. Recovery from an interrupted upgrade used 50/136 requests and 272,990/3,453,504 gzip bytes.
+
+All 140 unit tests passed. The local browser suite passed 131/134 on the first run; three five-second assertions (catalogue, charging, debounce) timed out and passed on a single-worker retry. The full [Pages build and publication](https://github.com/dmoliveira/CircuitBench/actions/runs/49913743366) passed. The hosted bench, catalogue, workbook and charging SVG matched the release bytes. Hosted WebGL reproduced all five matched traces, 108/108 visible guide layouts, both result IDs and both single-page prints offline.
 
 ## Native C3 investigation
 
