@@ -141,6 +141,7 @@ function frameView(c: Circuit, name = 'Top view') {
 const narrow = () => innerWidth < 1000
 function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === key)
+  if (key === 'greenhouse' && board === 'uno') return 11
   if (lesson?.contacts && board === 'uno') return 10
   if (lesson?.interrupts && board === 'uno') return 9
   if (lesson?.quadrature) return 8
@@ -309,12 +310,13 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   const [record, Record] = useState<Recording | undefined>(initial?.recording)
   const [trial, setTrial] = useState<LampTrial>()
   useEffect(() => {
-    if (!trial && !focus && tab !== 10) return
+    const tutorial = tab === 10 || tab === 11
+    if (!trial && !focus && !tutorial) return
     const short = matchMedia('(max-height:600px)')
     const rotate = () => {
-      if (short.matches && (tab === 3 || tab === 4 || tab === 10)) Big(true)
+      if (short.matches && (tab === 3 || tab === 4 || tutorial)) Big(true)
     }
-    if (tab === 10) rotate()
+    if (tutorial) rotate()
     short.addEventListener('change', rotate)
     return () => short.removeEventListener('change', rotate)
   }, [trial, focus, tab])
@@ -810,7 +812,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button',
           ))
       )
         return
@@ -1261,6 +1263,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         checkCircuit={checkCircuit}
         replays={() => P('notebook')}
+        environment={key === 'greenhouse' && c.board === 'uno' ? { set, contact } : undefined}
         contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
         probe={([positive, negative], branch, current = false) => {
           View('Bench')

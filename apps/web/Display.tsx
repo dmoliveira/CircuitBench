@@ -119,19 +119,25 @@ export function SegmentMap({
   )
 }
 
+export function SegmentLens({ active }: { active: string[] }) {
+  return (
+    <svg viewBox="-6.2 -7.9 12.4 15.8" aria-hidden="true">
+      {lens.map((bar, i) => (
+        <polygon
+          key={i}
+          points={bar.map((pair) => pair.join(',')).join(' ')}
+          fill={active.includes(segments7[i]) ? '#ff563a' : '#492c2a'}
+        />
+      ))}
+    </svg>
+  )
+}
+
 export function DisplayFace({ part, frame }: { part: Part; frame: Frame }) {
   const { active, name } = displayReading(part, frame.reading)
   return (
     <span className="displayFace">
-      <svg viewBox="-6.2 -7.9 12.4 15.8" aria-hidden="true">
-        {lens.map((bar, i) => (
-          <polygon
-            key={i}
-            points={bar.map((pair) => pair.join(',')).join(' ')}
-            fill={active.includes(segments7[i]) ? '#ff563a' : '#492c2a'}
-          />
-        ))}
-      </svg>
+      <SegmentLens active={active} />
       <span>
         {part.id} · {part.kind === 'digitCA' ? 'Common anode' : 'Common cathode'}
         <strong>{frame.cycle ? `Measured ${name}` : 'Power off'}</strong>

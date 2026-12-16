@@ -1,5 +1,12 @@
 import { type Example } from '../topology/examples'
-import { type Classroom, busyClass, contactClass, displayClass, lampClass } from './classroom'
+import {
+  type Classroom,
+  busyClass,
+  contactClass,
+  displayClass,
+  greenhouseClass,
+  lampClass,
+} from './classroom'
 export type Lesson = {
   key: Example
   name: string
@@ -489,6 +496,29 @@ export const lessons: Lesson[] = [
       ],
       logic: ['D10', 'D11', 'D12', 'D8', 'D9', 'D4'],
       msPerDiv: 5,
+      channel: 0,
+    },
+  },
+  {
+    key: 'greenhouse',
+    name: 'Greenhouse dashboard',
+    level: 'Advanced',
+    classroom: greenhouseClass,
+    question: 'Can two sensors share one digit?',
+    predict:
+      'The light sensor and thermistor each feed a 10 kΩ resistor to ground. If a return opens, which way does its voltage move?',
+    test: 'Run or replay 01. Light sets the digit from 0 to 9. In 02, compare 32 °C before and after warming to 35 °C. In 04 select an E, then C and the final number. Tap A4 or A5 for the held sample.',
+    why: 'The Uno samples light on A4, then heat on A5 about every 20 ms. The point turns on around 35 °C and off around 30 °C. This memory is called hysteresis. A code near either rail gives E. The next good pair gives C for checking. A second good pair restores the number.',
+    change:
+      'In 06 select the E scan and tap Scope. Which hold caught the open switches? In 07 compare GPIO with DIS1. Measure g current and repair the missing connection.',
+    meter: { pins: ['d14', 'd16'], branch: 'DIS1G' },
+    scope: {
+      probes: [
+        ['A4', 'GND'],
+        ['A5', 'GND'],
+      ],
+      logic: ['D8', 'D5', 'A3', 'D3', 'D2', 'A2'],
+      msPerDiv: 20,
       channel: 0,
     },
   },

@@ -200,6 +200,14 @@ export function Guide(props: Props) {
             </div>
           </button>
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {l.key === 'greenhouse' && (
+            <button className="kv" onClick={open} title="Open greenhouse replay challenge">
+              DS1 · Light / heat
+              <strong>
+                Try 7 replays <ChevronRight />
+              </strong>
+            </button>
+          )}
           {l.key === 'open' && c.board === 'uno' && (
             <button className="kv" onClick={open} title="Open fault replay challenge">
               {trial?.name ?? 'LED mysteries'}

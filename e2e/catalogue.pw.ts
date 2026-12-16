@@ -15,7 +15,10 @@ test.describe('lesson discovery', () => {
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
     await context.setOffline(true)
     await page.getByLabel('Search lessons').fill('7-segment')
-    await expect(cards.getByRole('heading')).toHaveText('Seven-segment display')
+    await expect(cards.getByRole('heading')).toHaveText([
+      'Seven-segment display',
+      'Greenhouse dashboard',
+    ])
     await page.getByLabel('Search lessons').fill('RGB LED')
     await page.getByLabel('Lesson level').selectOption('Beginner')
     await expect(cards.getByRole('heading')).toHaveText('RGB colour mixer')
@@ -29,10 +32,15 @@ test.describe('lesson discovery', () => {
       'Debounced button',
       'Seven-segment display',
       'Polling vs interrupts',
+      'Greenhouse dashboard',
     ])
     await page.getByLabel('Lesson level').selectOption('Advanced')
     await page.reload()
-    await expect(cards).toHaveCount(1)
+    await expect(cards.getByRole('heading')).toHaveText([
+      'Polling vs interrupts',
+      'Greenhouse dashboard',
+    ])
+    await page.getByLabel('Search lessons').fill('interrupts')
     await expect(cards.getByRole('heading')).toHaveText('Polling vs interrupts')
     await cards.getByText('Explain the reading').tap()
     const chart = cards.locator('figure img')

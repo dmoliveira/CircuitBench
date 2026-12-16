@@ -590,6 +590,47 @@ if path.exists():
     compare_markers(intervals)
 else:
     print("Export interrupts.csv from lab 28. Try 01 Busy and 02 Quick before 04 Alias.")`,
+  `# Lab 29 · Two dividers, one display. Both switches start closed.
+import csv, math, pathlib
+
+def predict_greenhouse(lux, celsius):
+    light = 10000 * (lux / 10)**-0.7
+    heat = 10000 * math.exp(3950 * (1/(celsius+273.15) - 1/298.15))
+    # Lower arm: 10 kΩ resistor plus the 0.1 Ω DIP contact.
+    return [int(1024 * 10000.1 / (r + 10000.1)) for r in (light, heat)]
+
+for temp in [25, 32, 35, 32, 30]:
+    a4, a5 = predict_greenhouse(500, temp)
+    print(f"500 lx, {temp} °C → A4 {a4}, A5 {a5}")
+
+# Compare high GPIO pins with light from conducting segments, at D8.
+def greenhouse_scans(rows):
+    bars = ['a','b','c','d','e','f','g','dp']
+    if rows and any(int(rows[0][k]) for k in ('clipped','rewired','skipped')):
+        print("Only retained scans shown. Check missing markers or edits.")
+    for row in rows:
+        stamp = int(row['d8_tick'])
+        light, heat = int(row['a4_tick']), int(row['a5_tick'])
+        assert light < heat < stamp
+        def describe(pin):
+            if int(row[pin+'_fallback']):
+                return 'floating (fallback ' + row[pin+'_code'] + ')'
+            return row[pin+'_code']
+        delay = (heat - light) / 16
+        print(f"{stamp/16000:.4f} ms · {delay:g} µs between holds · A4 {describe('a4')} · A5 {describe('a5')}")
+        if not row['high_mask'] or not row['lit_mask']:
+            print("  Missing pin or display reading")
+            continue
+        high, lit = int(row['high_mask']), int(row['lit_mask'])
+        different = [name for i,name in enumerate(bars) if (high ^ lit) & (1<<i)]
+        print(f"  GPIO {high:02X}, DIS1 {lit:02X}, {1000*float(row['display_A']):.3f} mA · check:", different)
+
+path = pathlib.Path('greenhouse.csv')
+if path.exists():
+    with path.open(newline='') as file:
+        greenhouse_scans(list(csv.DictReader(file)))
+else:
+    print("Export greenhouse.csv. Try 04 and 07. Which GPIO levels disagree with the display?")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [

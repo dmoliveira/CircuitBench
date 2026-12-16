@@ -599,6 +599,95 @@ main.expanded .spiData{gap:9px}
     .spiInstrument{padding:5px 8px;gap:4px}
   }
 }
+.climateInstrument{container:climate/inline-size;flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:7px;padding:8px 16px 10px;color:#c3d1d2;font-size:12px}
+.climateInstrument>*{width:min(100%,1100px);flex:none}
+.climateInstrument button,.climateInstrument select{font-size:12px;min-height:29px;color:#d1dcdd;padding:4px 7px;gap:5px}
+.climateInstrument svg{width:15px;height:15px}
+.climateInstrument b{font:500 13px var(--mono)}
+.climateInstrument button[aria-pressed=true],.climateHolds button:last-child,.climateHead button:first-child{color:var(--mint);background:#243d39}
+.climateHead,.scanStrip,.climateDetail{display:flex;align-items:center;gap:7px}
+.climateHead select{min-width:0;font:500 12px var(--mono)}
+.climateHead small{margin-left:auto;color:var(--muted)}
+.scanStrip{gap:4px;overflow-x:auto;position:relative;scrollbar-width:none}
+.scanStrip button{flex:1;min-width:37px;height:34px;color:#d8e0e0;background:#293237;border:1px solid transparent;gap:3px;padding:4px;border-radius:5px}
+.scanStrip button[aria-pressed=true]{border-color:#6dbca6}
+.scanStrip button:focus-visible{outline-offset:-3px}
+.scanStrip i{width:5px;border-radius:1px;align-self:flex-end;margin-bottom:2px}
+.scanStrip b{margin-left:5px;font-size:14px}
+.scanStrip button.mismatch,.climateGlass .mismatch,.scanGap{color:var(--gold)}
+.climatePanels{display:grid;grid-template-columns:1.45fr 1fr .88fr;gap:9px}
+.climatePanels>div{display:flex;justify-content:center;flex-direction:column;gap:4px;min-width:0;background:#141b1e;border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+.climateNow>div,.climateNow>div>div{display:flex;align-items:center;gap:3px}
+.climateNow .climateReturn{flex:1.35;justify-content:space-around;color:#ffb46d;background:#402e23}
+.climateNow .climateReturn[aria-checked=true]{color:var(--mint);background:#243d39}
+.climateNow .climateSet{flex:1;padding-inline:2px}
+.climateNow>div b{margin-left:auto}
+.climateNow>div>div{flex:2.75}
+.climateNow>div>div button{flex:1;padding-inline:5px;background:#252e33;font:500 12px var(--mono)}
+.climateHolds button:not(:last-child){display:grid;grid-template-columns:auto 1fr 36px auto;text-align:right;font:500 13px var(--mono);gap:12px}
+.climateHolds b:last-of-type{color:#fff}
+.climateHolds button:last-child{font:500 12px var(--mono)}
+.climatePanels .climateGlass{align-items:center;gap:2px}
+.climateGlass button{gap:12px;padding:0 2px;text-align:left;line-height:1.65;color:var(--muted)}
+.climateGlass button svg{height:49px;width:38px;background:#210e10;border-radius:5px;padding:3px}
+.climateGlass b{color:white;margin-left:5px}
+.climateGlass strong{font-weight:550;color:var(--mint);text-align:center}
+.climateGlass small{font:500 11px var(--mono)}
+.climatePanels .climateIntro{grid-column:span 2;padding:12px 18px}
+.climateIntro strong{color:var(--mint);font-size:14px;font-weight:600}
+.climateDetail{padding:9px 10px;gap:6px 18px;flex-wrap:wrap;background:#202b2d;border-radius:8px}
+.climateDetail span{font:500 12px var(--mono);color:var(--mint)}
+.climateDetail p,.climateIntro p{font-size:12px;line-height:1.45}
+@container climate (max-width:940px){
+  .climateNow>div>button{gap:2px;padding-inline:2px}
+  .climateNow .climateReturn span{display:none}
+  .climatePanels{gap:5px}
+  .climatePanels>div{padding:5px}
+  .climateHolds button:not(:last-child){gap:6px}
+  .climateHead small{display:none}
+}
+@container climate (max-width:700px){
+  .climatePanels{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+  .climatePanels .climateNow{grid-column:span 2;padding:4px 6px}
+  .climateNow>div>button{gap:5px}
+  .climateNow .climateReturn span{display:inline}
+  .climateNow>div b{font-size:12px}
+  .climateHead select{flex:1}
+  .climateGlass button{gap:5px}
+  .climateGlass button svg{height:40px;width:30px}
+  .climateHolds button:not(:last-child){padding-inline:2px;gap:4px;font-size:12px}
+  .scanStrip button{gap:2px;min-width:33px}
+  .scanStrip b{margin-left:2px}
+}
+@container climate (max-width:410px){
+  .climateNow>div>button{gap:1px}
+  .climateNow .climateReturn span{display:none}
+  .climateNow .climateReturn{flex:.9}
+  .climateNow>div>div button{padding-inline:3px}
+  .climateHead button span{display:none}
+  .climateHead{gap:2px}
+  .climateHead select,.climateHead button{padding-inline:4px}
+  .climateHolds button:not(:last-child){gap:3px;grid-template-columns:auto 1fr 30px auto}
+  .climateHolds b,.climateGlass b{font-size:12px}
+  .climateGlass b{margin-left:1px}
+  .climateGlass strong{font-size:11px}
+  .climateHead select{font-size:11px}
+}
+@container climate (max-width:330px){
+  .climateSet svg{display:none}
+  .climateNow>div b{margin:auto}
+}
+main:has(.climateInstrument) .benchInputs .switchPad{display:none}
+@media(min-height:601px){
+  main:not(.expanded):not(.collapsed):has(.climateInstrument){--b:clamp(263px,31vh,320px)}
+  main.expanded:has(.climateInstrument){--b:max(348px,48vh)}
+  @media(max-width:740px){
+    main:not(.expanded):not(.collapsed):has(.climateInstrument){--b:clamp(333px,42vh,388px)}
+    main.expanded:has(.climateInstrument){--b:min(475px,68vh)}
+    .climateInstrument{padding:6px 8px;gap:5px}
+    .climateInstrument button,.climateInstrument select{min-height:32px}
+  }
+}
 .adcInstrument{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 18px 10px;container:adc/inline-size;color:var(--muted);font:500 11px/1.4 var(--mono)}
 .adcInstrument:not(:has(.adcTransfer)){justify-content:safe center}
 .adcInstrument button{font:500 11px 'Inter Variable',sans-serif;padding:5px 7px;gap:4px}
@@ -942,9 +1031,20 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 }
 @media(max-height:600px){main{--b:41px}.viewportBase{flex-direction:row}.zoom{position:static}.panelTabs{height:42px}.viewRow{top:6px}.viewportBase{bottom:6px}main.expanded{--b:48vh}}
 @media(max-height:600px){
-  main.expanded:has(.spiInstrument,.diagnostics){--b:41px}
-  main.expanded:has(.spiInstrument,.diagnostics) .workspace{visibility:hidden}
-  main.expanded .tray:has(.spiInstrument,.diagnostics){grid-row:2 / 4}
+  main.expanded:has(.spiInstrument,.diagnostics,.climateInstrument){--b:41px}
+  main.expanded:has(.spiInstrument,.diagnostics,.climateInstrument) .workspace{visibility:hidden}
+  main.expanded .tray:has(.spiInstrument,.diagnostics,.climateInstrument){grid-row:2 / 4}
+  .climateInstrument{gap:4px;padding:4px 8px}
+  @container climate (min-width:520px){
+    .climatePanels{grid-template-columns:1.5fr 1fr .8fr;gap:4px}
+    .climatePanels .climateNow{grid-column:auto;padding:4px;gap:5px}
+    .climateNow>div{flex-wrap:wrap;gap:1px}
+    .climateNow>div>div{flex:1 0 100%}
+    .climateNow .climateReturn span{display:inline}
+    .climateNow>div>button,.climateNow>div>div button{min-height:22px;padding-block:1px}
+    .climateGlass button{white-space:normal}
+    .climateHolds button:not(:last-child){gap:3px;padding-inline:0}
+  }
   main.expanded:has(.meter){--b:min(181px,43dvh)}
   @media(min-width:560px) and (max-height:430px){
     main.expanded:has(.meter){--b:min(147px,39dvh)}

@@ -19,6 +19,7 @@ import {
   TriangleAlert,
   Clock3,
   Waves,
+  Sprout,
 } from 'lucide-react'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import type { Frame, Trigger } from '../../packages/runtime'
@@ -52,6 +53,7 @@ import { I2c, useI2c } from './I2c'
 import { Quadrature, useQuadrature } from './Quadrature'
 import { Interrupts, useInterrupts } from './Interrupts'
 import { Debounce, useDebounce } from './Debounce'
+import { Greenhouse, useGreenhouse, type EnvironmentControls } from './Greenhouse'
 import { markers, type Method } from '../../packages/instruments/interrupts'
 import { readMeter } from './multimeter'
 import { mix } from './branches'
@@ -69,6 +71,7 @@ const tabs = [
   ['Encoder decoder', RotateCw],
   ['Interrupts', Timer],
   ['Debounce', Waves],
+  ['Greenhouse dashboard', Sprout],
 ] as const
 type Props = {
   f: Frame
@@ -82,6 +85,7 @@ type Props = {
   trial?: LampTrial
   checkCircuit?: () => void
   contacts?: boolean
+  environment?: EnvironmentControls
   setTrial: (trial: LampTrial) => void
   replays: () => void
   chooseIssue: (id: string) => void
@@ -110,6 +114,7 @@ export function Instruments({
   trial,
   checkCircuit,
   contacts,
+  environment,
   setTrial,
   replays,
   chooseIssue,
@@ -207,6 +212,25 @@ export function Instruments({
   const encoderTab = tab === 8
   const interruptTab = tab === 9
   const contactTab = tab === 10
+  const climateTab = tab === 11
+  const climate = useGreenhouse(f, climateTab)
+  const scan = climate.scan
+  const holds = scan && adcMarker(f, scan.light, 0.02)
+  const matchingHolds = scan && holds && adcMarker(f, scan.heat, holds.scale)
+  function markHolds() {
+    if (!holds || !matchingHolds) return
+    if (armed && b !== 'A5') trigger()
+    A('A4')
+    B('A5')
+    Refs(['GND', 'GND'])
+    const view = windowAt(f.cycle, holds.scale * 160000)
+    const offsets = [holds.hold, matchingHolds.hold]
+    const interval = cursorWindow(view, offsets, f.trace[0].cycle)
+    S(holds.scale)
+    setDetail(interval ? { cycle: f.cycle, window: interval } : undefined)
+    setMarks(offsets)
+    show(0)
+  }
   const contact = useDebounce(f, contactTab)
   const event = contact.edge
   const contactCursor =
@@ -311,6 +335,7 @@ export function Instruments({
   const sample = adcTab ? conversion(f, adcIndex) : undefined
   const adcCursor = sample && adcMarker(f, sample, scale, preset?.anchored)
   const loggable =
+    climateTab ||
     contactTab ||
     interruptTab ||
     adcTab ||
@@ -333,6 +358,9 @@ export function Instruments({
   function log() {
     if (diagnosis?.note) {
       logReading(diagnosis.note)
+    } else if (climateTab) {
+      if (!climate.note) return
+      logReading(climate.note)
     } else if (contactTab) {
       if (!contact.note) return
       logReading(contact.note)
@@ -369,11 +397,18 @@ export function Instruments({
     const strip = tabStrip.current
     const active = strip?.querySelector<HTMLButtonElement>('.active')
     if (!strip || !active) return
-    const x = active.getBoundingClientRect().left - strip.getBoundingClientRect().left
-    if (x < 0) strip.scrollLeft += x
-    else if (x + active.offsetWidth > strip.clientWidth)
-      strip.scrollLeft += x + active.offsetWidth - strip.clientWidth
-  }, [tab, loggable])
+    const reveal = () => {
+      const x = active.getBoundingClientRect().left - strip.getBoundingClientRect().left
+      if (x < 0) strip.scrollLeft += Math.floor(x)
+      else if (x + active.offsetWidth > strip.clientWidth)
+        strip.scrollLeft += Math.ceil(x + active.offsetWidth - strip.clientWidth)
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(strip)
+    observer.observe(active)
+    reveal()
+    return () => observer.disconnect()
+  }, [tab, loggable, groups.length])
   return (
     <section className="tray">
       <div className="trayNav">
@@ -381,7 +416,8 @@ export function Instruments({
           {tabs.map(([name, Icon], i) =>
             (i >= 5 && i <= 7 && c.board !== 'uno') ||
             (i === 9 && !interruptReplays) ||
-            (i === 10 && !contacts) ? null : (
+            (i === 10 && !contacts) ||
+            (i === 11 && !environment) ? null : (
               <button
                 key={name}
                 title={name}
@@ -417,6 +453,7 @@ export function Instruments({
                 (encoderTab && !encoder.note) ||
                 (interruptTab && !irq.note) ||
                 (contactTab && !contact.note) ||
+                (climateTab && !climate.note) ||
                 ((spiTab || i2cTab) && !bus.note)
               }
             >
@@ -604,7 +641,19 @@ export function Instruments({
               }
             />
           )}
-          {contactTab ? (
+          {climateTab && environment ? (
+            <Greenhouse
+              {...{ c, f, select, replays }}
+              {...environment}
+              state={climate}
+              expanded={big}
+              mark={matchingHolds ? markHolds : undefined}
+              adc={(event) => {
+                chooseAdc(event)
+                show(5)
+              }}
+            />
+          ) : contactTab ? (
             <Debounce
               f={f}
               state={contact}
