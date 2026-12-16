@@ -99,11 +99,9 @@ export default function ResultSheet(props: Props) {
   const blocked = unavailable(props, revision)
   const options = !blocked && readings.length < 2 && !preview ? measurements(props) : []
   const selected = options.find((item) => item.source === source) ?? options[0]
+  const sameWiring = props.filter || props.latency
   const pair =
-    !blocked &&
-    !readings.length &&
-    (props.filter?.before || otherRevision.length === 64) &&
-    pairedReadings(props)
+    !blocked && !readings.length && (sameWiring || otherRevision.length === 64) && pairedReadings(props)
   const ready = !!(prediction.trim() && readings.length && explanation.trim())
 
   function change(next: Result, removable = false) {
@@ -121,7 +119,7 @@ export default function ResultSheet(props: Props) {
     change({
       ...draft,
       readings: pair.items.map(({ reading, circuit }) =>
-        circuit === c || props.filter
+        circuit === c || sameWiring
           ? observe(reading, circuit, revision, props, build)
           : observe(reading, circuit, otherRevision, reference ?? props, build),
       ),

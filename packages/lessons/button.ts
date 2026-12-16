@@ -27,17 +27,18 @@ export function buttonLamp(c: Circuit) {
 
 // The diagram and board comparison describe two specific branches. Match
 // their electrical connections (including equivalent sockets), not part IDs.
-export function lampPath(c: Circuit, t: Topology) {
+export function lampPath(c: Circuit, t: Topology, contact: 'button' | 'toggle' = 'button') {
   if (c.parts.length !== 3 || c.wires.length !== 4) return
-  const sw = c.parts.find((p) => p.kind === 'button')
+  const sw = c.parts.find((p) => p.kind === contact)
   const led = c.parts.find((p) => p.kind === 'led')
   const resistor = c.parts.find((p) => p.kind === 'resistor')
   if (!sw || !led || !resistor) return
   const { input, output } = profiles[c.board]
+  const other = contact === 'toggle' ? 1 : 2
   const same = (a: string, b: string) => t.net(a) === t.net(b)
   if (
     new Set([output, input, 'GND', led.pins[0]].map(t.net)).size === 4 &&
-    [0, 2].some((i) => same(sw.pins[i], input) && same(sw.pins[2 - i], 'GND')) &&
+    [0, other].some((i) => same(sw.pins[i], input) && same(sw.pins[other - i], 'GND')) &&
     [0, 1].some((i) => same(resistor.pins[i], output) && same(resistor.pins[1 - i], led.pins[0])) &&
     same(led.pins[1], 'GND')
   )

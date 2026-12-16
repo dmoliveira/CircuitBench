@@ -1449,6 +1449,8 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 @media(max-width:1100px){.rightControls .dropdown,.project svg:first-child,.trayTabs button:nth-child(3) span,.trayTabs button:nth-child(5) span,.trayTabs button:nth-child(6) span{display:none}.angles span{display:none}}
 @media(max-width:999px){
   main.hasParts,main.hasGuide{--l:0px;--r:0px}
+  /* Keep short save confirmations below the open drawer, even in landscape. */
+  main.hasGuide .toast,main.hasGuide .toast:active:not(:disabled){bottom:0;width:max-content;min-height:29px;flex-wrap:nowrap;overflow-wrap:anywhere;padding:4px 10px}
   .parts,.guide{position:absolute;top:64px;bottom:32px;z-index:8;width:280px;box-shadow:0 5px 20px #0006}
   .parts{left:0}.guide{right:0}.mobileOnly{display:flex!important}
   .project span{display:none}.project svg:first-child{display:block}.project button{padding:6px}

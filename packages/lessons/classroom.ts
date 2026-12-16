@@ -42,6 +42,29 @@ export const lampClass: Classroom = {
   ],
 }
 
+// Match repeated Guided 1 ms steps. Each step stops on an instruction
+// boundary; the eleven- and twelve-step starts are seven clocks past nominal.
+export const latencyStarts = [
+  { ms: 1, cycle: 16000 },
+  { ms: 11, cycle: 176007 },
+  { ms: 12, cycle: 192007 },
+] as const
+export const latencyClass: Classroom = {
+  prompt:
+    'Close S1 for 1 ms. Does seeing UP mean the transmitter is free? Start with one replay, then use the guide to compare other start times on the same circuit.',
+  experiments: latencyStarts.map(({ ms, cycle }) => ({
+    name: `S1 at ${ms} ms`,
+    build: () => ({
+      circuit: example('latency'),
+      events: [
+        { id: 'S1', cycle, value: 1 },
+        { id: 'S1', cycle: cycle + 16000, value: 0 },
+      ],
+      end: 400000,
+    }),
+  })),
+}
+
 const switches =
   'https://github.com/dmoliveira/CircuitBench/releases/download/switches-08-09/CircuitBench-Switches'
 export const contactClass: Classroom = {

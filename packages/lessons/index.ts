@@ -7,6 +7,7 @@ import {
   displayClass,
   greenhouseClass,
   lampClass,
+  latencyClass,
 } from './classroom'
 export const labNumber = (i: number) => String(i + 1).padStart(2, '0')
 export type Lesson = {
@@ -409,6 +410,7 @@ export const lessons: Lesson[] = [
         'The UART writes D (0x44) 10.592 ms after D8 rises in the busy run. With an empty queue the delay falls to 9 µs.',
     },
     serial: true,
+    classroom: latencyClass,
     level: 'Advanced',
     question: 'Is the LED still on when the Uno writes the D in DOWN?',
     predict: 'How long do READY and UP take at 9600 baud, including both CRLF pairs?',
@@ -416,7 +418,15 @@ export const lessons: Lesson[] = [
     why: 'The sketch drives D8 before it prints. Eleven bytes are already in flight or waiting. The 1 ms flash ends before the first D of DOWN reaches the transmit register. Its timestamp describes the write, not the switch.',
     change:
       'Log the interval. Reset with S1 open. Open Serial and step 12 times before the 1 ms closure so UP finishes. Repeat the measurement and zoom to the cursors. What changed?',
-    scope: { msPerDiv: 2, anchored: true, channel: 1 },
+    scope: {
+      probes: [
+        ['D2', 'GND'],
+        ['D8', 'GND'],
+      ],
+      msPerDiv: 2,
+      anchored: true,
+      channel: 1,
+    },
   },
   {
     key: 'sample',

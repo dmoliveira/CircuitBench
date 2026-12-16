@@ -26,7 +26,7 @@ export const tones = [
 export const probeName = ({ pin, reference }: Probe) =>
   reference && reference !== 'GND' ? `${pin}−${reference}` : pin
 
-const elapsed = (cycles: number, digital = false) => {
+export const elapsed = (cycles: number, digital = false) => {
   if (cycles === 0) return '0 ms'
   if (cycles < 16) return `${cycles * 62.5} ns`
   // Preserve individual 62.5 ns ticks in short logic measurements.

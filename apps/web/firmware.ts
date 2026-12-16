@@ -39,6 +39,7 @@ export function codeMode(board: Board, compiler: boolean) {
 }
 type Name = keyof typeof manifest
 const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
+export const buttonLampHash = firstProgram.hash
 export const readA0Hash = manifest.ReadA0.hex
 export const dialHash = manifest.Dial.hex
 const loaded = new Map<Name, Program>([['ButtonLamp', firstProgram]])

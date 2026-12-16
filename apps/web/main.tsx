@@ -71,6 +71,7 @@ import {
 } from '../../packages/lessons/button'
 import { firstBuild, type BuildStep } from '../../packages/lessons/firstBuild'
 import type { DividerState } from '../../packages/lessons/divider'
+import type { LatencyHistory } from '../../packages/lessons/latency'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import { parseHex } from '../../packages/board-uno/hex'
 import { scopePairs, type ScopeSetup } from '../../packages/instruments/setup'
@@ -86,6 +87,7 @@ import type { ProbeAction } from './Diagnostics'
 import { followPart, initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
 import {
+  buttonLampHash,
   codeMode,
   dialHash,
   download,
@@ -428,6 +430,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
   const [divider, setDivider] = useState<DividerState>()
   const [filterBefore, setFilterBefore] = useState<Frame>()
+  const [latencyBefore, setLatencyBefore] = useState<LatencyHistory>()
   const [lastCheck, checked] = useState<CheckSummary>()
   const [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
@@ -546,6 +549,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     chooseAdc(undefined)
     setDivider(undefined)
     setFilterBefore(undefined)
+    setLatencyBefore(undefined)
     updateSteps((previous) => restartSteps(previous))
     Epoch((x) => x + 1)
   }
@@ -664,6 +668,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
       setFilterBefore(undefined)
+      setLatencyBefore(undefined)
       if (dividing) {
         // Snapshot the last acknowledged DC state before fitting or lifting
         // the load. Keep an unloaded reference while varying R3 alone.
@@ -1084,16 +1089,18 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   const buttons = c.parts.filter((p) => p.kind === 'button')
   function testContacts(experiment: Experiment) {
+    testPattern(experiment, buttons[0])
+  }
+  function testPattern(experiment: Experiment, button: Part, earlier?: LatencyHistory) {
     if (stale) return openCode(true)
-    const button = buttons[0]
     const { events, end } = experiment.build()
     // Release the tested switch, keep dial and latch positions, and run
     // the new input schedule on the current revision without a wiring edit.
     const current = withSettings(timeline, f.inputs)
-    const initial = button.setting
+    const initial = current.current.parts.find((p) => p.id === button.id)?.setting
       ? {
           ...current.current,
-          parts: current.current.parts.map((p) => (p === button ? { ...p, setting: 0 } : p)),
+          parts: current.current.parts.map((p) => (p.id === button.id ? { ...p, setting: 0 } : p)),
         }
       : current.current
     reset()
@@ -1101,8 +1108,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     mode('select')
     select('')
     View('Bench')
-    Tab(10)
-    if (narrow()) {
+    if (earlier) setLatencyBefore(earlier)
+    Tab(earlier ? 1 : 10)
+    if (narrow() && !earlier) {
       Side(false)
       Right(false)
     }
@@ -1177,6 +1185,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const charging = onLesson && key === 'rc'
   const bridging = onLesson && key === 'bridge'
   const filtering = onLesson && key === 'filter'
+  const latency = onLesson && key === 'latency'
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
@@ -1658,6 +1667,25 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           }}
           open={() => P('notebook')}
           bridge={bridging ? { ...readingTools, probe, step: () => run('step') } : undefined}
+          latency={
+            latency
+              ? {
+                  ...readingTools,
+                  standard: imageHash === buttonLampHash,
+                  before: latencyBefore ?? {},
+                  restart: testPattern,
+                  inspect: (index) => {
+                    scopeRef.current?.inspectByte(index)
+                    if (narrow()) Right(false)
+                  },
+                  mark: ({ rise, write }) => {
+                    if (!scopeRef.current?.markInterval(rise, write))
+                      return Message('Outside the scope window. Restart the timing trial.')
+                    if (narrow()) Right(false)
+                  },
+                }
+              : undefined
+          }
           filter={
             filtering
               ? {
@@ -1666,7 +1694,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   before: filterBefore,
                   stepTo: (until) => run({ until }),
                   mark: ({ rise, next }) => {
-                    if (!scopeRef.current?.markPeriod(rise, next))
+                    if (!scopeRef.current?.markInterval(rise, next))
                       return Message('Period no longer visible. Pause and measure again.')
                     if (narrow()) Right(false)
                   },
@@ -1781,7 +1809,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        scopeRef={charging || filtering ? scopeRef : undefined}
+        scopeRef={charging || filtering || latency ? scopeRef : undefined}
         firstGuide={firstGuide}
         quickBuild={
           compactPlan && (
@@ -1998,6 +2026,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             driver={driver}
             bridge={bridging}
             filter={filtering && imageHash === dialHash ? { before: filterBefore } : undefined}
+            latency={latency && imageHash === buttonLampHash ? (latencyBefore ?? {}) : undefined}
             charging={charging && imageHash === readA0Hash}
             divider={dividing ? (divider ?? {}) : undefined}
             press={steps.press?.response ?? steps.light}

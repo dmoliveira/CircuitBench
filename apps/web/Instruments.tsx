@@ -87,7 +87,8 @@ const Greenhouse = panel(tabs[11][0], () => import('./Greenhouse'))
 
 export type ScopeHandle = {
   markVoltage: (pin: string, tick: number) => boolean
-  markPeriod: (start: number, end: number) => boolean
+  markInterval: (start: number, end: number) => boolean
+  inspectByte: (index: number) => void
 }
 type Marks = number[] | { cycle: number; changeTick: number; offsets: number[] }
 type Props = {
@@ -223,7 +224,7 @@ export function Instruments({
   const zoomed = f.paused && detail?.cycle === f.cycle ? detail.window : undefined
   const window = zoomed ?? base
   const shift = window.start - base.start
-  // A guided cycle belongs to one paused observation. Scrolling relative
+  // A guided interval belongs to one paused observation. Scrolling relative
   // offsets into a later run would falsely label a different interval.
   const marks = Array.isArray(selection)
     ? selection
@@ -247,11 +248,23 @@ export function Instruments({
     if (!offsets.length) setDetail(undefined)
   }
   useImperativeHandle(scopeRef, () => ({
-    markPeriod(start, end) {
+    inspectByte(index) {
+      Monitor((m) => ({ ...m, view: 'Timing', selected: f.serialDropped + index }))
+      show(1)
+    },
+    markInterval(start, end) {
       if (!f.paused || !preset?.probes || !preset.msPerDiv || !f.trace.length) return false
-      const view = windowAt(f.cycle, preset.msPerDiv * 160000)
+      const fit = locateEvent(
+        f.trace,
+        f.cycle,
+        preset.anchored ? end : start,
+        preset.msPerDiv,
+        preset.anchored,
+      )
+      if (!fit) return false
+      const view = windowAt(f.cycle, fit.scale * 160000, preset.anchored)
       if (start < Math.max(view.start, f.trace[0].cycle) || end > view.end || start >= end) return false
-      configure({ overrides: undefined, scale: preset.msPerDiv })
+      configure({ overrides: undefined, scale: fit.scale })
       setDetail(undefined)
       setMarks({
         cycle: f.cycle,

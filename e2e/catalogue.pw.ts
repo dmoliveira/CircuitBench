@@ -34,6 +34,7 @@ test.describe('lesson discovery', () => {
       'Find the fault',
       'Contact bounce',
       'Debounced button',
+      'Serial latency',
       'Seven-segment display',
       'Polling vs interrupts',
       'Greenhouse dashboard',
@@ -41,6 +42,7 @@ test.describe('lesson discovery', () => {
     await page.getByLabel('Lesson level').selectOption('Advanced')
     await page.reload()
     await expect(cards.getByRole('heading')).toHaveText([
+      'Serial latency',
       'Polling vs interrupts',
       'Greenhouse dashboard',
     ])

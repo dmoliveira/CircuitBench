@@ -5,6 +5,12 @@ import { lampPath, type ButtonSteps, type LampReference } from '../../packages/l
 import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
 import { chargePath, chargePoint } from '../../packages/lessons/charging'
 import { filterExperiment, filterPath } from '../../packages/lessons/filter'
+import {
+  latencyPath,
+  latencyReading,
+  latencyTable,
+  type LatencyHistory,
+} from '../../packages/lessons/latency'
 import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
@@ -15,6 +21,7 @@ import { condition } from './conditions'
 import { dividerResult, loadEffect } from './divider'
 import { driverExperiment } from './driver'
 import { filterCircuit, filterDifference, filterResult } from './filter'
+import { latencyCircuit, latencyResult } from './latency'
 import { ranges } from './LiveControl'
 import { format, readMeter, type MeterState, type meterPaths } from './multimeter'
 import { rgbReading } from './rgb'
@@ -33,6 +40,7 @@ export type Bench = {
   driver?: ScopePairs
   bridge?: boolean
   filter?: { before?: Frame }
+  latency?: LatencyHistory
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -82,7 +90,21 @@ function pressReading(c: Circuit, press: LampReference['light'], earlier: boolea
 
 // Pair only measured states on the lesson paths. Examples and calculated
 // predictions are never data sources for a result sheet.
-export function pairedReadings({ c, t, f, press, reference, earlier, divider, filter }: Bench) {
+export function pairedReadings({ c, t, f, press, reference, earlier, divider, filter, latency }: Bench) {
+  if (latency && latencyPath(c, t)) {
+    const { reading } = latencyReading(f)
+    if (!reading?.ms) return
+    const rows = latencyTable(latency, reading)
+    const first = rows[1]
+    const last = rows[12]
+    if (!first || !last) return
+    return {
+      action: 'Capture both delays',
+      title: 'D8 ↑ → D · S1 at 1 ms and 12 ms',
+      detail: `${latencyResult(first).value} → ${latencyResult(last).value} · 1 ms closure`,
+      items: [first, last].map((r) => ({ reading: latencyResult(r), circuit: latencyCircuit(c, r) })),
+    }
+  }
   if (filter?.before) {
     const path = filterPath(c, t)
     if (!path) return
@@ -139,8 +161,16 @@ export function measurements({
   driver,
   bridge,
   filter,
+  latency,
 }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string; circuit?: Circuit }[] = []
+  if (latency && latencyPath(c, t)) {
+    const { reading: r, reason } = latencyReading(f)
+    if (r) {
+      const reading = latencyResult(r)
+      options.push({ source: reading.source, reading, circuit: latencyCircuit(c, r) })
+    } else options.push({ source: 'D8 ↑ → D · Serial delay', reason })
+  }
   if (filter) {
     const path = filterPath(c, t)
     if (path) {
