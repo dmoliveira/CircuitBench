@@ -403,9 +403,20 @@ Close S1. Pause to log the voltage and current, reverse the arrow, then use the 
 
 ## From a gesture to an ADC code
 
-Run lab 07. Drag the centre of RV1 up or right. Have students compare the live voltage with the next complete line in the serial monitor. The sketch samples A0, prints the code and waits 50 ms. At 25%, 50% and 75% an unloaded track gives 1.25, 2.50 and 3.75 V (about 256, 512 and 768 counts). The inspector has exact presets. A focused on-board slider accepts arrow keys for single steps and Home/End for its limits. Escape during a drag restores the setting; earlier samples are still in the trace.
+1. Open [07 · Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) in Guided mode. On a phone, open the right panel beside **Camera view**. Predict the code at halfway. Step **1 ms**, then choose **75** under **RV1 · Wiper**.
+2. **A0 now** has already risen to **3.750000 V**, but the paused CPU has not sampled that setting. The ADC instrument still has code **512**, labelled **Before last change**. **Log sample** in the guide waits for new evidence.
+3. Choose **Run**. Once **ADC hold** shows **3.750000 V → 768**, choose **Log sample**. Check the setting, voltage, code, reference and hold tick in **Notebook**. **See bits** opens the ADC instrument: 512 + 256 = 768. The [sketch](../fixtures/firmware/ReadA0/ReadA0.ino) prints each reading and waits 50 ms, so Serial can lag the live voltage.
+4. Choose each preset in turn. Wait for the held value and log it before changing the setting. Try an intermediate value by dragging the centre of RV1 up or right. With the dial focused, use arrows for single steps or Home/End for the limits. Escape during a drag restores the setting; earlier samples stay in the trace.
 
-Repeat with the two sensor dividers. Lab 14 uses a logarithmic finger sweep to give more control at low light; the inspector presets are in lux. Compare 1, 10 and 100 lx (0.832, 2.500 and 4.168 V). For lab 15, compare 0, 25 and 50 °C (1.146, 2.500 and 3.680 V). Why does the same temperature increment give a different voltage increment? Ask for a prediction before switching on the next preset.
+| Input | From left to right in Lab guide | Held A0, V | ADC code |
+| --- | --- | --- | --- |
+| [07 · RV1](https://dmoliveira.github.io/CircuitBench/?lab=7) | 0, 25, 50, 75, 100 % | 0.000500, 1.250000, 2.500000, 3.750000, 4.999500 | 0, 256, 512, 768, 1023 |
+| [14 · LDR1](https://dmoliveira.github.io/CircuitBench/?lab=14) | 1, 10, 100, 1000 lx | 0.831688, 2.500000, 4.168312, 4.808567 | 170, 512, 853, 984 |
+| [15 · NTC1](https://dmoliveira.github.io/CircuitBench/?lab=15) | −20, 0, 25, 50, 100 °C | 0.433333, 1.146247, 2.500000, 3.679668, 4.673981 | 88, 234, 512, 753, 957 |
+
+**Why does 100% stop short of 5 V?** Neither track segment can drop below 1 Ω in this model. At the top of the 10 kΩ dial, A0 is `5 × 10000 / 10001` V. The live display rounds this to **5.00 V**. The ADC uses the unrounded voltage: `floor(1024 × A0 / 5)` limited to 0…1023. Export `adc.csv` for the full precision.
+
+**Two sensor challenges.** Lab 14 uses a logarithmic finger sweep for finer control at low light. Which tenfold increase in illumination gives the smallest change in code? For Lab 15 compare 0 → 25 °C with 25 → 50 °C. Why does the same temperature increment give a different voltage increment? Ask for a prediction before changing the setting.
 
 ## ADC practical
 
@@ -433,7 +444,7 @@ For the second run, open **Schematic**, select **C1** and enter `2` in Capacitan
 
 Each die has its own 1 kΩ resistor. Include the 25 Ω output resistance and 10 Ω forward slope. The nominal red, green and blue currents are 2.899, 2.029 and 1.836 mA. With all three lit, compare **RGB1 ∑** (6.763 mA, summed before rounding) against the three branch readings. Disconnect W10. All three currents fall to zero, even though the sketch still reports `R=1 G=1 B=1`. The screen colours are illustrative.
 
-**[18 · Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18).** Ask students to label four positions by voltage, then to choose three thresholds in ADC counts. Wait for a complete serial line after each change. Each closed switch adds conductance `1 / (R + 0.1 Ω)` to the upper arm, while R3 is always 10 kΩ to ground.
+**[18 · Four levels, one pin](https://dmoliveira.github.io/CircuitBench/?lab=18).** Ask students to label four positions by voltage, then to choose three thresholds in ADC counts. Use **Log sample** under the switches. Compare the two contact positions and held code in the notes with the next complete line in Serial. Each closed switch adds conductance `1 / (R + 0.1 Ω)` to the upper arm, while R3 is always 10 kΩ to ground.
 
 | DS1.1 (20 kΩ) | DS1.2 (10 kΩ) | A0 (V) | `ReadA0` code |
 | --- | --- | ---: | ---: |

@@ -21,9 +21,13 @@ type Update = {
   notice?: string
   error?: string
 }
-export type WorkerFrame = Frame & Update & { runId: number }
+// Several controls can change at the same CPU tick. Echo the last applied
+// request so a queued frame cannot enable capture for a newer setting.
+export type Request = Command & { changeId?: number }
+export type WorkerFrame = Frame & Update & { runId: number; changeId: number }
 let lab: Lab,
   runId = 0,
+  changeId = 0,
   run = false,
   speed = 1,
   trigger: Trigger | undefined,
@@ -36,7 +40,13 @@ function publish(update: Update = {}) {
   if (update.error) {
     run = false
     trigger = undefined
-    postMessage({ ...emptyFrame, runId, error: update.error, paused: true } satisfies WorkerFrame)
+    postMessage({
+      ...emptyFrame,
+      runId,
+      changeId,
+      error: update.error,
+      paused: true,
+    } satisfies WorkerFrame)
     return
   }
   const frame = lab.frame(!run)
@@ -45,7 +55,7 @@ function publish(update: Update = {}) {
     frame.trace = frame.trace.slice(-2048)
     frame.gap = true
   }
-  postMessage({ ...frame, runId, rate, ...update } satisfies WorkerFrame)
+  postMessage({ ...frame, runId, changeId, rate, ...update } satisfies WorkerFrame)
 }
 function stopOnEdge() {
   const fired = trigger
@@ -96,8 +106,9 @@ function tick() {
 }
 let lastPost = 0
 setInterval(tick, 8)
-self.onmessage = ({ data: cmd }: MessageEvent<Command>) => {
+self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
   try {
+    if (cmd.changeId !== undefined) changeId = cmd.changeId
     switch (cmd.type) {
       case 'load':
         runId = cmd.runId

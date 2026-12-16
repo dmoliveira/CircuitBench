@@ -4,7 +4,8 @@ import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
 import { current, voltage } from './branches'
-import { ranges, setting } from './LiveControl'
+import { condition } from './conditions'
+import { ranges } from './LiveControl'
 import { readMeter, type MeterState, type meterPaths } from './multimeter'
 
 export type Bench = {
@@ -83,10 +84,7 @@ export function measurements({ c, t, f, press, earlier, meter, paths }: Bench) {
     options.push({ source: reading.source, reading })
   }
   const controls = c.parts.filter((p) => ranges[p.kind] || p.kind === 'dip' || p.kind === 'toggle')
-  const control = controls.length === 1 ? controls[0] : undefined
-  const condition = control
-    ? ` · ${control.id} ${setting(control, f)}${ranges[control.kind]?.unit ?? ' (switch mask)'}`
-    : ''
+  const input = controls.length === 1 ? ` · ${condition(controls[0], f)}` : ''
   for (const pin of [...new Set(f.adc.map((s) => s.pin))].sort()) {
     const source = `Latest ADC · ${pin}`
     const s = freshConversion(f, pin)
@@ -99,7 +97,7 @@ export function measurements({ c, t, f, press, earlier, meter, paths }: Bench) {
         reading: {
           source,
           value: `${s.voltage.toFixed(6)} V → ${s.code}`,
-          detail: `10-bit · Vref ${s.reference} V${condition}`,
+          detail: `10-bit · Vref ${s.reference} V${input}`,
           tick: s.cycle,
         },
       })
@@ -119,7 +117,7 @@ export function measurements({ c, t, f, press, earlier, meter, paths }: Bench) {
   else
     options.push({
       source,
-      reading: { source, value: m.display, detail: detail + condition, tick: f.cycle },
+      reading: { source, value: m.display, detail: detail + input, tick: f.cycle },
     })
   return options
 }

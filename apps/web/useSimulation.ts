@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Circuit } from '../../packages/topology'
 import type { Trigger } from '../../packages/runtime/frame'
-import type { Command, WorkerFrame } from '../../packages/runtime/worker'
+import type { Command, Request, WorkerFrame } from '../../packages/runtime/worker'
 
 // A module worker accepts messages even before its files have arrived.
 // Its first matching frame is the acknowledgement that the bench started.
@@ -15,7 +15,8 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   const runId = useRef(0)
   const deadline = useRef<number | undefined>(undefined)
   const [starting, setStarting] = useState(false)
-  const [rewiring, setRewiring] = useState(false)
+  const changeId = useRef(0)
+  const [updating, setUpdating] = useState(false)
 
   function dispose() {
     const w = worker.current
@@ -45,7 +46,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
       w.onerror = w.onmessageerror = failed
       w.onmessage = ({ data }: MessageEvent<WorkerFrame>) => {
         if (!started.current || data.runId !== runId.current) return
-        if (data.edited || data.error) setRewiring(false)
+        if (data.changeId === changeId.current || data.error) setUpdating(false)
         if (deadline.current !== undefined) {
           clearTimeout(deadline.current)
           deadline.current = undefined
@@ -65,6 +66,11 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   }, [])
 
   function post(cmd: Command) {
+    if (cmd.type === 'set' || cmd.type === 'contact' || cmd.type === 'edit' || cmd.type === 'turn') {
+      setUpdating(true)
+      worker.current?.postMessage({ ...cmd, changeId: ++changeId.current } satisfies Request)
+      return
+    }
     worker.current?.postMessage(cmd)
   }
   function boot(c: Circuit, firmware: string, speed: number, trigger?: Trigger) {
@@ -79,11 +85,10 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   }
   function rewire(c: Circuit) {
     // Queued frames from before the edit cannot restore earlier observations.
-    setRewiring(true)
     post({ type: 'edit', c, runId: ++runId.current })
   }
   function stop() {
-    setRewiring(false)
+    setUpdating(false)
     if (deadline.current !== undefined) {
       // A pause sent to a downloading worker would run *after* queued work.
       dispose()
@@ -92,5 +97,5 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
     post({ type: 'trigger' })
     started.current = false
   }
-  return { started, starting, rewiring, post, boot, rewire, stop }
+  return { started, starting, updating, post, boot, rewire, stop }
 }

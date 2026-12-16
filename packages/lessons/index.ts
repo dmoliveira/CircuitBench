@@ -23,6 +23,7 @@ export type Lesson = {
   change: string
   serial?: boolean
   adc?: boolean
+  sweep?: { id: string; kind: 'pot' | 'ldr' | 'ntc' | 'dip' }
   spi?: boolean
   i2c?: boolean
   quadrature?: boolean
@@ -128,10 +129,12 @@ export const lessons: Lesson[] = [
   {
     key: 'pot',
     name: 'Analogue input',
+    sweep: { id: 'RV1', kind: 'pot' },
     level: 'Intermediate',
     question: 'Can you predict the ADC code?',
-    test: 'Run and drag the white centre of RV1 up or right. Try 25%, 50% and 75%. Compare A0 with the codes in Serial. Pause and open ADC to see the ten bits.',
-    why: 'The two track segments change in opposite directions. The Uno ADC uses a nominal 5 V reference and 1024 bins, limited to 1023.',
+    predict: 'At 50%, will the code be 511 or 512? What happens at 100%?',
+    test: 'Run. Choose 0, 25, 50, 75 and 100% in Lab guide or drag the white centre of RV1. Log each sample. Compare A0 with Serial, then choose See bits.',
+    why: 'The ADC takes the whole part of 1024 × Vin / 5 V, limited to 0–1023. The model keeps at least 1 Ω on each side of the wiper. At 100% the starter gives 4.999500 V, which rounds to 5.00 V on the scope.',
     change: 'Wire 10 kΩ from g14 to g20. Observe the change in the response at 50%.',
   },
   {
@@ -241,18 +244,22 @@ export const lessons: Lesson[] = [
   {
     key: 'light',
     name: 'Light sensor',
+    sweep: { id: 'LDR1', kind: 'ldr' },
     level: 'Intermediate',
     question: 'What changes in bright light?',
-    test: 'Run and drag the centre of LDR1 up to brighten the light. Select it for 1, 10 and 100 lx presets. Compare A0 and the serial ADC code.',
+    predict: 'If the light gets ten times brighter, will A0 rise by the same amount each time?',
+    test: 'Run. Choose 1, 10, 100 and 1000 lx in Lab guide, or drag LDR1 up to brighten the light. Log each sample. Compare the changes in A0 and the ADC code.',
     why: 'This generic photoresistor follows R = 10 kΩ × (lux / 10)⁻⁰·⁷. More light reduces the upper resistance and raises the output.',
     change: 'Change the lower resistor. Where is the response most sensitive?',
   },
   {
     key: 'heat',
     name: 'Temperature sensor',
+    sweep: { id: 'NTC1', kind: 'ntc' },
     level: 'Advanced',
     question: 'How linear is the thermometer?',
-    test: 'Run and drag the centre of NTC1 to change the temperature. Select it for presets. Compare A0 at 0, 25 and 50 °C.',
+    predict: 'Which gives a bigger change in A0: 0 to 25 °C, or 25 to 50 °C?',
+    test: 'Run. Choose the temperature presets in Lab guide or drag the centre of NTC1. Log samples at 0, 25 and 50 °C. Try the cold and hot limits of the presets.',
     why: 'R = R₂₅ exp[3950(1/T − 1/298.15)], with kelvin temperatures. This teaching model excludes self-heating and thermal lag.',
     change:
       'Infer R from A0. Invert the exponential and compare your estimate with the applied temperature.',
@@ -288,9 +295,11 @@ export const lessons: Lesson[] = [
   {
     key: 'switches',
     name: 'Four levels, one pin',
+    sweep: { id: 'DS1', kind: 'dip' },
     level: 'Advanced',
     question: 'Can one ADC pin read two switches?',
-    test: 'Run. Try both open, DS1.1 only, DS1.2 only, then both closed. Record A0 and the latest complete line in Serial each time.',
+    predict: 'Which switch alone will raise A0 more? Will the ADC distinguish all four settings?',
+    test: 'Run. Try both open, DS1.1 only, DS1.2 only, then both closed. Log each sample. Compare A0 and the latest complete line in Serial.',
     why: 'R3 pulls A0 down. The switches add 20 kΩ and 10 kΩ paths to 5 V in parallel. For upper conductance G, V = 5G / (G + 1/R3). A 0.1 Ω contact puts the second switch just below half scale: code 511 even though the display rounds to 2.50 V.',
     change:
       'Set R1 to 10 kΩ. Which two switch positions now give the same code? Restore R1 and estimate the narrowest noise margin between adjacent levels.',

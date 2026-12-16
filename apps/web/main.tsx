@@ -59,7 +59,7 @@ import {
 import { centre } from '../../packages/scene/geometry'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
-import { lessons, type Lesson } from '../../packages/lessons'
+import { labNumber, lessons, type Lesson } from '../../packages/lessons'
 import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { CheckSummary, LampTrial } from '../../packages/lessons/lamp'
 import {
@@ -425,6 +425,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [record, Record] = useState<Recording | undefined>(initial?.recording)
   const [trial, setTrial] = useState<LampTrial>()
   const [initialScan, focusScan] = useState<number>()
+  const [adcIndex, chooseAdc] = useState<number>()
   useEffect(() => {
     const tutorial = tab === 10 || tab === 11
     if (!trial && !focus && !tutorial && !hiddenMetal) return
@@ -444,7 +445,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   useLayoutEffect(() => {
     if (initial?.timeline.current.layout) move(frameView(initial.timeline.current))
   }, [])
-  const { started, starting, rewiring, boot, rewire, post, stop } = useSimulation(
+  const { started, starting, updating, boot, rewire, post, stop } = useSimulation(
     (frame) => {
       if (frame.poweredOff) {
         // Final contact positions belong to this run, including any changes
@@ -510,6 +511,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     chooseIssue('')
     setTrial(undefined)
     focusScan(undefined)
+    chooseAdc(undefined)
     updateSteps((previous) => restartSteps(previous))
     Epoch((x) => x + 1)
   }
@@ -1082,7 +1084,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab,.compareBoards,.quickCompare,.boardComparison button',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,.inputRange,.sampleGuide,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab,.compareBoards,.quickCompare,.boardComparison button',
           ))
       )
         return
@@ -1165,6 +1167,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     byName(step.pins[0], step.kind === 'wire' ? step.pins[1] : '')
   }
   const powered = starting || !!f.cycle || running
+  function logReading(text: string, what?: string) {
+    if (appendReading(num, text)) Message('Temporary notes · download from Notebook before reloading.')
+    else if (what) Message(`${what} added to Lab ${labNumber(num)} notes.`)
+  }
   const continuity: ContinuityTools | undefined = hiddenMetal
     ? {
         powered,
@@ -1600,6 +1606,22 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          sampling={
+            onLesson && lesson.sweep
+              ? {
+                  pending: starting || updating,
+                  stale,
+                  log: logReading,
+                  show: (index) => {
+                    chooseAdc(index)
+                    Tab(5)
+                    if (tool === 'probe') mode('select')
+                    if (narrow()) Right(false)
+                    if (innerHeight <= 600) Big(true)
+                  },
+                }
+              : undefined
+          }
           compare={canCompare ? boardDialog : undefined}
           comparison={
             comparing
@@ -1610,14 +1632,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   stale,
                   returnName: previousBoard?.project.name,
                   back: returnBoard,
-                  log: (text) => {
-                    const temporary = appendReading(num, text)
-                    Message(
-                      temporary
-                        ? 'Temporary notes · download from Notebook before reloading.'
-                        : 'Comparison added to Lab 16 notes.',
-                    )
-                  },
+                  log: (text) => logReading(text, 'Comparison'),
                 }
               : undefined
           }
@@ -1674,6 +1689,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         }
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         starting={starting}
+        adcIndex={adcIndex}
+        chooseAdc={chooseAdc}
         stale={stale}
         checkCircuit={checkCircuit}
         lastCheck={lastCheck}
@@ -1685,10 +1702,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
         probe={probe}
         hash={imageHash}
-        logReading={(text) => {
-          if (appendReading(num, text))
-            Message('Temporary notes · download from Notebook before reloading.')
-        }}
+        logReading={logReading}
         show={(n) => {
           Tab(n)
           if (n !== 3 && tool === 'probe') mode('select')
@@ -1846,7 +1860,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         <Modal wide close={close} title="One-page result">
           <ResultSheet
             {...{ num, c, t, f, meter, paths, stale, imageHash }}
-            pending={starting || rewiring}
+            pending={starting || updating}
             press={steps.press?.response ?? steps.light}
             earlier={!steps.press?.response}
             reference={comparing ? reference : undefined}

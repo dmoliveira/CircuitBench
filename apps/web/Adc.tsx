@@ -40,6 +40,11 @@ export default function Adc({ f, selected, choose, mark, expanded }: Props) {
         <strong>
           #{index} / {last}
         </strong>
+        {sample && sample.cycle <= f.changeTick && (
+          <small title="This voltage was held before the latest input or wiring change.">
+            Before last change
+          </small>
+        )}
         <button
           title="Next ADC sample"
           disabled={index >= last}

@@ -31,6 +31,8 @@ import type { Comparison } from './BoardComparison'
 import { BuildInstruction, BuildLink } from './FirstBuild'
 import type { BuildPlan, BuildStep } from '../../packages/lessons/firstBuild'
 import { ranges, setting } from './LiveControl'
+import { Presets } from './Presets'
+import type { SampleTools } from './SampleGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
 import { Palette } from './Palette'
@@ -42,6 +44,7 @@ import { workMs, workSetting } from '../../packages/instruments/interrupts'
 import { findingKey, groupFindings, type Finding } from '../../packages/instruments/diagnostics'
 
 const BoardComparison = panel('board comparison', () => import('./BoardComparison'))
+const SampleGuide = panel('A0 controls', () => import('./SampleGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -77,6 +80,7 @@ type Props = {
   checkCircuit?: () => void
   compare?: () => void
   comparison?: Comparison
+  sampling?: SampleTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
 }
@@ -97,6 +101,8 @@ export default function Guide(props: Props) {
   const profile = profiles[c.board]
   const lamp = c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb')
   const sensor = c.parts.find((p) => p.kind === 'cbt')
+  const { sweep } = l
+  const control = sweep && c.parts.find((p) => p.id === sweep.id && p.kind === sweep.kind)
   const encoder = c.parts.find((p) => p.kind === 'encoder')
   const display = c.parts.find((p) => isDigit(p.kind))
   const dialLab = l.key === 'hexDial' && display?.id === 'DIS1'
@@ -225,6 +231,15 @@ export default function Guide(props: Props) {
             />
           )}
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
+          {control && props.sampling && (
+            <SampleGuide
+              {...props.sampling}
+              part={control}
+              f={f}
+              set={props.set}
+              select={props.select}
+            />
+          )}
           {l.key === 'greenhouse' && (
             <button className="kv" onClick={open} title="Open greenhouse replay challenge">
               DS1 · Light / heat
@@ -546,7 +561,7 @@ function Inspector({
           </div>
         )
       )}
-      {range && (
+      {range && p && (
         <div className="inputRange">
           <label>
             {range.name} · {value} {range.unit}
@@ -568,18 +583,7 @@ function Inspector({
               onChange={(e) => set(id, +e.target.value, sweep.current)}
             />
           </label>
-          <div className="tagList">
-            {range.presets.map((n) => (
-              <button
-                key={n}
-                aria-label={`Set ${n} ${range.unit}`}
-                aria-pressed={value === n}
-                onClick={() => set(id, n)}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          <Presets part={p} value={value} set={set} />
         </div>
       )}
       {p && latched(p) && <SwitchPad parts={[p]} frame={f} contact={contact} />}

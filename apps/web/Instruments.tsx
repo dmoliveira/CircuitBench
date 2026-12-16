@@ -88,6 +88,8 @@ type Props = {
   t: Topology
   tab: number
   show: (i: number) => void
+  adcIndex?: number
+  chooseAdc: (index?: number) => void
   hash: string
   multimeter: MeterProps
   issue: string
@@ -126,6 +128,8 @@ export function Instruments({
   t,
   tab,
   show,
+  adcIndex,
+  chooseAdc,
   hash,
   multimeter,
   issue,
@@ -202,7 +206,6 @@ export function Instruments({
     if (armed && armed.pin !== b) trigger()
   }, [armed, b, trigger])
   const [monitor, Monitor] = useState<MonitorState>({ view: 'Text', line: '', ending: '\n' })
-  const [adcIndex, chooseAdc] = useState<number>()
   const [edge, Edge] = useState<Trigger['edge']>('rising')
   const [marks, setMarks] = useState<number[]>([]),
     [detail, setDetail] = useState<{ cycle: number; window: Window }>(),

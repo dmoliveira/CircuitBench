@@ -590,6 +590,21 @@ Reselecting the resistor on the older build gave 2.000 kΩ again. Both builds sh
 
 **Print and reach.** With the browser offline, capture twice in each of 29 starters (unpowered continuity in Lab 02, one 1 ms step elsewhere). Fill the 180- and 360-character fields to their limits with wide text. Chromium printed 29 Letter previews and 29 A4 downloads; `pdfinfo` reported one page for **58/58**, and `pdftotext` recovered the end of the explanation and revision key in each. At 18 matched sizes from 320 × 568 to 1440 × 900, Lab 07's capture A/B actions were fully visible **18/18** each, up from **13/18** and **8/18**. No horizontal overflow in the 72 link, capture and preview layouts. The [offline startup check](../tools/startup.mjs) matched all 29 previous one-step trace digests (614,071 bytes).
 
+## Cycle 34 · Read A0 after a change
+
+**Matched sweep.** Start each of the four `ReadA0` lessons offline. Step 1 ms, choose a setting while paused, then run until a new hold appears. Pause and download the ADC CSV and trace JSON. In `03cba1b` use the inspector for the first three lessons; in the new build stay in **Lab guide**. Across both renderers, all 18 full-precision voltages and codes matched the baseline. The signal voltages and held samples also agreed with an independent divider calculation to within 10⁻¹² V. [Inputs, voltages and codes](../docs/teaching.md#from-a-gesture-to-an-adc-code).
+
+| Input | Sequence | Measured codes |
+| --- | --- | --- |
+| 07 · RV1 (%) | 0, 25, 50, 75, 100 | 0, 256, 512, 768, 1023 |
+| 14 · LDR1 (lx) | 1, 10, 100, 1000 | 170, 512, 853, 984 |
+| 15 · NTC1 (°C) | −20, 0, 25, 50, 100 | 88, 234, 512, 753, 957 |
+| 18 · DS1 | open, first only, second only, both | 0, 341, 511, 614 |
+
+**Freshness.** In the [delayed-input check](../e2e/controls.pw.ts), the worker kept publishing 25% while a request for 75% was in transit. The guide and result blocked capture. After the worker applied 75% and a new conversion completed, **Log sample** recorded 768 while the ADC history cursor still showed 512. **See bits** returned to 768. [Removing W3](../e2e/instruments.pw.ts) left fallback 512 available for diagnosis but disabled logging in the guide. [Two-switch replay](../e2e/switches.pw.ts) retained the exact serial stream after logging and capturing the 511 result.
+
+**Reach.** At 18 matched sizes from 320 × 568 to 1440 × 900, all presets or switches were fully visible on opening the guide in **72/72** layouts, up from **17/72**. The live and held values and both actions fit in **72/72** with no horizontal overflow. All 29 one-step offline trace hashes matched `03cba1b` (614,071 bytes).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

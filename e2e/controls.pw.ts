@@ -1,5 +1,58 @@
 import { expect, test } from '@playwright/test'
 
+test('a queued wiper change cannot log an earlier sample or replace the selected history', async ({
+  page: p,
+}) => {
+  // Delay one real input. The worker continues to publish valid frames for
+  // 25% while the learner's newer 75% request is still in transit.
+  await p.addInitScript(() => {
+    const send = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (data) {
+      if (data.type === 'set' && data.id === 'RV1' && data.value === 75)
+        window.addEventListener('release-input', () => send.call(this, data), { once: true })
+      else Reflect.apply(send, this, arguments)
+    }
+  })
+  await p.goto('./?lab=7')
+  const button = (name: string) => p.getByRole('button', { name, exact: true })
+  const log = button('Log sample')
+  const guide = p.locator('.sampleReadout')
+  await expect(log).toBeDisabled()
+  await p.getByTitle('Step 1 ms').click()
+  await expect(guide).toContainText('→ 512')
+  await button('See bits').click()
+  await expect(p.locator('.adcResult')).toContainText('2.500000 V')
+  await button('Set 25 %').press('Space')
+  await expect(guide).toContainText('1.250000 V')
+  await expect(guide).toContainText('Run for a new A0 sample')
+  await expect(log).toBeDisabled()
+  await expect(p.locator('.adcHistory')).toContainText('Before last change')
+  await button('Set 75 %').click()
+  await button('Run').click()
+  await expect(p.locator('.adcResult')).toContainText('1.250000 V')
+  await expect(guide).toContainText('Updating')
+  await expect(log).toBeDisabled()
+  await p.getByTitle('Lab notebook').click()
+  await button('One-page result').click()
+  await expect(p.locator('.resultCapture')).toContainText('Waiting for the updated bench')
+  await expect(button('Capture A')).toHaveCount(0)
+  await button('Back to lab').click()
+  await p.evaluate(() => window.dispatchEvent(new Event('release-input')))
+  await expect(guide).toContainText('→ 768')
+  await button('Pause').click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await p.getByLabel('ADC sample number').press('Home')
+  await expect(p.locator('.adcResult')).toContainText('2.500000 V')
+  await log.click()
+  await expect(p.locator('.adcHistory')).toContainText('Before last change')
+  await button('See bits').click()
+  await expect(p.locator('.adcResult')).toContainText('3.750000 V')
+  await expect(p.locator('.adcHistory')).not.toContainText('Before last change')
+  await p.getByTitle('Lab notebook').click()
+  const notes = await p.getByLabel('Lab notes').inputValue()
+  expect(notes).toMatch(/^RV1 75% · .*ADC A0 · 3\.750000 V → 768 .*hold tick \d+\n$/)
+})
+
 test('turn RV1 live, observe real ADC output and cancel a second turn without lifting the part', async ({
   page: p,
 }) => {
@@ -37,6 +90,45 @@ test('turn RV1 live, observe real ADC output and cancel a second turn without li
 
 test.describe('touch controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('offline sensor presets support setup, Undo and fresh samples on a landscape phone', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.goto('./?lab=15')
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const guide = page.getByTitle('Lab guide and inspector')
+    await guide.tap()
+    await button('Set -20 °C').tap()
+    await expect(button('Set -20 °C')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Control+z')
+    await expect(button('Set 25 °C')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Control+Shift+z')
+    await page.getByTitle('Step 1 ms').tap()
+    const sample = page.locator('.sampleReadout')
+    await expect(sample).toContainText('0.433333 V')
+    await expect(sample).toContainText('→ 88')
+    await button('Log sample').tap()
+    await button('See bits').tap()
+    await expect(page.locator('.guide')).toHaveCount(0)
+    await expect(page.locator('.adcSum')).toContainText('64 + 16 + 8 = 88')
+    await page.getByTitle('Lab notebook').tap()
+    await expect(page.getByLabel('Lab notes')).toHaveValue(/NTC1 -20 °C .*0\.433333 V → 88/)
+    await page.goto('./?lab=14')
+    await guide.tap()
+    await button('Set 1000 lx').tap()
+    await page.getByTitle('Step 1 ms').tap()
+    await expect(sample).toContainText('4.808567 V')
+    await expect(sample).toContainText('→ 984')
+    await button('Set 1 lx').tap()
+    await expect(button('Log sample')).toBeDisabled()
+    await button('Run').tap()
+    await expect(sample).toContainText('→ 170')
+    await expect(sample).not.toContainText('984')
+  })
+
   test('light sweep stays on the board; sensor presets give repeatable divider readings', async ({
     page: p,
     context,
