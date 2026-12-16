@@ -8,7 +8,11 @@ import { firmware, sha, type Program } from './firmware'
 export type Recording = Pick<Project, 'end' | 'events'> & { initial: Circuit }
 
 export async function prepare({ project: p, undo, redo }: Work, entry?: Entry) {
-  const bundle = firmware(p.key, p.circuit.board)
+  let bundle = firmware(p.key, p.circuit.board)
+  if (p.key === 'greenhouse' && p.circuit.board === 'uno' && p.image !== bundle.image) {
+    const { delayed } = await import('./greenhouseGap')
+    if (p.image === delayed.image) bundle = delayed
+  }
   const program: Program =
     bundle.image === p.image
       ? bundle

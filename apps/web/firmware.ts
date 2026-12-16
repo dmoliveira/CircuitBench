@@ -3,11 +3,11 @@ import type { Board } from '../../packages/topology'
 import type { Example } from '../../packages/topology/examples'
 import manifest from '../../fixtures/firmware/manifest.json'
 
-const files = import.meta.glob<string>('../../fixtures/firmware/{*.hex,*/*.ino}', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+// Only the timing experiment and projects made from it need the second build.
+const files = import.meta.glob<string>(
+  ['../../fixtures/firmware/{*.hex,*/*.ino}', '!../../fixtures/firmware/GreenhouseGap*{.hex,/*.ino}'],
+  { query: '?raw', import: 'default', eager: true },
+)
 export type Program = { name: string; source: string; image: string; hash: string }
 export function firmware(key: Example, board: Board): Program {
   if (board === 'c3')

@@ -44,6 +44,11 @@
     "hex": "5add36655ea03e35c562bde6c6c6bd0c18eb2f878d435ce4d13f164bece1eaa4",
     "elf": "28307bf553b29e6fe7d0eff1826b7b3a580331f6a69b6bce7ec26d8d430ff44e"
   },
+  "GreenhouseGap": {
+    "source": "5d2a4366c0b9667849d103e15fa38d747690cec1f02164aee8383426ff4702af",
+    "hex": "77c8731b5aa40ca8b29e825df8609f5331cc66ed1e307e86e7e2f8ff0c264c5a",
+    "elf": "62a9e82cf73e41450ffad9eb3adc1f907200b0503e83f8231e8cdeadadb64fff"
+  },
   "HexDial": {
     "source": "912bf52a8dfee68ddc17e56241ca4e75c70e6db7b86fd93d678d7d80be126c94",
     "hex": "da0c0df10acdb0773396907746e85aaae2ec7af24d48e97d19d13c0c9e3481d9",
