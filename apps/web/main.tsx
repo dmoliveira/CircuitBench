@@ -93,6 +93,7 @@ import { LocalBenches } from './LocalBenches'
 import { prepare, restore, session, useRecovery, type Opened, type Recording } from './workspace'
 import { NativePads, request } from './Companion'
 import { enableOffline, local } from './offline'
+import { OfflineFiles } from './OfflineFiles'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
@@ -1624,6 +1625,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
               <input type="checkbox" checked={high} onChange={(e) => High(e.target.checked)} /> Classroom
               contrast
             </label>
+            <OfflineFiles />
             <p>
               Drag parts, jumper ends or either board. Shift-drag a part to bring its jumpers. Drag the
               mat to pan, right-drag to orbit. Pinch or scroll to zoom.

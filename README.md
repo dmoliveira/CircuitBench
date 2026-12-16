@@ -217,7 +217,8 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 - **Inspect a byte:** pause and tap a recent line in **Serial monitor**. Use `↑` and `↓` in **Timing** to select a byte. Expand the tray to explore its reconstructed UART frame with `←` and `→`. Export the byte times as CSV.
 - **Inspect a sample:** open **ADC** on a Uno sketch using `analogRead()`. Use the slider to revisit earlier conversions and **Latest** to follow new ones. Export `adc.csv` for the samples or trace JSON to include the surrounding signals.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
-- **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset. The deployed app caches its assets for offline use after a successful first load.
+- **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset.
+- **Go offline:** on [GitHub Pages](https://dmoliveira.github.io/CircuitBench/), stay connected for the first load. Choose **Lab settings → Check files** to verify the simulator, lessons, sketches and workbook on this device. **Restore files** downloads only missing or damaged files. Keep a separate `.cbench` copy of your circuit.
 
 <details>
 <summary>🎬 Watch a switch move with its jumpers, then power the LED</summary>

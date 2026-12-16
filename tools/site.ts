@@ -1,5 +1,5 @@
 import { copyFileSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { offlineWorker } from './offline'
 import { lessons } from '../packages/lessons'
 import { displayClass } from '../packages/lessons/classroom'
 import { catalogue } from './catalogue'
@@ -742,21 +742,4 @@ const files = readdirSync('dist', { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile() && f.name !== 'sw.js')
   .map((f) => `${f.parentPath}/${f.name}`.replace(/^dist\//, ''))
   .sort()
-const hash = createHash('sha256')
-for (const f of files) hash.update(readFileSync('dist/' + f))
-const version = 'cb01-' + hash.digest('hex').slice(0, 16)
-writeFileSync(
-  'dist/sw.js',
-  `const cache=${JSON.stringify(version)},files=${JSON.stringify(files)};
-self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(Promise.all([clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cb01-')&&k!==cache).slice(0,-1).map(k=>caches.delete(k))))])));
-self.addEventListener('fetch',e=>{
-  const url=new URL(e.request.url)
-  if(e.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return
-  if(url.pathname.endsWith('/'))url.pathname+='index.html'
-  url.search=''
-  // A still-open lab may need a lazy, content-hashed chunk from the prior deployment.
-  e.respondWith(caches.open(cache).then(c=>c.match(url.href)).then(async hit=>hit||
-    (url.pathname.includes('/assets/')&&await caches.match(url.href))||fetch(e.request)))
-});`,
-)
+writeFileSync('dist/sw.js', offlineWorker(files.map((f) => [f, readFileSync('dist/' + f)])))

@@ -877,6 +877,12 @@ dialog::backdrop{background:#091012a8;backdrop-filter:blur(5px)}
 dialog.wide{width:min(875px,96vw)}
 .dialogTitle{height:59px;padding:0 16px 0 22px;border-bottom:1px solid var(--line)}
 .modalBody{padding:21px}
+.offlineFiles{padding:12px;background:#192124;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.offlineFiles>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.offlineFiles button{background:#314044;color:#f6f8f7;min-height:36px;padding:6px 10px}
+.offlineFiles p{font-size:13px;line-height:1.5;margin:8px 0;color:#98e9cf}
+.offlineFiles p svg{vertical-align:middle}
+.offlineFiles small{display:block;color:#b7c5c8;font-size:12px;line-height:1.5}
 dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:#20272a}
 .checkSheet{display:grid;gap:13px;padding:20px 22px;overflow-wrap:anywhere;container:check/inline-size}
 .checkSummary,.checkActions,.pattern h3{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
