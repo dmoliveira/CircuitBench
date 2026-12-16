@@ -687,6 +687,10 @@ All 140 unit tests passed. The local browser suite passed 131/134 on the first r
 
 **One-page results.** Starting with DS1.1 closed, both captures used tick **16,001**. A measured +2.899 V across 1 kΩ; B measured −2.792 V with 470 Ω and CH1 reversed. The results matched the exported `.cbench` circuit IDs `24905d01a995` / `3865f7af5562` and the trace's `ColourMixer.hex` digest across an offline reload. Both capture buttons fit 18/18 sizes in each renderer. With maximum-length responses the preview and downloaded HTML printed on one Letter and one A4 page respectively. The HTML made no network requests.
 
+**Release `4174489`.** All 143 unit and 136 non-native browser tests passed locally. The [Pages build and publication](https://github.com/dmoliveira/CircuitBench/actions/runs/49918320878) succeeded. Against `bc7ea63`, all 29 one-step traces matched (614,071 bytes); cold JS and firmware grew by 559 / 558 gzip bytes in Labs 01 / 29. Neither fetched the driver guide. An interrupted upgrade recovered using 50/140 requests and 371,735/3,582,710 gzip bytes.
+
+The hosted bench, catalogue, workbook and WebP matched the release bytes. Initial parallel browser checks timed out waiting for offline installation. One fresh install took 12.4 s including navigation and cached 140 files. With a longer installation allowance the hosted WebGL checks passed offline: all nine trace matches, 72/72 layouts, 36/36 marked pairs, both circuit IDs, both one-page prints and all 24 images.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
