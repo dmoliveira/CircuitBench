@@ -83,7 +83,7 @@ import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
-import { download, firmware, firstProgram, sha, type Program as Sketch } from './firmware'
+import { download, firmware, sha, type Program as Sketch } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { LocalBenches } from './LocalBenches'
@@ -235,19 +235,9 @@ function Modal({
     </dialog>
   )
 }
-function App({
-  initial,
-  first,
-  lab = firstLab,
-  notice,
-}: {
-  initial?: Opened
-  first: Sketch
-  lab?: number
-  notice?: string
-}) {
-  const [num, number] = useState(initial?.project.lesson ?? lab),
-    [key, setKey] = useState<Example>(initial?.project.key ?? lessons[lab].key)
+function App({ initial, first, notice }: { initial?: Opened; first: Sketch; notice?: string }) {
+  const [num, number] = useState(initial?.project.lesson ?? firstLab),
+    [key, setKey] = useState<Example>(initial?.project.key ?? lessons[firstLab].key)
   const [timeline, SetTimeline] = useState(() => initial?.timeline ?? begin(example(key)))
   const [name, Name] = useState(initial?.project.name ?? examples[key])
   const [slot, Slot] = useState(() => session(initial))
@@ -1763,6 +1753,35 @@ function App({
   )
 }
 const root = createRoot(document.getElementById('root')!)
+function LessonUnavailable() {
+  const [busy, setBusy] = useState(false)
+  async function retry() {
+    setBusy(true)
+    await start()
+    setBusy(false)
+  }
+  return (
+    <div className="launch">
+      <section>
+        <img src="./mark.svg" width="42" height="42" alt="" />
+        <h1>
+          Lab {String(firstLab + 1).padStart(2, '0')} · {lessons[firstLab].name}
+        </h1>
+        <p role="alert">
+          The sketch could not be loaded or verified. Reconnect and try again, or open the built-in
+          button circuit.
+        </p>
+        <div className="launchActions">
+          <button className="run" disabled={busy} onClick={retry}>
+            <RotateCcw /> {busy ? 'Checking…' : 'Try again'}
+          </button>
+          <a href="?lab=1">Open Lab 01</a>
+        </div>
+        <OfflineFiles />
+      </section>
+    </div>
+  )
+}
 async function start() {
   let notice: string | undefined
   const initial = await restore(initialUrl).catch(() => {
@@ -1773,13 +1792,8 @@ async function start() {
     const first = initial?.program ?? (await firmware(lessons[firstLab].key, 'uno'))
     root.render(<App initial={initial} first={first} notice={notice} />)
   } catch {
-    root.render(
-      <App
-        first={firstProgram}
-        lab={0}
-        notice="Sketch unavailable. Opened Lab 01. Check offline files in Lab settings."
-      />,
-    )
+    // Never put another circuit under the requested worksheet's address.
+    root.render(<LessonUnavailable />)
   }
 }
 void start()

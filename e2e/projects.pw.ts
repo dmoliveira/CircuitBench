@@ -8,6 +8,20 @@ const stored = (p: Page) => expect(p.locator('.saveState')).toHaveText('Saved lo
 test.describe('on-demand lesson files', () => {
   test.use({ serviceWorkers: 'block' })
 
+  test('a failed lesson link retries the requested worksheet without opening a different circuit', async ({
+    page: p,
+  }) => {
+    await p.route('**/Greenhouse-*.ino', (r) => r.fulfill({ body: 'stale response' }), { times: 1 })
+    await p.goto('./?lab=29#notebook')
+    await expect(p.getByRole('alert')).toContainText('could not be loaded or verified')
+    await expect(p.getByRole('heading')).toHaveText('Lab 29 · Greenhouse dashboard')
+    await expect(p.getByTitle('Step 1 ms')).toHaveCount(0)
+    await p.getByRole('button', { name: 'Try again' }).click()
+    await expect(p.getByRole('dialog', { name: 'Lab notebook' })).toBeVisible()
+    await expect(p.locator('.footCode')).toHaveText('Greenhouse.hex')
+    await expect(p).toHaveURL(/\?lab=29#notebook$/)
+  })
+
   test('wrong and cancelled sketches leave the recording intact; restoring replaces the edited text', async ({
     page: p,
   }) => {

@@ -20,7 +20,17 @@
     </script>
   </head>
   <body>
-    <div id="root"><h1>CircuitBench · Arduino Uno Simulator</h1><p>Explore a virtual breadboard, LEDs, resistors, buttons, analogue inputs and an oscilloscope. Enable JavaScript to open the interactive electronics lab.</p><a href="./notebook/">Browse electronics lessons and worksheets</a></div>
+    <div id="root">
+      <div class="launch">
+        <section>
+          <img src="./mark.svg" width="42" height="42" alt=""/>
+          <h1>CircuitBench · Arduino Uno Simulator</h1>
+          <p role="status">Opening the electronics lab…</p>
+          <noscript>Enable JavaScript to wire the breadboard, run sketches and take measurements.</noscript>
+          <a href="./notebook/">Browse electronics lessons and worksheets</a>
+        </section>
+      </div>
+    </div>
     <script type="module" src="/apps/web/main.tsx"></script>
   </body>
 </html>

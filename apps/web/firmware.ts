@@ -18,7 +18,7 @@ const files = import.meta.glob<string>(
 )
 export type Program = { name: string; source: string; image: string; hash: string }
 type Name = keyof typeof manifest
-export const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
+const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
 const loaded = new Map<Name, Program>([['ButtonLamp', firstProgram]])
 
 async function text(path: string, hash: string, saved?: string) {
