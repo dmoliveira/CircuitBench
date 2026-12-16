@@ -88,7 +88,7 @@ function run(c: Circuit, image: string, button: Part, led: Part, pattern: PressP
   // Check intervening states as well as endpoints. A pulse, a floating
   // interval or an extra output edge cannot disappear between observations.
   function stable(from: number, pressed: boolean, on: boolean, end = lab.trace.length) {
-    if (lab.gap) return 'The capture clipped. Reduce unrelated switching and retry.'
+    if (lab.gap) return 'Older events left the capture history. Reduce unrelated switching and retry.'
     for (const s of lab.trace.slice(from, end)) {
       if (s.bits.D2 !== Number(!pressed))
         return `D2 changed unexpectedly at tick ${s.cycle}. Check the input bias.`

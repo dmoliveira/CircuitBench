@@ -97,7 +97,10 @@ export function decodeI2c(trace: Sample[], { scl, sda }: I2cConfig): I2cCapture 
   if (start != null && (fault || !transfers.length))
     notice = fault ?? `Waiting for STOP · ${words.length} complete bytes so far.`
   if (!transfers.length)
-    notice ??= synced ? 'Waiting for START and STOP.' : 'Clipped capture. Waiting for STOP.'
+    notice ??=
+      synced || !trace.length
+        ? 'Waiting for START and STOP.'
+        : 'History starts mid-capture. Waiting for STOP.'
   return { transfers, notice }
 }
 

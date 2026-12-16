@@ -26,6 +26,8 @@ export type Diagnostic = {
     | 'IC_STATE'
     | 'DUPLICATE_ADDRESS'
   message: string
+  // An informational measurement can explain X without reporting a fault.
+  advisory?: string
   pins: [string, string]
   branch?: string
   sampleTick?: number
@@ -42,7 +44,13 @@ export function diagnosed(
   values: Omit<Reading, 'diagnostics' | 'faults'>,
   diagnostics: Diagnostic[],
 ): Reading {
-  return { ...values, diagnostics, faults: diagnostics.map((d) => d.message) }
+  // Keep actionable faults first, including IC and ADC issues appended by
+  // the runtime. The ordinary case needs no extra sorting or copying.
+  const faults: string[] = []
+  for (const d of diagnostics) if (!d.advisory) faults.push(d.message)
+  if (faults.length && faults.length < diagnostics.length)
+    diagnostics = [...diagnostics.filter((d) => !d.advisory), ...diagnostics.filter((d) => d.advisory)]
+  return { ...values, diagnostics, faults }
 }
 export const blank = diagnosed({ volts: {}, amps: {}, logic: {}, residual: 0 }, [])
 
@@ -435,16 +443,23 @@ export function solve(
           branch: p.id,
         })
     }
-    for (const s of t.headers)
-      if (drive[s.id] === 'Z' && t.used.has(s.id) && typeof logic[s.id] === 'string')
+    for (const { id } of t.headers) {
+      if (drive[id] !== 'Z' || !t.used.has(id) || typeof logic[id] !== 'string') continue
+      if (logic[id] === 'X' && /^A[0-5]$/.test(id) && !conflict.has(net(id))) {
         issues.push({
-          code: logic[s.id] === 'Z' ? 'FLOATING_INPUT' : 'INDETERMINATE',
-          pins: [s.id, 'GND'],
-          message:
-            logic[s.id] === 'X' && /^A[0-5]$/.test(s.id) && !conflict.has(net(s.id))
-              ? `${s.id} · Valid analogue voltage, indeterminate digital bit. The ADC still samples the voltage.`
-              : `${s.id} · ${logic[s.id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
+          code: 'INDETERMINATE',
+          pins: [id, 'GND'],
+          message: `${id} · Valid analogue reading`,
+          advisory: `The ADC can sample this voltage. It lies between the digital low and high thresholds (${low * supply} V and ${high * supply} V), so the bit is unknown (X). Digital sampling holds the last bit, initially 0.`,
         })
+      } else {
+        issues.push({
+          code: logic[id] === 'Z' ? 'FLOATING_INPUT' : 'INDETERMINATE',
+          pins: [id, 'GND'],
+          message: `${id} · ${logic[id] === 'Z' ? 'Floating input' : 'Indeterminate input'}. Sampling holds the last bit (initially 0).`,
+        })
+      }
+    }
     return diagnosed({ volts, amps, logic, residual }, issues)
   }
   throw Error('Diode network did not converge in 32 iterations. Check polarity and series resistance.')

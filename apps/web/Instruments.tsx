@@ -291,6 +291,7 @@ export function Instruments({
   const nack = monitorI2c ? missingAck(f.trace, i2c.config, i2c.capture.transfers.at(-1)) : undefined
   const findings = trial && !trial.choice ? [] : f.reading.diagnostics
   const groups = groupFindings(t, nack ? [...findings, nack] : findings)
+  const warnings = groups.filter((group) => !group.main.advisory).length
   const diagnosis = tab === 4 ? investigation(c, t, f, groups, issue, trial, lampLesson) : undefined
   const fault = diagnosis?.d
   const held =
@@ -460,7 +461,7 @@ export function Instruments({
     observer.observe(active)
     reveal()
     return () => observer.disconnect()
-  }, [tab, loggable, groups.length, allTools, firstGuide])
+  }, [tab, loggable, warnings, allTools, firstGuide])
   return (
     <section className="tray">
       <div className="trayNav">
@@ -491,7 +492,7 @@ export function Instruments({
               >
                 <Icon />
                 <span>{i >= 5 ? name.split(' ')[0] : name}</span>
-                {i === 4 && groups.length > 0 && <em>{groups.length}</em>}
+                {i === 4 && warnings > 0 && <em>{warnings}</em>}
               </button>
             ),
           )}

@@ -335,7 +335,9 @@ export function Scope({
           <div
             className="uncaptured"
             style={{ left: 0, width: `${Math.min(100, (clipped * 100) / w.span)}%` }}
-          />
+          >
+            {clipped > w.span * 0.4 && (f.gap ? 'Outside history' : 'Not recorded')}
+          </div>
         )}
         {cursors.map((offset, i) => (
           <span

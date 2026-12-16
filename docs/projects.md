@@ -57,7 +57,7 @@ Start [04 Alias](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook). In
 
 ## Take your notes with you
 
-The lab notebook stores one note and a **Reviewed** mark per lesson in this browser, separately from each circuit. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.
+The lab notebook stores one note and a **Read by me** mark per lesson in this browser, separately from each circuit. Only you set the mark. **Back to lab** returns to the current experiment with its edits and measurements. **Open lab** on another worksheet starts that lesson's example. To start fresh in the same lesson, use the examples menu.
 
 **Log reading** appends observations beneath your prediction. A meter observation might read `[1 ms] R5 · d15 → g15: 454.51 µA`. Scope or logic entries include the selected channels and cursor times. With two scope cursors, each fully recorded voltage channel adds its mean, peak-to-peak voltage and RMS. Export the trace JSON for unrounded values. The note stays editable. Logging a reading does not consume a circuit undo step.
 
@@ -65,7 +65,9 @@ In the serial monitor, **Text** logs the latest complete LF or CRLF line at its 
 
 In **ADC**, choose a retained conversion to log its hold time, pin, voltage, result, reference and ready time. The arrows and slider select by absolute sample number; **Latest** resumes following new readings. `adc.csv` records the 16 MHz tick counts for request, start, hold and ready. A floating input has a blank `input_V` and `fallback=1`. The JSON export uses `null` for the voltage. To compare a signal with the conversion, pause and use **Mark hold** or **Hold → ready**. These set CH1 to the sampled pin against ground and need a matching electrical trace.
 
-In **SPI**, tap a byte, paired bit or waveform to hold a specific transfer. **Log reading** records the probes, mode, bit order, hex byte pairs, warnings and selected sample tick. Choose **Latest** to follow new transfers. A clipped selection becomes unavailable. **CSV** exports all complete retained CS pulses using the current decoder settings. `spi.csv` has one row per sample, or one status row for an invalid pulse. **Show on logic** marks the paused sample on the analyser, where VCD exports the measured wires. For a second decoder setting on the same capture, change the menu and export again.
+**Outside history** means newer events have displaced old records. A frame carries at most 2,048 signal states, 512 ADC results and 4,096 transmitted bytes. These histories roll over independently. In trace JSON, check `signalGap`, `adcMeta.dropped` and `serialMeta.dropped`. The CSV flag `clipped` refers to history. **Saturated** in the ADC view means the input went outside the 0–Vref range. A valid in-range sample can still give the top code, 1023.
+
+In **SPI**, tap a byte, paired bit or waveform to hold a specific transfer. **Log reading** records the probes, mode, bit order, hex byte pairs, warnings and selected sample tick. Choose **Latest** to follow new transfers. A selection outside history becomes unavailable. **CSV** exports all complete retained CS pulses using the current decoder settings. `spi.csv` has one row per sample, or one status row for an invalid pulse. **Show on logic** marks the paused sample on the analyser, where VCD exports the measured wires. For a second decoder setting on the same capture, change the menu and export again.
 
 In **I²C**, each byte opens on clock nine. Choose a bit or tap the trace to see the corresponding tick and SDA voltage. **Log reading** includes the full transaction, probes, selected sample and any decoded CB-T reply. **7-bit hex** hides register interpretation. In both views `i2c.csv` exports all complete retained transactions with one row per rising sample, or one status row for an invalid transaction. `S` starts a transaction, `Sr` starts another address within it, `stop_tick` marks its end. `wire_hex` includes the direction bit on address bytes. A controller NACK after the last data byte is normal. Use **Latest** after a held capture expires, or **Show on logic** while paused for VCD.
 
@@ -75,7 +77,7 @@ In **Encoder**, tap a transition or the waveform. **Log reading** saves the prob
 
 In **Interrupts**, **CSV** writes one row per A:B change to `interrupts.csv`. Each row ends at `until_tick` with a `boundary` of `change`, `gap` or `end`. Only `observed` markers get a delay; divide ticks by 16 for µs. Empty `reads` means uncertain D12 data, distinct from zero reads. **Logic** places cursors on the input and the selected marker. Export the raw trace JSON to keep every D12 read including those before motion. [Interpret the results](teaching.md#interrupt-practical).
 
-**Download notes** collects all your notes and review marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
+**Download notes** collects all your notes and reading marks in `CircuitBench-notes.txt`. The printer button prints the current worksheet with the full note. If the browser refuses local storage, the worksheet shows a **temporary** notice. You can still switch lessons and reopen the notebook in this tab. Download before closing or reloading. The `.ipynb` download is a separate workbook with the Python predictions.
 
 ## History and replay
 

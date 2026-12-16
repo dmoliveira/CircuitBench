@@ -176,8 +176,8 @@ export default function I2c({
                 Wire {busHex(word.raw)} · {i2cMeaning(word)}
               </span>
               <span>
-                {f.gap ? 'Clipped · ' : ''}START {transfer.start} · STOP {transfer.end} ·{' '}
-                {(transfer.end - transfer.start) / 16} µs
+                {f.gap ? 'Older events outside history · ' : ''}START {transfer.start} · STOP{' '}
+                {transfer.end} · {(transfer.end - transfer.start) / 16} µs
               </span>
             </>
           )

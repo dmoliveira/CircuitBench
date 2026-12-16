@@ -56,7 +56,7 @@ export default function Adc({ f, selected, choose, mark, expanded }: Props) {
           disabled={first === last}
           onChange={(e) => choose(+e.target.value)}
         />
-        {f.adcDropped > 0 && <small>{f.adcDropped} clipped</small>}
+        {f.adcDropped > 0 && <small>{f.adcDropped} older samples outside history</small>}
         <button aria-pressed={selected === undefined} onClick={() => choose()}>
           Latest
         </button>
@@ -76,19 +76,31 @@ export default function Adc({ f, selected, choose, mark, expanded }: Props) {
           {expanded && sample.voltage !== null && <Transfer s={sample} />}
         </>
       ) : (
-        <p className="fault">This sample has left the capture. Choose Latest or move the slider.</p>
+        <p className="fault">
+          This sample has left the capture history. Choose Latest or move the slider.
+        </p>
       )}
     </div>
   )
 }
 
+const weights = Array.from({ length: 10 }, (_, i) => 1 << (9 - i))
+
 function CodeWord({ s }: { s: Conversion }) {
   const [bit, setBit] = useState<number>()
   const step = s.reference / 1024
   const floating = s.voltage === null
+  const outside = s.voltage !== null && (s.voltage < 0 || s.voltage > s.reference)
+  const ones = weights.filter((w) => s.code & w)
+  const sum =
+    ones.length > 1
+      ? `${ones.join(' + ')} = `
+      : ones.length
+        ? `Only bit ${Math.log2(s.code)} set → `
+        : 'All bits clear → '
   const bin =
     s.code === 1023
-      ? `V ≥ ${(s.code * step).toFixed(6)} V · top code`
+      ? `${(s.code * step).toFixed(6)} ≤ V ≤ ${s.reference} V · top code`
       : `${(s.code * step).toFixed(6)} ≤ V < ${((s.code + 1) * step).toFixed(6)} V`
   return (
     <div className="adcWord">
@@ -100,29 +112,36 @@ function CodeWord({ s }: { s: Conversion }) {
         <span>{floating ? 'fallback' : '/ 1023'}</span>
       </div>
       <div className="adcBits" role="group" aria-label="10-bit ADC result">
-        {Array.from({ length: 10 }, (_, i) => {
+        {weights.map((weight, i) => {
           const n = 9 - i
-          const value = (s.code >> n) & 1
+          const value = s.code & weight ? 1 : 0
           return (
             <button
               key={n}
-              aria-label={`Bit ${n}: ${value}, weight ${1 << n}`}
+              aria-label={`Bit ${n}: ${value}, weight ${weight}`}
               aria-pressed={bit === n}
               className={value ? 'set' : ''}
               onClick={() => setBit(bit === n ? undefined : n)}
             >
               {value}
-              <small>{1 << n}</small>
+              <small>{weight}</small>
             </button>
           )
         })}
+      </div>
+      <div className="adcSum">
+        {floating ? 'Fallback · ' : ''}
+        {sum}
+        <b>{s.code}</b>
       </div>
       <div className="adcBin">
         {bit !== undefined
           ? `Bit ${bit} · ${(s.code >> bit) & 1} × ${1 << bit} = ${s.code & (1 << bit)} counts`
           : floating
             ? 'Last valid code on this pin, initially 0'
-            : `Bin ${s.code} · ${bin}`}
+            : outside
+              ? `Outside 0–${s.reference} V · saturated at ${s.code}`
+              : `Bin ${s.code} · ${bin}`}
       </div>
     </div>
   )

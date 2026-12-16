@@ -151,7 +151,7 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
       </div>
       {serialDropped > 0 && (
         <div className="serialGap">
-          {serialDropped} earlier bytes clipped
+          {serialDropped} older bytes outside history
           {selected != null && selected < serialDropped ? ' · selection expired' : ''}
         </div>
       )}

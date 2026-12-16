@@ -43,9 +43,9 @@ function filter() {
   const terms = words(search.value)
   const lab = search.value.trim().match(/^(?:lab\s*)?(\d+)$/i)
   let count = 0
-  let reviewed = 0
+  let read = 0
   for (const [i, { el, mark, tokens }] of cards.entries()) {
-    if (!mark.hidden) reviewed++
+    if (!mark.hidden) read++
     el.hidden =
       (!!level.value && el.dataset.level !== level.value) ||
       (replays.checked && !el.dataset.replays) ||
@@ -58,14 +58,14 @@ function filter() {
     if (!el.hidden) count++
   }
   output.textContent = count
-    ? `${count} of ${cards.length} labs${reviewed ? ` · ${reviewed} reviewed on this device` : ''}`
+    ? `${count} of ${cards.length} labs${read ? ` · ${read} marked as read on this device` : ''}`
     : 'No matching labs. Try a different topic or level.'
   clear.disabled = !search.value && !level.value && !replays.checked && !pending.checked
 }
 
 function update() {
   filter()
-  // Keep the public filters in the link, never the local review state.
+  // Keep the public filters in the link, never the local reading marks.
   const url = new URL(location.href)
   for (const [key, value] of [
     ['q', search.value],
@@ -85,9 +85,9 @@ function progress() {
       mark.hidden = true
     }
   }
-  const anyReviewed = cards.some(({ mark }) => !mark.hidden)
-  pending.closest('label')!.hidden = !anyReviewed
-  if (!anyReviewed) pending.checked = false
+  const anyRead = cards.some(({ mark }) => !mark.hidden)
+  pending.closest('label')!.hidden = !anyRead
+  if (!anyRead) pending.checked = false
   filter()
 }
 form.addEventListener('input', update)

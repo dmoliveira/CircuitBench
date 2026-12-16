@@ -184,7 +184,7 @@ export default function Spi({ f, pins, state, mark }: Props) {
                 CS at {time(transfer.start)} ms · {(transfer.end - transfer.start) / 16} µs selected
               </span>
               <span>
-                {f.gap ? 'Earlier events clipped · ' : ''}
+                {f.gap ? 'Older events outside history · ' : ''}
                 {transfer.words.length * 8} samples · MOSI / MISO in hex
               </span>
             </>

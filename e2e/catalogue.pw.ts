@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 test.describe('lesson discovery', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('a shared search opens a replay worksheet offline and reflects its local review', async ({
+  test('a shared search opens a replay worksheet offline and reflects its local reading mark', async ({
     page,
     context,
   }) => {
@@ -55,18 +55,19 @@ test.describe('lesson discovery', () => {
       readFileSync(await (await file).path()).equals(readFileSync('docs/images/interrupts.webp')),
     ).toBe(true)
     await page.getByLabel('Lab notes').fill('Private prediction')
-    await page.getByRole('checkbox', { name: 'Reviewed' }).check()
+    await page.getByRole('checkbox', { name: 'Read by me' }).check()
     const next = context.waitForEvent('page')
     await page.getByRole('link', { name: 'Find a lesson' }).tap()
     const index = await next
     await index.getByLabel('Search lessons').fill('Lab 28')
-    await expect(index.locator('article:visible')).toContainText('✓ Reviewed')
+    await expect(index.locator('article:visible')).toContainText('✓ Read by me')
+    await expect(index.getByRole('status')).toContainText('1 marked as read on this device')
     await expect(index.locator('body')).not.toContainText('Private prediction')
     const share = index.url()
-    await index.getByLabel('Hide reviewed').check()
+    await index.getByLabel('Unread only').check()
     await expect(index.getByRole('status')).toContainText('No matching labs')
     expect(index.url()).toBe(share)
-    await page.getByRole('checkbox', { name: 'Reviewed' }).uncheck()
+    await page.getByRole('checkbox', { name: 'Read by me' }).uncheck()
     await expect(index.locator('article:visible h2')).toHaveText('Polling vs interrupts')
     await index.getByRole('button', { name: 'Clear filters' }).tap()
     await expect(index.getByLabel('Search lessons')).toHaveValue('')

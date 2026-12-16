@@ -32,7 +32,7 @@
 
 ## 🧪 Choose a starting point
 
-Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner), [sensor experiments](https://dmoliveira.github.io/CircuitBench/notebook/?q=sensor) or [replay challenges](https://dmoliveira.github.io/CircuitBench/notebook/?replays=1). Search by part, topic or lab number. Share the filtered URL with your class. **Hide reviewed** uses the checkmarks on your device.
+Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner), [sensor experiments](https://dmoliveira.github.io/CircuitBench/notebook/?q=sensor) or [replay challenges](https://dmoliveira.github.io/CircuitBench/notebook/?replays=1). Search by part, topic or lab number. Share the filtered URL with your class. **Unread only** uses the **Read by me** marks on your device.
 
 | Level | Interactive experiments | What to measure |
 | --- | --- | --- |

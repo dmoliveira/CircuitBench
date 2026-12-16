@@ -7,7 +7,7 @@ import { catalogue as parts } from '../packages/topology'
 import { example } from '../packages/topology/examples'
 
 // Serve all lessons as HTML, even with JavaScript turned off. Search and
-// review marks are local enhancements; the index never starts a simulation.
+// reading marks are local enhancements; the index never starts a simulation.
 export function catalogue(html: string) {
   if (!html.includes('<!--lessons-->') || !html.includes('<!--schema-->'))
     throw new Error('Missing lesson index template markers')
@@ -68,7 +68,7 @@ export function catalogue(html: string) {
         data-replays={classroom?.experiments.length}
       >
         <small>
-          Lab {number} · {level} <span hidden>✓ Reviewed</span>
+          Lab {number} · {level} <span hidden>✓ Read by me</span>
         </small>
         <h2 id={`name-${i}`}>{name}</h2>
         <strong>{lesson.question}</strong>

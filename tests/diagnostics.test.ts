@@ -62,6 +62,29 @@ test('conflict evidence groups only the affected conductor and retains both driv
   expect(groups[1].main.pins).toEqual(['D4', 'GND'])
 })
 
+test('a valid analogue midpoint does not hide a warning or excuse opposing drivers', () => {
+  const c = example('divider')
+  const midpoint = solve(c, compile(c), { A0: 'Z' })
+  expect(midpoint.logic.A0).toBe('X')
+  expect(midpoint.volts.A0).toBeCloseTo(2.5, 9)
+  expect(midpoint.faults).toEqual([])
+  expect(midpoint.diagnostics[0].advisory).toContain('1.5 V and 3 V')
+  c.wires.push({ id: 'W4', pins: ['A1', 'j9'], colour: '#123456' })
+  const mixed = solve(c, compile(c), { A0: 'Z', A1: 'Z' })
+  expect(mixed.diagnostics[0].code).toBe('FLOATING_INPUT')
+  expect(mixed.faults).toHaveLength(1)
+  const bus = example('empty')
+  bus.wires.push(
+    { id: 'W1', pins: ['A0', 'j9'], colour: '#123456' },
+    { id: 'W2', pins: ['D2', 'i9'], colour: '#123456' },
+    { id: 'W3', pins: ['D3', 'h9'], colour: '#123456' },
+  )
+  const conflict = solve(bus, compile(bus), { A0: 'Z', D2: 1, D3: 0 })
+  expect(conflict.logic.A0).toBe('X')
+  expect(conflict.diagnostics[0].code).toBe('DRIVE_CONFLICT')
+  expect(conflict.diagnostics.some((d) => d.advisory)).toBe(false)
+})
+
 test('the latest completed transfer separates target and controller NACKs and respects rewiring', () => {
   const c = example('thermometer')
   const lab = new Lab(c, readFileSync('fixtures/firmware/ThermoBus.hex', 'utf8'))

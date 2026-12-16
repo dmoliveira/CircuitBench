@@ -75,12 +75,11 @@ type Props = {
   investigate: (key: string) => void
 }
 function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) {
-  const analogue = item.code === 'INDETERMINATE' && /^A[0-5]$/.test(item.pins[0])
   return (
-    <button className={analogue ? 'analogueInfo' : 'fault'} onClick={() => open(findingKey(item))}>
-      {analogue ? `${item.pins[0]} · Valid analogue reading` : item.message}
+    <button className={item.advisory ? 'analogueInfo' : 'fault'} onClick={() => open(findingKey(item))}>
+      {item.message}
       <span>
-        {analogue ? 'Why is the digital bit unknown?' : 'See evidence'} <ChevronRight />
+        {item.advisory ? 'Why is the digital bit unknown?' : 'See evidence'} <ChevronRight />
       </span>
     </button>
   )

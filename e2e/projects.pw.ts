@@ -91,7 +91,7 @@ test.describe('on-demand lesson files', () => {
   })
 })
 
-test('worksheet review survives reload and returning to the bench preserves a paused measurement', async ({
+test('worksheet reading marks survive reload and returning to the bench preserves a paused measurement', async ({
   page: p,
 }) => {
   await p.goto('./?lab=12')
@@ -100,13 +100,14 @@ test('worksheet review survives reload and returning to the bench preserves a pa
   await p.locator('.scopeGrid').press('End')
   await p.getByTitle('Lab notebook').click()
   await p.getByLabel('Lab notes').fill('At τ: 3.151 V')
-  await p.getByRole('checkbox', { name: 'Reviewed' }).check()
+  await p.getByRole('checkbox', { name: 'Read by me' }).check()
+  expect(await p.evaluate(() => localStorage.getItem('cb-done-1-11'))).toBe('1')
   await p.getByRole('button', { name: 'Back to lab' }).click()
   await expect(p.locator('.cursor')).toContainText('3.151 V')
   await p.reload()
   await p.getByTitle('Lab notebook').click()
   await expect(p.getByLabel('Lab notes')).toHaveValue('At τ: 3.151 V')
-  await expect(p.getByRole('checkbox', { name: 'Reviewed' })).toBeChecked()
+  await expect(p.getByRole('checkbox', { name: 'Read by me' })).toBeChecked()
   await p.getByRole('button', { name: /Measure a GPIO driver/ }).click()
   await expect(p.getByLabel('Lab notes')).toHaveValue('')
   await p.getByRole('button', { name: 'Open lab' }).click()
@@ -129,7 +130,7 @@ test('blocked worksheet storage keeps a usable lab and exports temporary notes a
   await expect(p.locator('.notebook').getByRole('status')).toContainText('temporary')
   const text = 'R1: 1 kΩ\nEstimate: 24.84 Ω'
   await p.getByLabel('Lab notes').fill(text)
-  await p.getByRole('checkbox', { name: 'Reviewed' }).check()
+  await p.getByRole('checkbox', { name: 'Read by me' }).check()
   await p.getByRole('button', { name: /Four levels, one pin/ }).click()
   await p.getByLabel('Lab notes').fill('511 counts')
   await p.keyboard.press('Escape')
@@ -139,7 +140,7 @@ test('blocked worksheet storage keeps a usable lab and exports temporary notes a
   await p.getByText('Download notes', { exact: true }).click()
   const notes = readFileSync(await (await file).path(), 'utf8')
   expect(notes).toContain('511 counts')
-  expect(notes).toContain('Lab 19 · Measure a GPIO driver · Reviewed')
+  expect(notes).toContain('Lab 19 · Measure a GPIO driver · Read by me')
   expect(notes).toContain(text)
   await p.getByRole('button', { name: 'Back to lab' }).click()
   await p.getByTitle('Step 1 ms').click()

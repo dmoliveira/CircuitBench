@@ -25,9 +25,9 @@ export default function Notebook({
   const active = useRef<HTMLButtonElement>(null)
   const lesson = lessons[page]
   const pack = lesson.classroom
-  const { text, reviewed } = pages[page]
-  const count = pages.filter((p) => p.reviewed).length
-  const hasNotes = pages.some((p) => p.text || p.reviewed)
+  const { text, readByMe } = pages[page]
+  const count = pages.filter((p) => p.readByMe).length
+  const hasNotes = pages.some((p) => p.text || p.readByMe)
   const returning = page === num && resume
   const custom = returning && lesson.contacts && contactTest
   const apply = custom && reuse && !custom.unavailable ? custom : undefined
@@ -44,17 +44,17 @@ export default function Notebook({
     return () => observer.disconnect()
   }, [page])
 
-  function update(field: 'text' | 'reviewed', value: string | boolean) {
+  function update(field: 'text' | 'readByMe', value: string | boolean) {
     const next = pages.slice()
     next[page] = { ...pages[page], [field]: value }
     setBook({ pages: next, temporary: saveNote(page, field, value) })
   }
 
   function exportNotes() {
-    const entries = pages.flatMap(({ text, reviewed }, i) =>
-      text || reviewed
+    const entries = pages.flatMap(({ text, readByMe }, i) =>
+      text || readByMe
         ? [
-            `Lab ${number(i)} · ${lessons[i].name} · ${reviewed ? 'Reviewed' : 'In progress'}\n${lessons[i].question}\n\n${text}`,
+            `Lab ${number(i)} · ${lessons[i].name}${readByMe ? ' · Read by me' : ''}\n${lessons[i].question}\n\n${text}`,
           ]
         : [],
     )
@@ -79,7 +79,7 @@ export default function Notebook({
           >
             <small>{number(i)}</small>
             {l.name}
-            {pages[i].reviewed && <Check aria-label="Reviewed" />}
+            {pages[i].readByMe && <Check aria-label="Read by me" />}
           </button>
         ))}
       </nav>
@@ -153,7 +153,7 @@ export default function Notebook({
         <p>{lesson.change}</p>
         {temporary && (
           <p className="temporary" role="status">
-            Notes and review marks are temporary. Download your notes before reloading or closing this
+            Notes and reading marks are temporary. Download your notes before reloading or closing this
             tab.
           </p>
         )}
@@ -168,10 +168,11 @@ export default function Notebook({
           <label>
             <input
               type="checkbox"
-              checked={reviewed}
-              onChange={(e) => update('reviewed', e.target.checked)}
+              checked={readByMe}
+              aria-description="A reading mark for this worksheet. Circuit checks run separately."
+              onChange={(e) => update('readByMe', e.target.checked)}
             />{' '}
-            Reviewed
+            Read by me
           </label>
           <button title="Print worksheet" onClick={() => window.print()}>
             <Printer />
@@ -189,7 +190,7 @@ export default function Notebook({
             Jupyter notebook ↓
           </a>
           <small>
-            {count}/{lessons.length} reviewed
+            {count}/{lessons.length} marked as read
           </small>
           <button disabled={!hasNotes} onClick={exportNotes}>
             <Download />

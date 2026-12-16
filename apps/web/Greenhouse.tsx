@@ -247,7 +247,12 @@ export default function Greenhouse({
       )}
       {!!(clipped || skipped || rewired) && (
         <small className="scanGap">
-          {[clipped && 'Clipped', rewired && 'After edit', !!skipped && `${skipped} unpaired D8 edges`]
+          {[
+            f.gap && 'Older events outside history',
+            f.adcDropped > 0 && `${f.adcDropped} older samples outside history`,
+            rewired && 'After edit',
+            !!skipped && `${skipped} unpaired D8 edges`,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </small>

@@ -4,6 +4,8 @@ import { lessons } from '../../packages/lessons'
 // switching lessons, without shadowing successful saves from other tabs.
 const pending = new Map<string, string>()
 const noteKey = (i: number) => `cb-note-1-${i}`
+// Keep earlier reading marks. This is a bookmark, independent of the
+// measurements and the functional check on a particular circuit revision.
 export const markKey = (i: number) => `cb-done-1-${i}`
 
 export function readNotebook() {
@@ -18,12 +20,12 @@ export function readNotebook() {
   }
   const pages = lessons.map((_, i) => ({
     text: read(noteKey(i)),
-    reviewed: read(markKey(i)) === '1',
+    readByMe: read(markKey(i)) === '1',
   }))
   return { pages, temporary }
 }
 
-export function saveNote(page: number, field: 'text' | 'reviewed', value: string | boolean) {
+export function saveNote(page: number, field: 'text' | 'readByMe', value: string | boolean) {
   const key = field === 'text' ? noteKey(page) : markKey(page)
   const data = typeof value === 'string' ? value : value ? '1' : '0'
   try {

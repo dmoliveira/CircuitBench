@@ -76,7 +76,7 @@ export function investigation(
   const group =
     groups.find((g) => [g.main, ...g.related].some((d) => findingKey(d) === wanted)) ?? groups[0]
   const d = group?.main
-  const hint = d && question(d)
+  const hint = d && (d.advisory ?? question(d))
   const sequence = buttonSequence(c, f)
   const answer = trial && lampResult(c, t, f, trial)
   const result =
@@ -147,6 +147,7 @@ export function investigation(
       trial?.choice && `My diagnosis: ${paths[trial.choice]}`,
       result,
       status,
+      d?.advisory,
       ...(group?.related.map((other) => other.message) ?? []),
       `Voltages vs GND: ${facts.map((p) => p.text).join(' · ')}`,
       [current, loadReading].filter(Boolean).join(' · '),
@@ -246,7 +247,7 @@ export function Diagnostics({
             )}
             <span>{d ? source(d) : profiles[c.board].engine}</span>
           </div>
-          <p className={d || f.error ? 'fault' : 'diagClear'}>{status}</p>
+          <p className={f.error || (d && !d.advisory) ? 'fault' : 'diagClear'}>{status}</p>
           {checkCircuit && (
             <p className="versionCheck">
               Functional check · {lastCheck ? checkStatus(lastCheck) : 'Not checked on this version'}
@@ -376,7 +377,8 @@ export function Diagnostics({
       </div>
       <p className="diagnosticModel">
         {profiles[c.board].engine} · {f.cycle} ticks · {f.trace.length} states{' '}
-        {f.gap ? '· earlier events truncated' : ''} · KCL {f.reading.residual.toExponential(2)} A{' · '}
+        {f.gap ? '· older events outside history' : ''} · KCL {f.reading.residual.toExponential(2)} A
+        {' · '}
         Nominal supply · generic components ·{' '}
         {c.board === 'uno' ? 'instruction boundaries' : 'teaching steps'} · ideal voltage probes · serial
         callbacks
