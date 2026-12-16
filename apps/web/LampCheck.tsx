@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BookOpen, Check, Download, FlaskConical, Play } from 'lucide-react'
 import type { Attempt, Change, LampCheck as Result } from '../../packages/lessons/checkLamp'
 import { debounceWindow } from '../../packages/lessons/contacts'
-import type { CheckRequest } from '../../packages/lessons/checkLamp.worker'
+import type { CheckRequest } from '../../packages/lessons/experiment.worker'
 import type { Circuit } from '../../packages/topology'
 import { download, type Program } from './firmware'
 import { format } from './multimeter'
 import { appendReading } from './notes'
+import { useExperiment } from './useExperiment'
 
 function delay(e: Change) {
   if (e.response == null) return '—'
@@ -211,37 +212,13 @@ export function LampCheck({
   stale: boolean
   replay?: (i: number) => void
 }) {
-  const [result, setResult] = useState<Result>()
   const mode = replay ? 'debounce' : 'immediate'
-  useEffect(() => {
-    if (stale) return
-    setResult(undefined)
-    const worker = new Worker(new URL('../../packages/lessons/checkLamp.worker.ts', import.meta.url), {
-      type: 'module',
-    })
-    function stop() {
-      clearTimeout(timeout)
-      worker.terminate()
-    }
-    function finish(data: Result) {
-      stop()
-      setResult(data)
-    }
-    const timeout = setTimeout(
-      () => finish({ unavailable: 'Check timed out. Reduce unrelated switching and try again.' }),
-      15000,
-    )
-    worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data)
-    worker.onerror = () =>
-      finish({ unavailable: 'Could not load the check. Reconnect and reload the bench.' })
-    worker.postMessage({
-      circuit,
-      image: program.image,
-      hash: program.hash,
-      mode,
-    } satisfies CheckRequest)
-    return stop
-  }, [circuit, program, stale, mode])
+  const request = useMemo<CheckRequest | undefined>(
+    () =>
+      stale ? undefined : { kind: 'lamp', circuit, image: program.image, hash: program.hash, mode },
+    [circuit, program, stale, mode],
+  )
+  const result = useExperiment(request)
   return (
     <div className="checkSheet">
       {stale ? (
