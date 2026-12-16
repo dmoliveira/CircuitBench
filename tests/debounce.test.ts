@@ -17,14 +17,15 @@ function replay(i: number, program = 'Debounce') {
   return lab.frame()
 }
 
-test('the same clean, bouncing, short, double and phase schedules reach two different real sketches', () => {
-  for (const [i, [raw, actual, predicted]] of [
-    [2, 2, 2],
-    [14, 2, 2],
-    [14, 0, 0],
-    [28, 4, 4],
-    [4, 2, 0],
-  ].entries()) {
+test.each([
+  ['clean', 0, 2, 2, 2],
+  ['bouncing', 1, 14, 2, 2],
+  ['short', 2, 14, 0, 0],
+  ['double', 3, 28, 4, 4],
+  ['phase', 4, 4, 2, 0],
+] as const)(
+  '%s: the same contact schedule reaches two different real sketches',
+  (_, i, raw, actual, predicted) => {
     for (const program of ['ButtonLamp', 'Debounce']) {
       const f = replay(i, program)
       const c = debounce(f.trace, f.cycle, 20)
@@ -33,8 +34,8 @@ test('the same clean, bouncing, short, double and phase schedules reach two diff
       expect(c.intervals.filter((e) => e.observed === 'paired')).toHaveLength(c.actual)
       expect(c.intervals.filter((e) => e.ideal != null)).toHaveLength(predicted)
     }
-  }
-})
+  },
+)
 
 test('two equal 19.5 ms presses disagree under millis(); changing the ideal interval never changes measured edges', () => {
   const f = replay(4)
