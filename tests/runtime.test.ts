@@ -2,6 +2,7 @@ import { test, expect } from 'vitest'
 import { readFileSync as read } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Lab } from '../packages/runtime'
+import { freshConversion } from '../packages/instruments/adc'
 import { Uno } from '../packages/board-uno'
 import { adcConfig, usart0Config } from 'avr8js'
 import { parseHex } from '../packages/board-uno/hex'
@@ -105,10 +106,14 @@ test('ReadA0 follows a moving wiper until hold, then ignores changes until the n
   lab.advance(3260) // Pause exactly at hold; a live edit here follows the sample.
   lab.set('RV1', 75)
   expect(lab.frame().adc).toHaveLength(0)
+  lab.advance(16000)
+  expect(lab.frame().adc[0].code).toBe(256)
+  expect(freshConversion(lab.frame())).toBeUndefined()
   lab.advance(960000)
   const [first, next] = lab.frame().adc
   expect(first).toMatchObject({ pin: 'A0', voltage: 1.25, code: 256 })
   expect(next).toMatchObject({ first: false, voltage: 3.75, code: 768 })
+  expect(freshConversion(lab.frame(), 'A0')).toBe(next)
   expect((next.start - first.start) % 128).toBe(0)
   expect(next.cycle - next.start).toBeGreaterThanOrEqual(1.5 * 128)
   expect(next.cycle - next.start).toBeLessThan(1.5 * 128 + 4)
@@ -126,7 +131,9 @@ test('unwired ADC samples have no voltage and disclose the initial or last sampl
   const lab = new Lab(open, image('ReadA0'))
   lab.advance(120000)
   expect(lab.frame().reading.faults.join()).toContain('initial code 0')
+  expect(freshConversion(lab.frame())?.voltage).toBeNull()
   lab.edit(c)
+  expect(freshConversion(lab.frame())).toBeUndefined()
   lab.set('RV1', 75)
   lab.advance(960000)
   expect(lab.frame().reading.faults).toEqual([])

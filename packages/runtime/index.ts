@@ -40,6 +40,7 @@ export class Lab {
   serialFormats: SerialFormat[] = []
   events: Stimulus[] = []
   private turns = new Map<string, Stimulus>()
+  private changeTick = 0
   log: Stimulus[] = []
   replayable = true
   gap = false
@@ -81,6 +82,7 @@ export class Lab {
   }
   edit(c: Circuit) {
     if (this.cpu.cycles) this.replayable = false
+    this.changeTick = this.cpu.cycles
     const previous = this.c
     this.c = c
     this.topology = compile(c)
@@ -255,6 +257,7 @@ export class Lab {
     if (value !== next) this.set(id, next)
   }
   private apply(id: string, value: number) {
+    this.changeTick = this.cpu.cycles
     this.inputs[id] = value
     if (this.log.length < 4096) this.log.push({ cycle: this.cpu.cycles, id, value })
     else this.replayable = false
@@ -332,6 +335,7 @@ export class Lab {
     this.beginExposure()
     return {
       cycle,
+      changeTick: this.changeTick,
       paused,
       brightness,
       drive: this.drive,

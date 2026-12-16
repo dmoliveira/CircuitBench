@@ -22,6 +22,8 @@ export type Stimulus = { cycle: number; id: string; value: number }
 export type Trigger = { pin: string; edge: 'rising' | 'falling' }
 export type Frame = {
   cycle: number
+  // Last applied control or wiring change, even after trace/log eviction.
+  changeTick: number
   reading: Reading
   serial: Byte[]
   serialDropped: number
@@ -48,6 +50,7 @@ export type Frame = {
 }
 export const emptyFrame: Frame = {
   cycle: 0,
+  changeTick: 0,
   reading: blank,
   serial: [],
   serialDropped: 0,

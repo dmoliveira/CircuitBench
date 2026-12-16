@@ -8,6 +8,16 @@ export function conversion(f: Frame, selected?: number) {
   return selected === undefined ? f.adc.at(-1) : f.adc[selected - f.adcDropped - 1]
 }
 
+// A conversion can finish after a new knob position even though it sampled
+// the old one. A hold on the change tick precedes that input, too.
+export function freshConversion(f: Frame, pin?: string) {
+  for (let i = f.adc.length - 1; i >= 0; i--) {
+    const sample = f.adc[i]
+    if (sample.cycle <= f.changeTick) return
+    if (!pin || sample.pin === pin) return sample
+  }
+}
+
 export function adcNote(s: Conversion) {
   const reading =
     s.voltage === null
