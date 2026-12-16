@@ -109,6 +109,11 @@ export const lessons: Lesson[] = [
     key: 'divider',
     name: 'Voltage divider',
     meter: { pins: ['A0', 'GND'] },
+    figure: {
+      image: 'divider.svg',
+      caption:
+        'A0 falls from 2.500 V to 1.667 V. The current through R1 rises from 250.00 µA to 333.33 µA, then splits between the two paths to ground.',
+    },
     level: 'Intermediate',
     question: 'Is A0 half the supply?',
     predict: 'R1 = R2. What voltage do you expect at A0?',
@@ -121,6 +126,11 @@ export const lessons: Lesson[] = [
     key: 'loaded',
     name: 'Load the divider',
     meter: { pins: ['A0', 'GND'] },
+    figure: {
+      image: 'divider-loads.svg',
+      caption:
+        'A 10 MΩ meter draws just 249.88 nA here. A0 drops by 1.249 mV, enough to move the ADC code from 512 to 511.',
+    },
     level: 'Intermediate',
     question: 'Is A0 still half of 5 V?',
     predict: 'How will R3 change A0 and the R1 current?',

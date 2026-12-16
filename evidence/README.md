@@ -623,6 +623,28 @@ The [first workbook deployment](https://github.com/dmoliveira/CircuitBench/actio
 
 **Workbook.** Run the [Lab 17 cell](../docs/CircuitBench.ipynb) beside the nine JSON files. On one capture, both `111` rows ended at tick 32,209,707. The 12 conducting branches gave 1,000.000 Ω loads and 25.000 Ω drivers. The maximum absolute difference from the eight intact analytical predictions was 4.39 × 10⁻¹⁷ A. `nbformat` validated 90 cells; all 30 Python cells ran both with and without RGB data.
 
+**Release.** [Build and publish](https://github.com/dmoliveira/CircuitBench/actions/runs/49748206632) passed; the browser step took 8 min 32 s. On Pages, after disconnecting the browser, all eight settings and the open-return fault matched the reference currents, all 20 lesson images decoded, and all five chart downloads matched their source files. The result at tick 6,251,229 retained both measurements after reload: 6.763 and 0.000 mA. The standalone document made no network requests. The 29 offline one-step traces retained all 614,071 bytes and hashes. Lightweight startup changed by +245 / +243 gzip bytes in Labs 01 / 29. The interrupted upgrade from `d0f3d1b` fetched 53 of 126 files on retry (290,341 of 3,431,521 gzip bytes).
+
+## Cycle 36 · Voltage divider loading
+
+**Reproduce the comparison.** From [Lab 05 or Lab 06](../docs/teaching.md#does-a-meter-change-the-voltage), choose a prediction in Guided mode. Add or remove R3, log both values and try Undo and Redo. The initial 1 ms trace SHA-256s matched `6f93eb6`: `9a1ce5f53465c851137eb288deec9dc93f0634ea413f4e38ab0b183869c5dad2` and `0702deaedf50b117b0683c44b6f3e729de557a8838a6f20f5fd5ab82a7e473f5`. The edit changed the DC solution at tick 16,000 without changing the ADC or serial history. Logging the pair left the edited JSON byte-identical.
+
+| R3 | A0 (V) | R1 (µA) | R2 (µA) | R3 (µA) | Fresh ADC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Absent | 2.500000 | 250.00 | 250.00 | — | 512 |
+| 10 MΩ | 2.498751 | 250.12 | 249.88 | 0.25 | 511 |
+| 47 kΩ | 2.259615 | 274.04 | 225.96 | 48.08 | 462 |
+| 10 kΩ | 1.666667 | 333.33 | 166.67 | 166.67 | 341 |
+| 1 kΩ | 0.416667 | 458.33 | 41.67 | 416.67 | 85 |
+
+**Independent check.** Run `node tools/divider.mjs` against the production preview on port 4197 with Chromium and ngspice installed. The [script](../tools/divider.mjs) takes the cached bench offline, exports the five steady loads and a paused edit, and generates the [circuit pair](../docs/images/divider.svg) and [load chart](../docs/images/divider-loads.svg) from actual readings. Maximum absolute differences against the separate ngspice 47 decks: 4.45 × 10⁻¹⁶ V and 5.43 × 10⁻²⁰ A (upper bounds across five voltages and fourteen currents). Maximum `|I1 − I2 − I3|` before display rounding was 5.43 × 10⁻²⁰ A or less.
+
+**Workbook.** Place the [notebook](../docs/CircuitBench.ipynb) beside `build/divider/divider-edited.json` and `divider-sweep.json`. In one run the edited export retained the old 512 hold, and 12/12 holds in the sweep matched the recorded A0 voltage and predicted code for the corresponding circuit. `nbformat` validated all 90 cells and all 30 Python cells ran with and without these traces. All 22 lesson images decoded offline. All seven SVG downloads matched the source bytes and had no overlapping labels.
+
+**Evidence in both directions.** [Browser checks](../e2e/dividers.pw.ts) cover the real worker with a delayed edit, reversing R1, retaining a 10 MΩ load, changing the base circuit, disconnecting A0 and starting loaded offline. The [topology checks](../tests/divider.test.ts) include occupied clips and a driven midpoint. In both orders the A/B wiring IDs `d31f660c6736` and `0fa1916c1e40` and the `ReadA0.hex` digest matched the exported projects. The WebGL and lightweight results survived offline reload. **Capture both loads** fit at 18/18 sizes in each lesson. With maximum-length responses, the preview and standalone HTML printed on one Letter and one A4 page respectively, including both wiring IDs and the end of the explanation.
+
+**Reach and cost.** Across 18 sizes, two contrast settings and both lessons, the prediction buttons were fully visible in **72/72** layouts and the measured comparison, diagram, load toggle and log action in **72/72**, previously unavailable. All four presets fit in **36/36** loaded layouts, including 568 × 320. No horizontal overflow. Keyboard focus stayed on the selected load after the worker acknowledged the edit. Against `6f93eb6` the 29 one-step offline traces matched byte for byte by SHA-256 (614,071 bytes). Initial lightweight JS and firmware increased by 416 / 418 gzip bytes in Labs 01 / 29. Neither requested the divider panel.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

@@ -379,7 +379,26 @@ The firmware sends the same commands within each pair. In 02 and 04, D5 is disco
 
 ## Multimeter practical
 
-**[06 · Load the divider](https://dmoliveira.github.io/CircuitBench/?lab=6)** With power off, the supply is disconnected. From A0 to GND the two lower 10 kΩ resistors give 5 kΩ. Run: the voltage is 1.667 V. Choose **Branch current** and log each resistor. R1 supplies 333.33 µA; R2 and R3 each take 166.67 µA. Ask why adding the two displayed readings gives 333.34 µA. Use the unrounded voltages in the Python notebook to distinguish display rounding from a failure of Kirchhoff’s current law. Remove R3 and repeat: 10 kΩ, 2.500 V, 250.00 µA.
+### Does a meter change the voltage?
+
+1. Start [05 · Voltage divider](https://dmoliveira.github.io/CircuitBench/?lab=5) in Guided mode. With power off, the supply is disconnected. The meter sees only R2 between A0 and ground: **10.000 kΩ**. Choose **Below half**, **Half** or **Above half** in Lab guide. In Guided mode this advances the Uno by 1 ms. Which part of the circuit sets A0?
+2. Tap the R1 reading under **Now**. Follow the arrow on the meter from the supply towards A0. Reverse the arrow. Which changed: the circuit or the sign? Tap A0 in the guide to return to the voltage measurement.
+3. Choose **Add R3**. The clock stays paused. Compare both columns and choose **Log pair**. Or start [06 · Load the divider](https://dmoliveira.github.io/CircuitBench/?lab=6) at **5.000 kΩ**, predict, then **Remove R3**. The left column always shows the circuit without R3. **Earlier** means a measurement from this run. If you change R1 or R2, take a new pair.
+4. For a hand-in, open **Notebook → One-page result → Capture both loads** with both slots empty. A and B can share the same tick but have different wiring IDs. Explain the difference before printing. Capture or log the comparison before resetting the power.
+
+![A0 drops from 2.500 to 1.667 V. R1 supplies more current, split between the two lower resistors.](images/divider.svg)
+
+**Follow the current.** R2 and R3 in parallel give 5 kΩ. The source now sees 15 kΩ instead of 20 kΩ. R1 supplies **333.33 µA**; R2 and R3 each carry **166.67 µA**. Why does their displayed sum give 333.34 µA? Check Kirchhoff’s current law with the unrounded currents in the [Python notebook](CircuitBench.ipynb).
+
+**Catch an old conversion.** In Lab 05, choose **Export trace JSON** immediately after **Add R3**. Save it beside the workbook as `divider-edited.json`. The voltage changed at tick 16,000. The ADC still holds **2.500 V → 512** from tick 3,260. The guide waits for a new sample. Run until it shows **1.666667 V → 341**, then pause. The [sketch](../fixtures/firmware/ReadA0/ReadA0.ino) waits 50 ms between reads.
+
+**Model a real input.** The built-in voltage probe is ideal. Use R3 to represent a meter's finite input resistance across R2. Try the presets, running until a new **ADC hold** appears after each edit. Pause and export the final trace as `divider-sweep.json` without powering off. The Lab 06 cell recovers each load from its measured voltage and current, then matches conversions to the circuit in effect at the hold tick.
+
+![Measured A0, R1 current and ADC code at five input resistances](images/divider-loads.svg)
+
+**Derive the loading error.** Looking into A0, the open-circuit voltage is 2.5 V. To find the Thévenin resistance, replace the ideal voltage source with a short: `Rout = R1 ∥ R2 = 5 kΩ`. This differs from disconnecting the source for the unpowered meter. With R3 connected, `A0 = 2.5 × R3 / (Rout + R3)`. A 10 MΩ input draws **249.88 nA**, lowering A0 by only **1.249 mV**. The ideal divider sits exactly on the boundary of code 512. Any small downward change crosses that boundary even though one whole count spans 4.883 mV.
+
+### Follow a closed contact
 
 **[18 · A closed contact](https://dmoliveira.github.io/CircuitBench/?lab=18)** Set the red tip to e9, black to f9. With both poles open, expect **Open** unpowered and 5.000 V powered. Close DS1.1 only. Its finite contact drops 16.667 µV. Swap tips to reverse the sign. **Reset and power off** leaves the switch closed: 0.100 Ω, within the 30 Ω continuity threshold. Then open DS1.1 and close DS1.2. Can students find the alternate 30,000.1 Ω path?
 

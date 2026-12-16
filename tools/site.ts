@@ -138,11 +138,95 @@ if streams:
     print("Captures:", len(streams), "· Distinct UART byte streams:", len(set(streams)))
 else:
     print("Optional: put lamp-01.json through lamp-04.json beside this notebook.")`,
-  'print(5 * 10000 / (10000 + 10000), "V")',
-  `load = 1 / (1/10000 + 1/10000)
-mid = 5*load/(10000+load)
-print("Unpowered:",load,"Ω; powered:",mid,"V")
-print("R1, R2, R3 (µA):", [round(x*1e6/10000,2) for x in [5-mid,mid,mid]])`,
+  `import json, pathlib
+
+def predict_divider(r1, r2, r3=None):
+    lower = r2 if r3 is None else 1 / (1/r2 + 1/r3)
+    source = 5 / (r1 + lower)
+    mid = source * lower
+    print(f"Resistance to ground, unpowered: {lower/1000:.3f} kΩ")
+    print(f"Powered: A0 {mid:.6f} V · R1 {source*1e6:.2f} µA · R2 {mid/r2*1e6:.2f} µA")
+    if r3 is not None:
+        print(f"R3 {mid/r3*1e6:.2f} µA · R1 minus R2 and R3: {source-mid/r2-mid/r3:.3g} A")
+    return mid, source
+
+bare = predict_divider(10000, 10000)
+loaded = predict_divider(10000, 10000, 10000)
+print(f"Adding R3: A0 {loaded[0]-bare[0]:+.6f} V · R1 {(loaded[1]-bare[1])*1e6:+.3f} µA")
+
+# Export immediately after adding R3, before resuming the clock.
+path = pathlib.Path("divider-edited.json")
+if path.is_file():
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    if trace.get("board") != "uno" or not trace.get("signals") or trace["units"].get("R1") != "A":
+        raise ValueError("Use Export trace JSON on the powered Lab 05 divider.")
+    hz = trace["clockHz"]
+    for row in trace["signals"]:
+        v = row["values"]
+        tick = int(row["tPs"]) * hz // 10**12
+        if v.get("A0") is not None and "R1" in v:
+            print(f'Tick {tick}: A0 {v["A0"]:.6f} V, R1 {v["R1"]*1e6:.2f} µA, R3 present: {"R3" in v}')
+    sample = next((s for s in reversed(trace["adc"]) if s["pin"] == "A0"), None)
+    if sample and sample["voltage"] is not None:
+        print("Last A0 hold:", sample["cycle"], "ticks ·", sample["voltage"], "V →", sample["code"])
+        if sample["cycle"] <= tick:
+            print("This hold was at or before the last electrical change. Run for a new conversion.")
+    else:
+        print("No valid A0 hold yet.")
+else:
+    print("Optional: save divider-edited.json beside this notebook.")`,
+  `import json, math, pathlib
+
+# Replace the first two resistors by their Thévenin equivalent looking into A0.
+r1 = r2 = 10000
+v_open = 5 * r2 / (r1 + r2)
+r_out = 1 / (1/r1 + 1/r2)
+print("Open-circuit voltage:", v_open, "V · Output resistance:", r_out, "Ω")
+for r3 in (None, 1e7, 47000, 10000, 1000):
+    v = v_open if r3 is None else v_open * r3 / (r_out + r3)
+    i = (5-v)/r1
+    print(f"R3 {str(r3):>10} · A0 {v:.6f} V · R1 {i*1e6:.2f} µA · ADC {math.floor(1024*v/5)}")
+
+def inspect_divider(path):
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    units = trace.get("units", {})
+    if (trace.get("board") != "uno" or not trace.get("signals") or
+            any(units.get(pin) != "A" for pin in ("R1", "R2"))):
+        raise ValueError("Use a powered Lab 05 or 06 divider trace with its starter leads.")
+    if trace["gap"]:
+        print("Some history is missing. Analysing retained states and holds only.")
+    rows = trace["signals"]
+    hz = trace["clockHz"]
+    samples = [s for s in trace["adc"] if s["pin"] == "A0" and s["voltage"] is not None]
+    for i, row in enumerate(rows):
+        v = row["values"]
+        if v.get("A0") is None or any(v.get(pin) is None for pin in ("R1", "R2")):
+            print("Incomplete circuit at", row["tPs"], "ps")
+            continue
+        # Positive branch directions follow the starter leads towards ground.
+        # Recover R3 from the trace itself, not a filename or preset order.
+        i3 = v.get("R3", 0)
+        load = "no R3" if "R3" not in v else (f'{v["A0"]/i3:.2f} Ω' if i3 else "unknown")
+        residual = v["R1"] - v["R2"] - i3
+        start = int(row["tPs"])*hz // 10**12
+        end_ps = rows[i+1]["tPs"] if i+1 < len(rows) else trace["endPs"]
+        end = int(end_ps)*hz // 10**12
+        # Same-tick ADC holds precede a rewire. Consecutive edits at the same
+        # tick can leave an intermediate state with no conversion at all.
+        holds = [s for s in samples if start < s["cycle"] <= end]
+        print(f'Tick {start}: {load} · A0 {v["A0"]:.6f} V · R1 {v["R1"]*1e6:.2f} µA · KCL residual {residual:.3g} A')
+        if holds:
+            last = holds[-1]
+            expected = min(1023, max(0, math.floor(1024 * last["voltage"] / last["reference"])))
+            print(f'  {len(holds)} holds · last tick {last["cycle"]} · code {last["code"]} · residual {last["code"]-expected:+d} counts')
+        else:
+            print("  No retained conversion for this state.")
+
+path = pathlib.Path("divider-sweep.json")
+if path.is_file():
+    inspect_divider(path)
+else:
+    print("Optional: put divider-sweep.json beside this notebook.")`,
   sweep(
     '07',
     `# The 10 kΩ track keeps at least 1 Ω on either side of the wiper.
@@ -884,6 +968,12 @@ lessons.forEach((l, i) =>
     md(
       `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}` +
         (i === 0 ? `\n\n[Build from a blank board in seven steps](${site}?lab=1&build=1).` : '') +
+        (l.key === 'divider'
+          ? `\n\n**Check your data:** On the starter, choose a prediction, then **Add R3**. While paused, choose **Export trace JSON** and save it as \`divider-edited.json\`. Why can the new voltage and the last ADC code disagree?`
+          : '') +
+        (l.key === 'loaded'
+          ? `\n\n**Check your data:** With the starter leads, pause after a conversion with each load you want to compare. Keep changing R3 without powering off. Export the final trace as \`divider-sweep.json\`. The cell pairs holds with their circuit state and checks the current balance at A0.`
+          : '') +
         (l.key === 'mixer'
           ? `\n\n**Check your data:** Close all three switches. When Serial shows \`R=1 G=1 B=1\`, pause and choose **Export trace JSON**. Save it as \`rgb-7.json\`. In Schematic remove W10 and export again as \`rgb-open.json\`. Compare the final states at the same tick. For other combinations, name each trace \`rgb-N.json\`: add 1 for DS1.1 closed, 2 for DS1.2 and 4 for S1. The filename labels a trial; only the trace supplies measurements.`
           : '') +
