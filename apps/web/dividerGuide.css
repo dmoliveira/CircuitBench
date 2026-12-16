@@ -16,7 +16,7 @@
 .dividerGuide :is(.dividerGuess,.dividerActions,.dividerLoads) button{flex:auto;padding:7px 3px;min-height:37px;font-size:12px;background:#293438;border:1px solid #415054;color:#e0ebed;gap:4px;white-space:normal}
 .dividerGuide .dividerActions button:first-child{color:var(--gold)}
 .dividerGuide .dividerActions button:last-child,.dividerGuide .dividerLoads button[aria-pressed=true]{background:#203e37;color:var(--mint);border-color:#477369;opacity:1}
-.dividerGuide div button:hover:not(:disabled){background:#354549;border-color:var(--gold)}
+.dividerGuide div button:hover:not(:disabled,[aria-disabled=true]){background:#354549;border-color:var(--gold)}
 .dividerLoads b{font-size:12px;color:#c9d6d8}
 .dividerGuide .dividerLoads button{font:500 11px var(--mono);padding:5px 1px;min-height:33px}
 .contrast .dividerGuide :is(p,table,th,div button){font-size:13px}

@@ -124,7 +124,12 @@ function Readings({
           {columns.map((reading, i) => (
             <th scope="col" key={i} title={reading && `Tick ${reading.tick}`}>
               {i ? 'With R3' : 'No R3'}
-              <small>{reading === now ? 'Now' : reading ? 'Earlier' : 'Not yet'}</small>
+              <small>
+                {reading === now ? 'Now' : reading ? 'Earlier' : 'Not yet'}
+                {reading !== now &&
+                  reading?.path.load &&
+                  ` · ${resistance(reading.path.load.part.value)}`}
+              </small>
             </th>
           ))}
         </tr>
@@ -170,11 +175,15 @@ export default function DividerGuide({
   const half =
     now && (Math.abs(now.volts - 2.5) < 1e-9 ? 'Half' : now.volts < 2.5 ? 'Below half' : 'Above half')
   const change = useRef<HTMLButtonElement>(null)
-  const returnFocus = useRef(false)
+  const preset = useRef<HTMLButtonElement>(null)
+  // An acknowledged edit replaces the temporary "Updating" panel. Return
+  // keyboard users to their control unless they have already moved on.
+  const returnFocus = useRef<'load' | 'preset' | null>(null)
   useLayoutEffect(() => {
     if (pending || !returnFocus.current) return
-    returnFocus.current = false
-    if (document.activeElement === document.body) change.current?.focus()
+    const target = returnFocus.current === 'preset' ? preset : change
+    returnFocus.current = null
+    if (document.activeElement === document.body) target.current?.focus()
   }, [pending, c])
   function changeLoad() {
     if (load) edit({ ...c, parts: c.parts.filter((p) => p !== load) })
@@ -212,7 +221,7 @@ export default function DividerGuide({
                 <button
                   key={label}
                   onClick={(e) => {
-                    returnFocus.current = e.detail === 0
+                    returnFocus.current = e.detail === 0 ? 'load' : null
                     predict(label)
                   }}
                 >
@@ -229,7 +238,7 @@ export default function DividerGuide({
                 ref={change}
                 disabled={!load && !extra}
                 onClick={(e) => {
-                  returnFocus.current = e.detail === 0
+                  returnFocus.current = e.detail === 0 ? 'load' : null
                   changeLoad()
                 }}
                 title={
@@ -260,11 +269,14 @@ export default function DividerGuide({
               {[1000, 10000, 47000, 1e7].map((value) => (
                 <button
                   key={value}
+                  ref={value === load.value ? preset : undefined}
                   aria-pressed={value === load.value}
-                  disabled={value === load.value}
-                  onClick={() =>
+                  aria-disabled={value === load.value}
+                  onClick={(e) => {
+                    if (value === load.value) return
+                    returnFocus.current = e.detail === 0 ? 'preset' : null
                     edit({ ...c, parts: c.parts.map((p) => (p === load ? { ...p, value } : p)) })
-                  }
+                  }}
                 >
                   {resistance(value)}
                 </button>
