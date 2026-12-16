@@ -69,6 +69,32 @@ test('C3 press evidence separates a measured zero above the supply from a missed
   }
 })
 
+test('C3 presses before, on and after a polling tick require the actual low-to-high response', () => {
+  const c = example('button', 'c3')
+  for (const [start, end, tick] of [
+    [463999, 688000, 464000],
+    [464000, 688000, 464000],
+    [464001, 688000, 480160],
+    [464000, 464000, undefined],
+    [464001, 480160, undefined],
+  ] as const) {
+    const lab = new Lab(c, lessonSource)
+    lab.events = [
+      { id: 'SW1', cycle: start, value: 1 },
+      { id: 'SW1', cycle: end, value: 0 },
+    ]
+    lab.advance(720000)
+    const result = observeButton({ events: 0 }, c, lab.frame(true))
+    expect(result.press?.response?.tick).toBe(tick)
+    expect(result.light?.tick).toBe(tick)
+  }
+  const constant = new Lab(c, lessonSource.replace('!digitalRead(5)', 'HIGH'))
+  constant.advance(464000)
+  constant.set('SW1', 1)
+  constant.advance(688000)
+  expect(observeButton({ events: 0 }, c, constant.frame()).light).toBeUndefined()
+})
+
 test('a partially assembled circuit with alternate sockets and a reversed resistor can pass both patterns', () => {
   const c = example('empty')
   c.parts.push({ ...component(c, 'resistor'), pins: ['d12', 'd6'] })

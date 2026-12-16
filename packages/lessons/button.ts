@@ -92,9 +92,26 @@ export function observeButton(previous: ButtonSteps, c: Circuit, f: Frame): Butt
     let response = held.response
     for (let i = f.trace.length - 1; i >= 0; i--) {
       const sample = f.trace[i]
-      if (sample.rewired || sample.cycle <= (held.response?.tick ?? held.start)) break
+      if (
+        sample.rewired ||
+        sample.cycle < held.start ||
+        (held.response && sample.cycle <= held.response.tick)
+      )
+        break
       if (held.end != null && sample.cycle >= held.end) continue
       if (sample.bits[input] !== 0 || sample.bits[output] !== 1) continue
+      if (sample.cycle === held.start) {
+        // A C3 poll can execute on the contact tick. Require the preceding
+        // low/low state on that tick so an already-high pin cannot qualify.
+        const before = f.trace[i - 1]
+        if (
+          before?.cycle !== held.start ||
+          before.rewired ||
+          before.bits[input] !== 0 ||
+          before.bits[output] !== 0
+        )
+          continue
+      }
       const { values } = sample
       const amps = values[led.id in sample.bits ? `I:part:${led.id}` : led.id]
       const low = values[input],
