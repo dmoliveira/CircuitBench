@@ -574,6 +574,8 @@ With the stock C3 sketch, the contact at tick 1,600,000 led to IO4 high at 1,611
 
 Reselecting the resistor on the older build gave 2.000 kΩ again. Both builds showed three Undo steps. On each, all four uncompressed `.cbench` entries were byte-identical before and after selecting b6 / b12. The [offline snapshot test](../e2e/projects.pw.ts) moves the black tip to e6 in the draft and returns to the saved 2 kΩ reading twice. Tests also cover a manual negative reference while the meter follows a reversed LED, [a reversed driver current](../e2e/meter.pw.ts) and [different Uno and C3 probes without IndexedDB](../e2e/compare.pw.ts).
 
+**Storage denied.** With IndexedDB disabled, changing Lab 03 R1 to 2 kΩ and opening Lab 02 previously dropped the edit. On a 320 × 568 offline bench, cancelling the new warning kept the paused frame and one edit. Exporting from the warning, switching and reimporting restored 2000 Ω and replayed **1.493 mA**. A second test exported an unfinished Uno sketch and a removed W2 from the board return slot while the active bench was a C3. [Circuit rescue](../e2e/projects.pw.ts) · [Board return slot](../e2e/code.pw.ts).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

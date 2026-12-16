@@ -94,10 +94,19 @@ import {
   teachingProgram,
   type Program as Sketch,
 } from './firmware'
-import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
+import { archiveLimit, unpack, validateProject } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { inventory } from './inventory'
-import { prepare, restore, session, useRecovery, type Opened, type Recording } from './workspace'
+import {
+  downloadProject,
+  prepare,
+  recoveryFailed,
+  restore,
+  session,
+  useRecovery,
+  type Opened,
+  type Recording,
+} from './workspace'
 import { request } from './companionApi'
 import { enableOffline, local } from './offline'
 import { OfflineFiles } from './OfflineFiles'
@@ -106,7 +115,7 @@ import { useMomentary } from './useMomentary'
 import { Hold } from './Hold'
 import { useSimulation } from './useSimulation'
 import { useDigest } from './useRevision'
-import { ProjectLibrary, SaveGuide } from './ProjectLibrary'
+import { ProjectLibrary, SaveGuide, UnsavedWork, type Leaving } from './ProjectLibrary'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -216,7 +225,7 @@ const repo = 'https://github.com/dmoliveira/CircuitBench'
 const version = `v${import.meta.env.CB_VERSION}`
 const revision: string = import.meta.env.CB_REVISION
 const buildTag = revision.slice(0, 7)
-type BoardSlot = Opened & { unsaved: boolean; reference?: LampReference }
+type BoardSlot = Opened & { unsaved?: Leaving['kind']; reference?: LampReference }
 
 function recording(f: Frame, initial?: Circuit): Recording | undefined {
   if (initial && f.cycle && f.replayable && f.cycle <= 16e6 * 1800)
@@ -284,7 +293,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [previousBoard, rememberBoard] = useState<BoardSlot>()
   const [reference, setReference] = useState<LampReference>()
   const [carry, setCarry] = useState(true)
-  const [leaving, setLeaving] = useState<{ name: string; source: string; proceed: () => void }>()
+  const [leaving, setLeaving] = useState<Leaving>()
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
     [armed, Arm] = useState<Trigger>(),
@@ -723,19 +732,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Pending(s)
     return true
   }
-  // The board switcher keeps one return slot. Ask before dropping a draft
-  // that has neither a local save nor a place in that slot.
+  // The board switcher keeps one return slot. Offer the exact experiment
+  // that would be lost, including when it's on the other board.
   function beforeOpening(next: Circuit, proceed: () => void, opened?: Opened) {
-    const lost =
-      next.board === c.board
-        ? unsaved
-          ? { name: title, source: draft }
-          : undefined
-        : previousBoard?.unsaved && previousBoard !== opened
-          ? previousBoard.project
-          : undefined
-    if (!lost) return proceed()
-    setLeaving({ name: lost.name ?? 'this bench', source: lost.source, proceed })
+    if (next.board === c.board && unsaved) {
+      setLeaving({ project: snapshot().project, kind: unsaved, proceed })
+    } else if (next.board !== c.board && previousBoard?.unsaved && previousBoard !== opened) {
+      setLeaving({ project: previousBoard.project, kind: previousBoard.unsaved, proceed })
+    } else return proceed()
     P('leaveDraft')
   }
   function load(
@@ -949,7 +953,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     meter,
     scope,
   )
-  const unsaved = status !== 'Saved locally' && (stale || !!program.origin)
+  const edited =
+    undo.length || redo.length || capture?.events.length || slot.imported || title !== examples[key]
+  const unsaved =
+    status !== 'Saved locally' && (stale || program.origin)
+      ? 'sketch'
+      : status === recoveryFailed && edited
+        ? 'circuit'
+        : undefined
   const warnOnExit = unsaved || previousBoard?.unsaved
   useEffect(() => {
     if (!warnOnExit) return
@@ -963,10 +974,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       if (local) {
         validateProject(work.project)
         await writer()(work, true)
-      } else {
-        const base = title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'CircuitBench'
-        download(`${base}.cbench`, await pack(work.project), 'application/zip')
-      }
+      } else await downloadProject(work.project)
       close()
       Message(local ? 'Saved to this browser.' : 'Downloaded .cbench project.')
     } catch (err) {
@@ -1884,38 +1892,24 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       {popup === 'leaveDraft' && leaving && (
         <Modal
-          title="Leave unsaved sketch?"
+          title={`Leave unsaved ${leaving.kind}?`}
           close={() => {
             setLeaving(undefined)
             close()
           }}
         >
-          <div className="modalBody replaceSource">
-            <p>
-              Opening another project will replace the sketch in {leaving.name}. A local save has not
-              been confirmed. Download the source now or go back to export the whole project.
-            </p>
-            <div className="examples">
-              <button
-                onClick={() => {
-                  setLeaving(undefined)
-                  close()
-                }}
-              >
-                Go back
-              </button>
-              <button onClick={() => download('Sketch.ino', leaving.source)}>Download source</button>
-            </div>
-            <button
-              className="action danger"
-              onClick={() => {
-                setLeaving(undefined)
-                leaving.proceed()
-              }}
-            >
-              Open anyway
-            </button>
-          </div>
+          <UnsavedWork
+            project={leaving.project}
+            kind={leaving.kind}
+            cancel={() => {
+              setLeaving(undefined)
+              close()
+            }}
+            proceed={() => {
+              setLeaving(undefined)
+              leaving.proceed()
+            }}
+          />
         </Modal>
       )}
       {popup === 'timing' && timingStarter && (

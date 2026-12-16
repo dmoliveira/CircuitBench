@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { unzipSync } from 'fflate'
 import { sketches } from '../packages/board-c3/examples'
 
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -250,6 +251,14 @@ test('both board drafts and circuit history survive a round trip with browser st
   await board(p, 'Arduino Uno R3')
   await btn(p, 'Load Uno firmware').click()
   expect(await download(p)).toBe(draft)
+  const archive = p.waitForEvent('download')
+  await btn(p, 'Export .cbench').click()
+  const files = unzipSync(readFileSync(await (await archive).path()))
+  expect(new TextDecoder().decode(files['Sketch.ino'])).toBe(draft)
+  const { circuit } = JSON.parse(new TextDecoder().decode(files['project.json']))
+  expect(circuit.board).toBe('uno')
+  expect(circuit.wires.map((w: { id: string }) => w.id)).not.toContain('W2')
+  expect(files['application.hex']).toBeDefined()
   await btn(p, 'Go back').click()
   await board(p, 'Arduino Uno R3')
   await p.getByRole('button', { name: /Return to Arduino Uno R3/ }).click()

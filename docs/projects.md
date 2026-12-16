@@ -30,6 +30,8 @@ Autosaves and snapshots keep the probes for each bench. Reopen the instrument to
 
 Neither browser save submits work. On a shared computer download your work before leaving. Capture readings with **Log reading** or **Export trace JSON** before reloading: the live trace, cursors, trigger and pinned reference are temporary.
 
+If you see **Not saved**, the browser could not keep the last change. Opening another lesson can replace an unsaved circuit. The warning offers **Go back** or **Export .cbench** before **Open anyway**. When the work at risk is in the other board’s return slot, the download contains that board’s project. For a sketch you can also choose **Download source**. Check your downloads before leaving the computer.
+
 ### Prepare for an offline session
 
 On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab settings → Check files**. Wait for **Ready offline** before disconnecting. The check reads the local copies of the lessons, simulator, source sketches, compiled applications, illustrations and workbook. If any are missing or damaged, reconnect and choose **Restore files**. This repairs the application files on this device. For your own work, use the project library or a `.cbench` backup.

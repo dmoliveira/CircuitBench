@@ -2,11 +2,17 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { restoreProbes, type MeterState, type ScopeSetup } from '../../packages/instruments/setup'
 import type { Circuit } from '../../packages/topology'
 import { withSettings, type Timeline } from '../../packages/topology/history'
-import type { Project } from '../../packages/schema/project'
+import { pack, type Project } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
-import { projectProgram, type Program } from './firmware'
+import { download, projectProgram, type Program } from './firmware'
 
 export type Recording = Pick<Project, 'end' | 'events'> & { initial: Circuit }
+export const recoveryFailed = 'Not saved · export a copy'
+
+export async function downloadProject(project: Project) {
+  const base = project.name?.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'CircuitBench'
+  download(`${base}.cbench`, await pack(project), 'application/zip')
+}
 
 export async function prepare(work: Work, entry?: Entry) {
   const { project: p, undo, redo, walkthrough } = work
@@ -83,7 +89,7 @@ export function useRecovery(
         Status('Saved locally')
       })
       .catch(() => {
-        if (ticket.current === id) Status('Not saved · export a copy')
+        if (ticket.current === id) Status(recoveryFailed)
       })
   }, [slot, timeline, program, draft, name, inputs, pausedAt, meter, scope])
   return status

@@ -5,6 +5,55 @@ import { strToU8, unzipSync, zipSync } from 'fflate'
 const projects = (p: Page) => p.getByTitle('Projects and examples').click()
 const stored = (p: Page) => expect(p.locator('.saveState')).toHaveText('Saved locally')
 
+test('when browser storage fails an edited circuit can be rescued before opening a new lesson', async ({
+  page: p,
+  context,
+}) => {
+  await p.setViewportSize({ width: 320, height: 568 })
+  await p.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+  await p.goto('./?lab=3')
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await context.setOffline(true)
+  const button = (name: string) => p.getByRole('button', { name, exact: true })
+  const open = async () => {
+    await projects(p)
+    await button('02 Hidden metal Blank bench').click()
+    await expect(p.getByRole('dialog', { name: 'Leave unsaved circuit?' })).toContainText('First light')
+  }
+  await p.locator('circle[data-id="R1"]').click()
+  const resistance = p.getByLabel('Resistance · Ω', { exact: true })
+  await resistance.fill('2k')
+  await resistance.press('Enter')
+  await expect(p.locator('.saveState')).toContainText('Not saved')
+  await p.getByTitle('Hide inspector').click()
+  await p.getByTitle('Step 1 ms').click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await open()
+  await button('Go back').click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await expect(button('Undo')).toHaveText('1')
+  await open()
+  const pending = p.waitForEvent('download')
+  await button('Export .cbench').click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('First light.cbench')
+  await expect(p.getByRole('dialog')).toContainText('Downloaded .cbench project')
+  await button('Open anyway').click()
+  await expect(p.locator('.lcd')).toHaveText('0.000 Ω')
+  await projects(p)
+  const chooser = p.waitForEvent('filechooser')
+  await button('Import .cbench').click()
+  await (await chooser).setFiles(await file.path())
+  await expect(p.locator('.toast')).toContainText('Project opened')
+  await p.locator('circle[data-id="R1"]').click()
+  await expect(resistance).toHaveValue('2000')
+  await p.getByTitle('Hide inspector').click()
+  await projects(p)
+  await p.getByRole('button', { name: /Replay from reset · 0 events/ }).click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await expect(p.locator('.readouts')).toContainText('1.493 mA')
+})
+
 test('a 2 kΩ measurement survives an offline reload and remains independent of a snapshot', async ({
   page: p,
   context,
