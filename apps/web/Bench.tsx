@@ -8,8 +8,9 @@ import {
   type Ref,
   type PointerEvent,
 } from 'react'
-import { home, project, type Camera } from '../../packages/scene/view'
+import { home, project, type Camera, type Projection } from '../../packages/scene/view'
 import { useRenderer } from './useRenderer'
+import { carriedView, FlatBoards, FlatLights, FlatPart } from './FlatBench'
 import {
   centre,
   curve,
@@ -95,6 +96,11 @@ type Pinch = { fingers: Map<number, Point2>; anchor: number[]; distance: number;
 const middle = (a: Point2, b: Point2) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const distance = (a: Point2, b: Point2) => Math.hypot(a.x - b.x, a.y - b.y)
 
+function partView(p: Part, holes: Pose['holes'], view: Projection) {
+  const ends = p.pins.map((id) => view.xy(position(holes[id])))
+  return { p, view, ...view.xy(centre(p, holes)), ends }
+}
+
 export default function Bench(props: Props) {
   const {
     c,
@@ -174,13 +180,12 @@ export default function Bench(props: Props) {
     [c, projection, pose.holes, plug, pose.replug],
   )
   const parts = useMemo(
-    () =>
-      c.parts.map((p) => {
-        const ends = p.pins.map((id) => xy(position(pose.holes[id])))
-        return { p, ...xy(centre(p, pose.holes)), ends }
-      }),
+    () => c.parts.map((p) => partView(p, pose.holes, projection)),
     [c, pose.holes, projection],
   )
+  const visible = pickup ? parts.filter(({ p }) => p.id !== pickup.part.id) : parts
+  if (pickup && fallback)
+    visible.push(partView(pickup.part, pose.holes, carriedView(projection, pickup, pose.holes)))
   useLayoutEffect(() => {
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
@@ -598,38 +603,37 @@ export default function Bench(props: Props) {
                 ? polygon(tx - 80, ty - 26.67, 2, 68.58, 53.34)
                 : polygon(tx - 58, ty - 25, 2, 28, 51)
             }
-            fill={fallback ? '#126f79' : 'transparent'}
+            fill={fallback ? (c.board === 'uno' ? '#126f79' : '#253c42') : 'transparent'}
           />
         </g>
-        {fallback &&
-          holes.map(({ x, y, s }) => (
-            <g key={s.id} pointerEvents="none">
-              <rect
-                x={x - scale * 0.63}
-                y={y - scale * 0.63}
-                width={1.26 * scale}
-                height={1.26 * scale}
-                fill="#242b2a"
-              />
-              {s.header && (
-                <text
-                  x={x}
-                  y={y + (y > h / 2 ? -11 : 16)}
-                  fill="white"
-                  textAnchor="middle"
-                  fontSize={scale * 1.4}
-                >
-                  {s.id}
-                </text>
-              )}
-            </g>
-          ))}
+        {fallback && (
+          <>
+            <FlatBoards board={c.board} {...{ projection, holes, tx, ty, bx, by }} />
+            <FlatLights board={c.board} {...{ projection, frame, tx, ty }} />
+          </>
+        )}
         {tracks.map(({ wire, points }) => (
           <g key={wire.id} pointerEvents={selectMode ? 'auto' : 'none'}>
+            {fallback && (
+              <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                <polyline
+                  points={points}
+                  stroke={wire.colour === '#37404b' ? '#899794' : '#293439'}
+                  strokeWidth={scale * 1.85}
+                />
+                <polyline points={points} stroke={wire.colour} strokeWidth={scale * 1.43} />
+                <polyline
+                  points={points}
+                  stroke="#ffffff59"
+                  strokeWidth={scale * 0.3}
+                  transform={`translate(0 ${-scale * 0.27})`}
+                />
+              </g>
+            )}
             <polyline
               points={points}
               data-id={wire.id}
-              stroke={fallback ? wire.colour : 'transparent'}
+              stroke="transparent"
               strokeWidth={Math.max(10, scale * 2.1)}
               fill="none"
               className="pick"
@@ -658,17 +662,19 @@ export default function Bench(props: Props) {
                 y1={ends[0].y}
                 x2={ends[1].x}
                 y2={ends[1].y}
-                stroke={fallback ? 'tan' : 'transparent'}
+                stroke="transparent"
                 strokeWidth={scale * 3.5}
                 data-id={p.id}
                 className="pick grab"
               />
             ))}
         </g>
-        {parts
-          .filter(({ p }) => p.id !== pickup?.part.id)
-          .map(({ p, x, y, ends }) => (
-            <g key={p.id} pointerEvents={selectMode ? 'auto' : 'none'}>
+        {visible.map(({ p, x, y, ends, view }) => {
+          const lifted = p === pickup?.part
+          const enabled = selectMode && !lifted
+          const shown = lifted ? { ...frame, brightness: {} } : frame
+          return (
+            <g key={p.id} pointerEvents={enabled ? 'auto' : 'none'} opacity={lifted ? 0.78 : undefined}>
               {isDigit(p.kind) ? (
                 <g
                   transform={`matrix(${(ends[4].x - ends[0].x) / 10.16} ${(ends[4].y - ends[0].y) / 10.16} ${(ends[0].x - ends[9].x) / 12.7} ${(ends[0].y - ends[9].y) / 12.7} ${x} ${y})`}
@@ -691,7 +697,7 @@ export default function Bench(props: Props) {
                         key={ch.id}
                         pointerEvents="none"
                         points={digitLens[i].map((pair) => pair.join(',')).join(' ')}
-                        fill={`rgb(${70 + 185 * (frame.brightness[ch.id] ?? 0)} 42 33)`}
+                        fill={`rgb(${70 + 185 * (shown.brightness[ch.id] ?? 0)} 42 33)`}
                       />
                     ))}
                 </g>
@@ -708,48 +714,63 @@ export default function Bench(props: Props) {
                     strokeWidth={2}
                   />
                   {fallback && (
-                    <circle cx={ends[0].x} cy={ends[0].y} r={2.3} fill="#ffca74" pointerEvents="none" />
+                    <g pointerEvents="none">
+                      <circle cx={ends[0].x} cy={ends[0].y} r={scale * 0.55} fill="#ffca74" />
+                      <text
+                        x={x}
+                        y={y}
+                        fontSize={scale * 1.9}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="#e4f4ed"
+                      >
+                        {p.kind === 'cbt' ? 'CB-T' : 'CB8'}
+                      </text>
+                    </g>
                   )}
                 </>
               ) : (
-                <circle
-                  data-id={p.id}
-                  className="pick grab"
-                  cx={x}
-                  cy={y}
-                  r={Math.max(
-                    9,
-                    (p.kind === 'encoder'
-                      ? 6.4
-                      : ['button', 'pot', 'dip', 'toggle'].includes(p.kind)
-                        ? 5
-                        : 3.65) * scale,
+                <>
+                  {fallback && !latched(p) && p.kind !== 'encoder' && (
+                    <FlatPart p={p} holes={pose.holes} ends={ends} projection={view} frame={shown} />
                   )}
-                  fill={
-                    fallback
-                      ? p.kind === 'led'
-                        ? `color-mix(in srgb, ${p.colour ?? '#ff372a'} ${42 + 58 * (frame.brightness[p.id] ?? 0)}%, #101719)`
-                        : p.kind === 'rgb'
-                          ? `rgb(${['', 'G', 'B'].map((s) => Math.round(40 + 215 * (frame.brightness[p.id + s] ?? 0))).join(',')})`
-                          : '#323e46'
-                      : 'transparent'
-                  }
-                  stroke={selected === p.id ? '#ffb846' : 'none'}
-                  strokeWidth={2}
-                />
+                  <circle
+                    data-id={p.id}
+                    className="pick grab"
+                    cx={x}
+                    cy={y}
+                    r={Math.max(
+                      9,
+                      (p.kind === 'encoder'
+                        ? 6.4
+                        : ['button', 'pot', 'dip', 'toggle'].includes(p.kind)
+                          ? 5
+                          : 3.65) * scale,
+                    )}
+                    fill="transparent"
+                    stroke={selected === p.id ? '#ffb846' : 'none'}
+                    strokeWidth={2}
+                  />
+                </>
               )}
-              {selectMode && props.running && ranges[p.kind] && (
-                <ControlFace part={p} frame={frame} t={t} projection={projection} set={props.set} />
+              {enabled && props.running && ranges[p.kind] && (
+                <ControlFace
+                  part={p}
+                  frame={frame}
+                  holes={pose.holes}
+                  projection={view}
+                  set={props.set}
+                />
               )}
               {p.kind === 'encoder' && (
                 <Rotor
                   part={p}
                   frame={frame}
                   turn={props.turn}
-                  t={t}
-                  projection={projection}
+                  holes={pose.holes}
+                  projection={view}
                   fallback={fallback}
-                  enabled={selectMode}
+                  enabled={enabled}
                   powered={!!frame.cycle || props.running}
                 />
               )}
@@ -757,27 +778,25 @@ export default function Bench(props: Props) {
                 <SwitchTargets
                   p={p}
                   frame={frame}
-                  t={t}
-                  projection={projection}
+                  holes={pose.holes}
+                  projection={view}
                   contact={props.contact}
                   fallback={fallback}
-                  enabled={selectMode}
+                  enabled={enabled}
                 />
               )}
-              {fallback && !latched(p) && !isDigit(p.kind) && p.kind !== 'encoder' && (
-                <text
-                  x={x}
-                  y={y + 3}
-                  pointerEvents="none"
-                  fontSize="10"
-                  fill="white"
-                  textAnchor="middle"
-                >
-                  {p.id}
-                </text>
-              )}
             </g>
-          ))}
+          )
+        })}
+        {fallback && (
+          <g pointerEvents="none" stroke="#1a242a" strokeWidth={scale * 0.42}>
+            {tracks.flatMap(({ wire, ends }) =>
+              ends.map(({ x, y }, i) => (
+                <circle key={`${wire.id}:${i}`} cx={x} cy={y} r={scale * 0.98} fill={wire.colour} />
+              )),
+            )}
+          </g>
+        )}
         {tracks.map(({ wire, ends }) => (
           <g key={wire.id} pointerEvents={selectMode ? 'auto' : 'none'}>
             {ends.map(({ x, y }, i) => (
@@ -905,13 +924,6 @@ export default function Bench(props: Props) {
           })}
         {drag && (
           <g pointerEvents="none">
-            {pickup && fallback && (
-              <circle
-                {...{ cx: xy([pickup.x, pickup.y, 10]).x, cy: xy([pickup.x, pickup.y, 10]).y }}
-                r={scale * 3.7}
-                fill="#28383e"
-              />
-            )}
             {drag.pins.map((id, i) => {
               const s = pose.holes[id],
                 a = xy(position(s)),

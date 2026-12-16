@@ -1,6 +1,6 @@
 import type { Frame } from '../../packages/runtime'
 import { switchDeck, type Point } from '../../packages/scene/geometry'
-import type { Projection } from '../../packages/scene/view'
+import { face, type Projection } from '../../packages/scene/view'
 import type { Part, Topology } from '../../packages/topology'
 import { setting } from './LiveControl'
 
@@ -32,19 +32,19 @@ type Props = { frame: Frame; contact: Contact }
 export function SwitchTargets({
   p,
   frame,
-  t,
+  holes,
   projection,
   contact,
   fallback,
   enabled,
 }: Props & {
   p: Part
-  t: Topology
+  holes: Topology['holes']
   projection: Projection
   fallback: boolean
   enabled: boolean
 }) {
-  const { at, lanes } = switchDeck(p, t.holes)
+  const { at, lanes, angle } = switchDeck(p, holes)
   const dip = p.kind === 'dip'
   const value = setting(p, frame)
   const z = dip ? 10.8 : 14.15
@@ -58,12 +58,29 @@ export function SwitchTargets({
   return (
     <>
       {fallback && (
-        <polygon
-          fill={dip ? '#bc382a' : '#56616d'}
-          points={rect(0, 0, 5, dip ? 5 : 3)}
-          data-id={p.id}
-          className="grab"
-        />
+        <>
+          <polygon
+            fill={dip ? '#bc382a' : '#56616d'}
+            points={rect(0, 0, 5, dip ? 5 : 3)}
+            data-id={p.id}
+            className="grab"
+          />
+          <g
+            pointerEvents="none"
+            fontWeight="700"
+            fill="#fff"
+            textAnchor="middle"
+            fontSize="1.78"
+            transform={face(projection, at(0, 0, z), Math.PI / 2 - angle)}
+          >
+            <text y="-3.53">{dip ? 'ON' : 'I'}</text>
+            {lanes.map((lane, i) => (
+              <text key={i} x={lane} y="4.69">
+                {dip ? i + 1 : 'O'}
+              </text>
+            ))}
+          </g>
+        </>
       )}
       {lanes.map((lane, i) => {
         const bit = 1 << i
@@ -72,10 +89,10 @@ export function SwitchTargets({
           <g key={i}>
             {fallback && (
               <g pointerEvents="none">
-                <polygon fill="#19242c" points={rect(0, lane, 3.4, 1.7)} />
+                <polygon fill="#19242c" points={rect(0, lane, 3.12, 1.7)} />
                 <polygon
                   fill={on ? '#76f5ba' : '#fff8dd'}
-                  points={rect(on ? 1.65 : -1.65, lane, 1.3, 1.35)}
+                  points={rect(on ? 1.51 : -1.51, lane, 1.22, 1.35)}
                 />
               </g>
             )}

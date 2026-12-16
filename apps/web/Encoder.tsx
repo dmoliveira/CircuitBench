@@ -1,7 +1,7 @@
 import { RotateCcw, RotateCw } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import { centre } from '../../packages/scene/geometry'
-import type { Projection } from '../../packages/scene/view'
+import { face, type Projection } from '../../packages/scene/view'
 import type { Circuit, Part, Topology } from '../../packages/topology'
 import { contacts, positions } from '../../packages/topology/encoder'
 import { setting } from './LiveControl'
@@ -50,32 +50,37 @@ export function Rotor({
   part,
   frame,
   turn,
-  t,
+  holes,
   projection,
   fallback,
   enabled,
   powered,
 }: Control & {
-  t: Topology
+  holes: Topology['holes']
   projection: Projection
   fallback: boolean
   enabled: boolean
   powered: boolean
 }) {
-  const [x, y, z] = centre(part, t.holes)
-  const a = t.holes[part.pins[0]],
-    b = t.holes[part.pins[1]]
+  const a = holes[part.pins[0]],
+    b = holes[part.pins[1]]
   const base = Math.atan2(b.y - a.y, b.x - a.x)
-  const origin = projection.xy([x, y, z])
-  const right = projection.xy([x + Math.cos(base), y + Math.sin(base), z])
-  const down = projection.xy([x - Math.sin(base), y + Math.cos(base), z])
   const pos = setting(part, frame)
   return (
-    <g
-      transform={`matrix(${right.x - origin.x} ${right.y - origin.y} ${down.x - origin.x} ${down.y - origin.y} ${origin.x} ${origin.y})`}
-    >
+    <g transform={face(projection, centre(part, holes), base)}>
       {fallback && (
         <g pointerEvents="none">
+          <rect
+            x="-6.48"
+            y="-6.15"
+            width="12.96"
+            height="12.3"
+            rx=".9"
+            fill="#9caaaa"
+            stroke="#24353a"
+            strokeWidth=".35"
+          />
+          <circle cx="-5.28" cy="4.9" r=".73" fill="#ffc757" stroke="#57421b" strokeWidth=".28" />
           <circle r="5.5" fill="#354751" stroke="#ced4cb" strokeWidth=".55" />
           <circle r="4.3" fill="#17232b" stroke="#809094" strokeWidth=".35" />
           <path

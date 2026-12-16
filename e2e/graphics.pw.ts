@@ -105,3 +105,42 @@ test('the saved 2D view opens another lesson without requesting WebGL or allocat
   await expect(page.locator('html')).toHaveAttribute('data-webgl', 'used')
   await expect(page.locator('.readouts')).toContainText('3.15')
 })
+
+test('switching to 2D during a renderer fetch keeps the live controls attached to a moving board', async ({
+  page,
+}) => {
+  const module = Promise.withResolvers<Route>()
+  await page.route('**/renderer-*.js', (r) => module.resolve(r), { times: 1 })
+  await page.goto('./?lab=29', { waitUntil: 'domcontentloaded' })
+  const bench = page.getByTestId('bench')
+  await expect(bench).toHaveAttribute('data-graphics', 'loading')
+  const pending = await module.promise
+  await graphics(page, true)
+  const fetched = page.waitForResponse(pending.request().url())
+  await pending.continue()
+  await (await fetched).finished()
+
+  await page.locator('.run').click()
+  const light = bench.getByRole('slider', { name: /LDR1/ })
+  const contact = bench.getByRole('switch', { name: /DS1 switch 1/ })
+  await expect(light).toHaveAttribute('aria-valuenow', '10')
+  const before = await Promise.all([light.boundingBox(), contact.boundingBox()])
+  const board = (await bench.locator('[data-board=breadboard]').boundingBox())!
+  await page.mouse.move(board.x + 7, board.y + 45)
+  await page.mouse.down()
+  await page.mouse.move(board.x + 46, board.y + 63, { steps: 4 })
+  await expect(page.locator('.carried')).toContainText('Wires stay connected')
+  for (const [i, control] of [light, contact].entries()) {
+    const pos = (await control.boundingBox())!
+    expect(pos.x - before[i]!.x).toBeCloseTo(39, 1)
+    expect(pos.y - before[i]!.y).toBeCloseTo(18, 1)
+  }
+  await page.mouse.up()
+  await contact.click()
+  await expect(contact).toHaveAttribute('aria-checked', 'false')
+  await light.press('End')
+  await expect(light).toHaveAttribute('aria-valuetext', '1200 lx')
+  await expect(bench).toHaveAttribute('data-graphics', '2d')
+  await expect(bench.locator('canvas')).toHaveCount(0)
+  await expect(page.locator('.power')).toHaveText('Running')
+})

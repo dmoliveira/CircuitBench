@@ -75,16 +75,17 @@ type Display = { part: Part; frame: Frame; t: Topology }
 export function ControlFace({
   part,
   frame,
-  t,
+  holes,
   projection,
   set,
-}: Display & {
+}: Omit<Display, 't'> & {
+  holes: Topology['holes']
   projection: Projection
   set: (id: string, value: number) => void
 }) {
   const range = ranges[part.kind]!
   const value = setting(part, frame)
-  const [x, y, z] = centre(part, t.holes)
+  const [x, y, z] = centre(part, holes)
   const radius = Math.max(9 / projection.scale, part.kind === 'pot' ? 3.5 : 2.65)
   const points = Array.from({ length: 24 }, (_, i) => {
     const a = (i * Math.PI) / 12

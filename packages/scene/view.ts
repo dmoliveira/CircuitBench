@@ -43,3 +43,14 @@ export function project(w: number, h: number, view: Camera) {
   return { cam, scale, xy, ground }
 }
 export type Projection = ReturnType<typeof project>
+
+// Project local millimetres onto the interactive SVG. Short details (legends,
+// knobs, devices) use a tangent plane; the boards use their projected corners.
+export function face({ xy }: Projection, [x, y, z]: Point, angle = 0) {
+  const o = xy([x, y, z])
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const u = xy([x + c, y + s, z])
+  const v = xy([x - s, y + c, z])
+  return `matrix(${u.x - o.x} ${u.y - o.y} ${v.x - o.x} ${v.y - o.y} ${o.x} ${o.y})`
+}
