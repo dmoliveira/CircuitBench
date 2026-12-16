@@ -9,8 +9,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # The Ubuntu mirror alone took almost 8 minutes on run 49663673438.
-    timeout-minutes: 22
+    # Allow for a slow Ubuntu mirror and a full browser run on the same job.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,7 +23,8 @@ jobs:
       - run: npx playwright install --with-deps chromium --only-shell
         timeout-minutes: 12
       - run: npm run e2e -- --grep-invert 'native service' --reporter=line
-        timeout-minutes: 8
+        # Run 49744074213 reached check 125/126 at the previous 8-minute limit.
+        timeout-minutes: 14
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
