@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react'
-import { Check, Search, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { labNumber, lessons } from '../../packages/lessons'
 import { lessonFilter, words } from '../../packages/lessons/search'
 import { examples, type Example } from '../../packages/topology/examples'
@@ -20,49 +19,21 @@ const choices = lessons.flatMap((lesson, i) =>
   }),
 )
 
-export default function Examples({
-  num,
-  current,
-  start,
-}: {
+export type Starters = {
   num: number
   current?: Example
   start: (i: number, key: Example) => void
-}) {
-  const [query, search] = useState('')
-  const input = useRef<HTMLInputElement>(null)
+}
+export default function Examples({ num, current, start, query }: Starters & { query: string }) {
   const matches = lessonFilter(query)
   const results = choices.filter(({ i, tokens }) => matches(i, tokens))
   return (
-    <section className="examplePicker" aria-label="Lab examples">
+    <>
       <div className="exampleHeader">
         <div className="eyebrow">Open a fresh circuit</div>
         <span role="status">
           {results.length} {results.length === 1 ? 'starter' : 'starters'}
         </span>
-      </div>
-      <div className="search">
-        <Search />
-        <input
-          ref={input}
-          id="starterSearch"
-          aria-label="Find a lab or starter"
-          placeholder="Lab number, title or starter…"
-          maxLength={80}
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        {query && (
-          <button
-            title="Clear search"
-            onClick={() => {
-              search('')
-              input.current?.focus()
-            }}
-          >
-            <X />
-          </button>
-        )}
       </div>
       <div className="examples exampleGrid">
         {results.map(({ i, key, name, subtitle }) => {
@@ -84,6 +55,6 @@ export default function Examples({
         })}
         {!results.length && <p>No match. Try “04”, “Blank bench” or “C3”.</p>}
       </div>
-    </section>
+    </>
   )
 }

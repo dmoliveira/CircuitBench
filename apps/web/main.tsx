@@ -97,6 +97,7 @@ import { useGraphics } from './useRenderer'
 import { useMomentary } from './useMomentary'
 import { Hold } from './Hold'
 import { useSimulation } from './useSimulation'
+import { ProjectLibrary } from './ProjectLibrary'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -109,7 +110,6 @@ const Code = panel('editor', () => import('./Code'))
 const Schematic = panel('schematic', () => import('./Schematic'))
 const Notebook = panel('lab notebook', () => import('./Notebook'))
 const LocalBenches = panel('saved benches', () => import('./LocalBenches'))
-const Examples = panel('lab examples', () => import('./Examples'))
 const LampCheck = panel('circuit check', () => import('./LampCheck'))
 const Sampling = panel('sensor timing', () => import('./Sampling'))
 const NativePads = panel('native C3 pad test', () => import('./Companion'))
@@ -1841,82 +1841,67 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       {popup === 'project' && (
         <Modal wide title="Projects & examples" close={close}>
-          <div className="projectLibrary">
-            <div className="modalBody projectForm">
-              <button
-                className="jumpToExamples"
-                onClick={() => {
-                  const search = document.getElementById('starterSearch')
-                  search?.focus({ preventScroll: true })
-                  search?.scrollIntoView({ block: 'start' })
-                }}
-              >
-                Find a lab ↓
-              </button>
-              <label>
-                Project name
-                <input
-                  value={name}
-                  maxLength={80}
-                  placeholder={examples[key]}
-                  onChange={(e) => Name(e.target.value)}
-                />
-              </label>
-              <p className="saveInfo">
-                {status || 'Autosave starts on your first edit'} · {undo.length} undo · {redo.length}{' '}
-                redo
-              </p>
-              <div className="examples">
-                <button onClick={() => save(true)}>Save in browser</button>
-                <button onClick={() => openProject()}>Open saved bench</button>
-                <button onClick={() => save(false)}>Export .cbench</button>
-                <button onClick={() => projectFile.current?.click()}>Import .cbench</button>
-              </div>
-              {capture && (
-                <button className="action" disabled={stale} onClick={replay}>
-                  Replay from reset · {capture.events.length}{' '}
-                  {capture.events.length === 1 ? 'event' : 'events'} · {(capture.end / 16e6).toFixed(3)}{' '}
-                  s
-                </button>
-              )}
-              {stale && (
-                <>
-                  <p>
-                    Edited source ·{' '}
-                    {c.board === 'c3'
-                      ? 'Apply your sketch'
-                      : services.uno
-                        ? 'Compile or import a HEX'
-                        : 'Import a rebuilt Uno HEX'}{' '}
-                    before replay.
-                  </p>
-                  <button className="action" onClick={() => openCode(true)}>
-                    How to run my changes
-                  </button>
-                  <button className="action" onClick={() => replaceSource(program, true)}>
-                    Use saved {c.board === 'uno' ? 'HEX' : 'teaching sketch'}
-                  </button>
-                </>
-              )}
-              {!f.replayable && (
-                <p>
-                  Replay needs a fresh run without rewiring or serial input. The circuit and source can
-                  still be saved.
-                </p>
-              )}
-              <LocalBenches
-                saving={status === 'Saving…'}
-                open={(entry) => openProject(undefined, entry)}
-                removed={(id) => {
-                  if (window.history.state?.circuitbench === id) {
-                    window.history.replaceState(null, '')
-                    Slot(session())
-                  }
-                }}
+          <ProjectLibrary num={num} current={onLesson ? key : undefined} start={startExample}>
+            <label>
+              Project name
+              <input
+                value={name}
+                maxLength={80}
+                placeholder={examples[key]}
+                onChange={(e) => Name(e.target.value)}
               />
+            </label>
+            <p className="saveInfo">
+              {status || 'Autosave starts on your first edit'} · {undo.length} undo · {redo.length} redo
+            </p>
+            <div className="examples">
+              <button onClick={() => save(true)}>Save in browser</button>
+              <button onClick={() => openProject()}>Open saved bench</button>
+              <button onClick={() => save(false)}>Export .cbench</button>
+              <button onClick={() => projectFile.current?.click()}>Import .cbench</button>
             </div>
-            <Examples num={num} current={onLesson ? key : undefined} start={startExample} />
-          </div>
+            {capture && (
+              <button className="action" disabled={stale} onClick={replay}>
+                Replay from reset · {capture.events.length}{' '}
+                {capture.events.length === 1 ? 'event' : 'events'} · {(capture.end / 16e6).toFixed(3)} s
+              </button>
+            )}
+            {stale && (
+              <>
+                <p>
+                  Edited source ·{' '}
+                  {c.board === 'c3'
+                    ? 'Apply your sketch'
+                    : services.uno
+                      ? 'Compile or import a HEX'
+                      : 'Import a rebuilt Uno HEX'}{' '}
+                  before replay.
+                </p>
+                <button className="action" onClick={() => openCode(true)}>
+                  How to run my changes
+                </button>
+                <button className="action" onClick={() => replaceSource(program, true)}>
+                  Use saved {c.board === 'uno' ? 'HEX' : 'teaching sketch'}
+                </button>
+              </>
+            )}
+            {!f.replayable && (
+              <p>
+                Replay needs a fresh run without rewiring or serial input. The circuit and source can
+                still be saved.
+              </p>
+            )}
+            <LocalBenches
+              saving={status === 'Saving…'}
+              open={(entry) => openProject(undefined, entry)}
+              removed={(id) => {
+                if (window.history.state?.circuitbench === id) {
+                  window.history.replaceState(null, '')
+                  Slot(session())
+                }
+              }}
+            />
+          </ProjectLibrary>
         </Modal>
       )}
       {popup === 'migration' && (

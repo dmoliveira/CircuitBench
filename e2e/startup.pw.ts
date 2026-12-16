@@ -5,6 +5,42 @@ test.use({ serviceWorkers: 'block' })
 
 const step = (p: Page) => p.getByTitle('Step 1 ms')
 const run = (p: Page) => p.getByRole('button', { name: 'Run', exact: true })
+
+test('Find a lab accepts a query before either project panel arrives on a phone', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 568 })
+  const starters = Promise.withResolvers<void>()
+  const saves = Promise.withResolvers<void>()
+  await p.route('**/Examples-*.js', async (r) => {
+    await starters.promise
+    await r.continue()
+  })
+  await p.route('**/LocalBenches-*.js', async (r) => {
+    await saves.promise
+    await r.continue()
+  })
+  await p.goto('./?lab=1')
+  await step(p).click()
+  await expect(p.locator('.saveState')).toHaveText('Saved locally')
+  await p.getByTitle('Projects and examples').click()
+  await p.getByRole('button', { name: 'Find a lab ↓' }).click()
+  const query = p.getByLabel('Find a lab or starter')
+  await expect(query).toBeFocused()
+  await p.keyboard.type('C3')
+  await expect(p.locator('.exampleGrid')).toHaveCount(0)
+  starters.resolve()
+  await expect(p.locator('.exampleGrid button')).toHaveAccessibleName(
+    '16 Board migration ESP32-C3 · Teaching',
+  )
+  await expect(p.locator('.openLocal')).toHaveCount(0)
+  saves.resolve()
+  await expect(p.locator('.openLocal')).toHaveCount(1)
+  await expect(query).toHaveValue('C3')
+  await expect(query).toBeInViewport({ ratio: 1 })
+  await expect(query).toBeFocused()
+})
+
 async function hold(p: Page, lab: number) {
   const first = Promise.withResolvers<Route>()
   await p.addInitScript(() => localStorage.setItem('cb-graphics-1', '2d'))
