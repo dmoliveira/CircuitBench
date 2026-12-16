@@ -56,9 +56,11 @@ export const lessons: Lesson[] = [
     meter: { pins: ['a10', 'e10'] },
     level: 'Beginner',
     question: 'Which holes share a conductor?',
-    test: 'Leave the power off. The meter starts on a10 and e10. Tap the black − probe control, then f10 on the breadboard. Compare T+2 with T+22 using the two menus.',
+    predict: 'Which pairs on a bare breadboard will measure zero ohms, and which will be open?',
+    test: 'Leave the power off. In Guided mode choose One clip (a10 and e10), Centre gap (a10 and f10) and Split rail (T+2 and T+22). Or set both probes with the meter menus. If you stepped, power off to return to continuity.',
     why: 'Five sockets share a spring clip. The centre trench separates clips; each supply rail also has a deliberate break after column 15.',
-    change: 'Fit a jumper from T+2 to T+22. Repeat the continuity test.',
+    change:
+      'Fit a jumper from T+2 to T+22 with Bridge by name or Wire → By name. Compare the resistance before and after Undo. Did the metal inside the board change?',
   },
   {
     key: 'first',

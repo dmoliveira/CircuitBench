@@ -59,6 +59,12 @@ button.run svg{width:16px;height:16px;stroke-width:2.2}
 button.run.pause,button.run.pause:hover:not(:disabled){background:var(--gold);color:#252019}
 button.run.reviewChanges,button.run.reviewChanges:hover:not(:disabled){background:#ffca78;color:#292117;padding-inline:10px;gap:5px}
 button.run.starting{opacity:1;background:#364944;color:#a1f1da;cursor:progress;padding-inline:8px;font-size:13px}
+.transport .testOhms,.transport .testOhms:hover:not(:disabled){background:var(--mint);color:#102923;font-weight:720;padding-inline:12px}
+.transport .testOhms:hover:not(:disabled){background:#99f2d4}
+.testOhms span+span{display:none}
+.transport.testing button.run,.transport.testing button.run:hover:not(:disabled){padding:7px;min-width:34px;width:34px;box-shadow:none;background:transparent;color:var(--mint)}
+.transport.testing button.run.pause{color:var(--gold)}
+.transport.testing button.run:hover:not(:disabled){background:#ffffff15}
 .transport select{color:#d7dfdf;font:500 13px var(--mono);background:#282f32;min-width:56px;margin-left:4px;padding:6px 3px 6px 8px}
 .timer{font:500 13px var(--mono);color:#b8c4c7;min-width:82px;margin-left:10px}
 .rightControls{margin-left:auto;gap:10px}
@@ -79,6 +85,12 @@ button.run.starting{opacity:1;background:#364944;color:#a1f1da;cursor:progress;p
 .search:focus-within{border-color:var(--gold)}
 .search input{font-size:13px;padding:0;border:none;background:none;outline:none;flex:1}
 .search button{padding:0}
+.boardHelp{margin:14px 0;padding:12px;background:#273236;border:1px solid #44605d;border-radius:9px;display:grid;gap:10px}
+.boardHelp h3{margin:0;font-size:14px}
+.boardHelp p,.boardHelp small{font-size:12px;color:#c1cdcc}
+.boardHelp .clipDiagram{width:100%;padding:8px;background:#efe8d5;border-radius:5px}
+.boardHelp a{color:var(--mint);font-weight:600;font-size:13px}
+.boardHelp small{display:block;font-weight:400;margin-top:5px}
 .category,.eyebrow,.paperMeta,.stepsLabel{font-size:10.5px;font-weight:700;letter-spacing:1.32px;text-transform:uppercase;color:#a4b0b4}
 .category{width:100%;padding:21px 1px 12px;justify-content:space-between}
 .category:hover:not(:disabled){background:none}
@@ -221,6 +233,54 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
 .paper h2{font-weight:690;font-size:clamp(18px,1.42vw,24px);line-height:1.25;margin-top:9px;letter-spacing:-.65px}
 .doodle{height:clamp(40px,6.8vh,79px);display:flex;justify-content:center;gap:6px;margin-top:7px}
 .doodle svg,.doodle svg.art{height:100%;width:32%;filter:drop-shadow(0 3px 2px #806e513d)}
+.paper .clipDiagram{display:block;width:100%;height:auto;margin-top:10px;font:600 13px var(--mono)}
+.continuity{display:grid;gap:10px;min-width:0}
+.continuity .stepsLabel{margin-bottom:0}
+.continuity p{font-size:12px;line-height:1.5}
+.testPairs{display:grid;gap:6px}
+.testPairs button{justify-content:space-between;gap:3px;min-height:38px;padding:8px 10px;color:#dbe3e3;background:#272f32;border:1px solid #3c484b;font-size:12px}
+.testPairs b{font:500 12px var(--mono)}
+.testPairs button[aria-pressed=true]{background:#1d3935;border-color:#418978;color:var(--mint)}
+.clipHint{display:flex;flex-wrap:wrap;gap:6px;border-left:2px solid var(--gold);padding:5px 9px;background:#f8b6530d;align-items:center}
+.clipHint p{color:#ffe5b6;flex:1 1 152px}
+.clipHint button{padding:7px 8px;min-height:32px;color:var(--mint);background:#273f3a;font-size:12px}
+.compactTests{width:min(615px,100%);gap:6px;margin:8px 0 3px}
+.compactTests .testPairs{grid-template-columns:repeat(3,1fr);gap:4px}
+.compactTests .testPairs button{flex-direction:column;justify-content:center;font-size:11px;padding:4px 0}
+.compactTests .testPairs b,.compactTests .clipHint p{font-size:11px}
+.compactTests .clipHint{padding:3px 7px}
+.compactTests .clipHint button{padding:5px}
+@media(max-height:820px){
+  .guide .continuity{gap:7px}
+  .guide .continuity .stepsLabel{margin:12px 0 0}
+  .guide .continuity .testPairs button{min-height:34px;padding-block:6px}
+  .guide .clipDiagram{margin-top:5px;max-height:44px}
+}
+@media(max-height:600px) and (min-width:560px){
+  .meter:has(.compactTests){grid-template-columns:minmax(0,1fr) clamp(235px,36%,360px);gap:8px;padding:3px 6px}
+  .meter:has(.compactTests) .meterFace{grid-template-columns:minmax(0,1fr) minmax(204px,54%);gap:6px;padding:6px 8px 8px}
+  .meter:has(.compactTests) .meterControls small,.compactTests .clipHint svg,.meter:has(.compactTests)~.readouts{display:none}
+  .meter:has(.compactTests) .meterDisplay{padding:4px 6px}
+  .meter:has(.compactTests) .meterMode{flex-direction:column;align-items:start;gap:0}
+  .meter:has(.compactTests) .lcd{font-size:20px}
+  .meter:has(.compactTests) .meterLead button svg{display:none}
+  .compactTests{margin:0;gap:4px}
+  .compactTests .clipHint p{font-size:10.5px;line-height:1.25;flex-basis:120px}
+  .compactTests .clipHint button{font-size:11px}
+  .compactTests .testPairs b,.meter:has(.compactTests) .meterModes button{font-size:10px}
+  .meter:has(.compactTests) .meterModes button{padding-inline:4px}
+}
+@container meter (max-width:535px){
+  .compactTests{max-width:362px}
+  .compactTests .clipHint button svg{display:none}
+}
+@media(min-height:601px){
+  main:not(.collapsed):not(.expanded):has(.compactTests){--b:275px}
+  @media(max-width:760px){
+    main:not(.collapsed):not(.expanded):has(.compactTests){--b:313px}
+    main:not(.collapsed):not(.expanded):has(.compactTests):has(.liveStrip){--b:358px}
+  }
+}
 .stepsLabel{margin:21px 0 15px}
 .stepsLabel span{color:#b5c1c4;font:500 11px var(--mono);letter-spacing:.6px}
 .step{display:flex;align-items:flex-start;gap:11px;position:relative;padding-bottom:17px}
@@ -958,14 +1018,46 @@ footer .menu{left:0;right:auto;top:auto;bottom:calc(100% + 8px)}
 }
 @media(max-width:560px),(max-height:600px){.codePane{inset:55px 8px 6px}}
 @media(max-width:560px){.transport .reviewChanges svg{display:none}}
+@media(max-width:1250px) and (min-width:761px){
+  .transport.testing .timer{display:none}
+}
+@media(max-width:560px),(min-width:761px) and (max-width:890px),(min-width:1000px) and (max-width:1170px){
+  .transport .testOhms{width:68px;padding-inline:4px}
+  .testOhms span:first-child{display:none}
+  .testOhms span+span{display:block}
+}
+@media(max-width:360px){
+  .transport.testing button:not(.testOhms){width:29px;min-width:29px;padding:5px}
+}
 .buildInfo b,.buildInfo summary{color:var(--gold)}
 .buildInfo pre{white-space:pre-wrap;max-height:100px;overflow:auto;font-size:11px}
 summary{cursor:pointer}
 dialog{padding:0;background:#20272a;color:#edf1ee;border:1px solid #485155;border-radius:15px;width:min(450px,96vw);max-width:none;max-height:92dvh;box-shadow:0 20px 80px #0006}
 dialog::backdrop{background:#091012a8;backdrop-filter:blur(5px)}
+dialog:has(.socketForm)::backdrop{background:#09101255;backdrop-filter:none}
+@media(min-width:1000px){
+  dialog:has(.socketForm){margin-left:18px;width:min(435px,40vw)}
+}
 dialog.wide{width:min(875px,96vw)}
 .dialogTitle{height:59px;padding:0 16px 0 22px;border-bottom:1px solid var(--line)}
 .modalBody{padding:21px}
+.socketFields{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.socketFields input{font:500 16px var(--mono)}
+#socketHelp{display:grid;gap:10px}
+#socketHelp p{font-size:12px;line-height:1.5}
+#socketHelp p[role=status]{color:#ffd199;overflow-wrap:anywhere}
+#socketHelp p:empty{display:none}
+#socketHelp .footprint{color:var(--mint);font-family:var(--mono)}
+.stripPicker{background:#182023;border:1px solid var(--line);border-radius:8px;padding:11px}
+.stripPicker b{font-size:12px;font-weight:580;color:#d4dedf}
+.stripPicker>div{margin-top:9px;display:flex;flex-wrap:wrap;gap:6px}
+.stripPicker button{flex-direction:column;gap:1px;min-height:38px;min-width:39px;padding:4px 7px;background:#2e383b;border:1px solid #485557;color:#f2f8f9;font:500 12px var(--mono)}
+.stripPicker button:disabled{opacity:1;color:#beb4aa;background:#40332f}
+.stripPicker button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#21443c}
+.stripPicker small{font-size:10px}
+.stripPicker button:hover:not(:disabled){background:#346057;color:white;border-color:var(--mint)}
+.bench [data-strip-hole]{fill:#43ffd9;stroke:#084737;stroke-width:1.5}
+.socketForm button.run{margin:3px 0 0;width:100%}
 .panelLoading,.panelError{min-width:0;overflow:auto;margin:16px;line-height:1.5}
 .panelLoading{color:var(--muted)}
 .panelError{padding:12px 16px;color:#f6c984;background:#483827;border-radius:8px}

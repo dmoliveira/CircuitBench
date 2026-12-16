@@ -68,6 +68,7 @@ import { parseHex } from '../../packages/board-uno/hex'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import type { Choice } from './Parts'
 import type { Sweep } from './Guide'
+import type { ContinuityTools } from './Continuity'
 import { Palette } from './Palette'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
@@ -100,6 +101,7 @@ import './style.css'
 
 const Parts = drawer('parts', 'components', () => import('./Parts'))
 const Guide = drawer('guide', 'lab guide', () => import('./Guide'))
+const SocketPicker = panel('socket picker', () => import('./SocketPicker'))
 const Code = panel('editor', () => import('./Code'))
 const Schematic = panel('schematic', () => import('./Schematic'))
 const Notebook = panel('lab notebook', () => import('./Notebook'))
@@ -147,6 +149,16 @@ function frameView(c: Circuit, name = 'Top view') {
   return { ...next, dx: w / 2 - pixel.x, dy: h / 2 - pixel.y }
 }
 const narrow = () => innerWidth < 1000
+const levels = ['Guided', 'Explore', 'Advanced']
+function savedLevel() {
+  try {
+    const value = localStorage.getItem('cb-level-1')
+    if (value && levels.includes(value)) return value
+  } catch {
+    // All three modes also work without persistent storage.
+  }
+  return 'Guided'
+}
 const lessonKey = (key: Example) => (key === 'reverse' ? 'open' : key)
 function lessonTab(key: Example, board: Circuit['board']) {
   const lesson = lessons.find((l) => l.key === lessonKey(key))
@@ -251,13 +263,25 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [focus, focusMeter] = useState<string[]>(),
     [view, View] = useState('Bench'),
     [tool, Tool] = useState<Tool>('select')
+  const [level, Level] = useState(savedLevel)
+  const hiddenMetal = level === 'Guided' && key === 'empty' && lessons[num].key === 'empty'
   const [side, Side] = useState(!narrow()),
-    [right, Right] = useState(!narrow()),
-    [inspect, Inspect] = useState(false)
+    [right, Right] = useState(!narrow() && level !== 'Explore'),
+    [inspect, Inspect] = useState(level !== 'Guided')
+  function chooseLevel(next: string) {
+    Level(next)
+    Inspect(next !== 'Guided')
+    Right(!narrow() && next !== 'Explore')
+    Side(!narrow())
+    try {
+      localStorage.setItem('cb-level-1', next)
+    } catch {
+      // Keep the choice in this tab.
+    }
+  }
   const [popup, P] = useState<Popup>(initialUrl.hash === '#notebook' ? 'notebook' : null)
   const opening = useRef(0)
-  const [level, Level] = useState('Guided'),
-    [high, High] = useState(false),
+  const [high, High] = useState(false),
     [nets, Nets] = useState(true)
   const [flat, graphics] = useGraphics()
   const [selected, Select] = useState(''),
@@ -286,32 +310,45 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     const sockets = focus.map((id) => t.holes[id]).filter(Boolean)
     if (!sockets.length) return
     const workspace = document.querySelector('.workspace')!
-    const [a, b = a] = sockets
+    // In the continuity lesson frame the entire physical clips, not just
+    // the two tips (and not the whole circuit after a jumper is fitted).
+    const points = hiddenMetal
+      ? Object.values(t.holes).filter((s) => sockets.some((pin) => pin.strip === s.strip))
+      : sockets
+    const xs = points.map((s) => s.x)
+    const ys = points.map((s) => s.y)
+    const left = Math.min(...xs),
+      right = Math.max(...xs)
+    const top = Math.min(...ys),
+      bottom = Math.max(...ys)
     const resize = new ResizeObserver(() => {
       const { clientWidth: w, clientHeight: h } = workspace
       if (!w || !h) return
       const scale = project(w, h, home).scale
+      const flatTips = h < 290 || (w <= 560 && h < 370)
+      const paddingY = hiddenMetal ? (w <= 560 ? 166 : h < 230 ? 94 : 144) + (flatTips ? 32 : 100) : 230
+      const paddingX = hiddenMetal ? 44 : flatTips ? 176 : 136
       const zoom = Math.max(
         0.25,
         Math.min(
           2.65,
-          (w - (h < 290 ? 176 : 136)) / ((Math.abs(a.x - b.x) + 1) * scale),
-          Math.max(25, h - 230) / ((Math.abs(a.y - b.y) + 1) * scale),
+          (w - paddingX) / ((right - left + 1) * scale),
+          Math.max(25, h - paddingY) / ((bottom - top + 1) * scale),
         ),
       )
       const next = { ...cameras.Precision, zoom }
-      const centre = project(w, h, next).xy([(a.x + b.x) / 2, (a.y + b.y) / 2, 0])
-      setCamera({ ...next, dx: w / 2 - centre.x, dy: h / 2 - centre.y - (w < 560 && h > 230 ? 20 : 0) })
+      const centre = project(w, h, next).xy([(left + right) / 2, (top + bottom) / 2, 0])
+      setCamera({ ...next, dx: w / 2 - centre.x, dy: h / 2 - centre.y - (w <= 560 && h > 230 ? 20 : 0) })
     })
     resize.observe(workspace)
     return () => resize.disconnect()
-  }, [focus, t])
+  }, [focus, t, hiddenMetal])
   const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
   const [lastCheck, checked] = useState<CheckSummary>()
   const [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
-  const [entry, Entry] = useState(''),
-    [dest, Dest] = useState('')
+  const [names, prefill] = useState<[string, string]>(['', ''])
+  const [lit, highlight] = useState('')
   const bench = useRef<BenchHandle>(null)
   const [bounce, Bounce] = useState(key === 'bounce' || key === 'debounce')
   const [chatter, changeChatter] = useState(false)
@@ -335,15 +372,15 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [initialScan, focusScan] = useState<number>()
   useEffect(() => {
     const tutorial = tab === 10 || tab === 11
-    if (!trial && !focus && !tutorial) return
+    if (!trial && !focus && !tutorial && !hiddenMetal) return
     const short = matchMedia('(max-height:600px)')
     const rotate = () => {
       if (short.matches && (tab === 3 || tab === 4 || tutorial)) Big(true)
     }
-    if (tutorial) rotate()
+    if (tutorial || hiddenMetal) rotate()
     short.addEventListener('change', rotate)
     return () => short.removeEventListener('change', rotate)
-  }, [trial, focus, tab])
+  }, [trial, focus, tab, hiddenMetal])
   const origin = useRef<Circuit | undefined>(undefined)
   const { press, clear: clearHolds } = useMomentary(set)
   useLayoutEffect(() => {
@@ -396,11 +433,15 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     const mq = matchMedia('(max-width:999px)')
     const resize = () => {
       Side(!mq.matches)
-      Right(!mq.matches)
+      Right(!mq.matches && level !== 'Explore')
     }
     mq.addEventListener('change', resize)
     return () => mq.removeEventListener('change', resize)
-  }, [])
+  }, [level])
+  function powerOff() {
+    if (started.current && !starting) post({ type: 'powerOff' })
+    else reset()
+  }
   function reset() {
     stop()
     Arm(undefined)
@@ -943,7 +984,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary,.continuity,.testOhms',
           ))
       )
         return
@@ -1008,6 +1049,30 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     focusMeter(meterTerminals(next, paths))
     setMeter(next)
   }
+  function byName(from: string, to = '') {
+    prefill([from, to])
+    highlight(from)
+    Message('')
+    P('connect')
+  }
+  function wire([from, to]: [string, string]) {
+    place('wire')
+    byName(from, to)
+  }
+  const powered = starting || !!f.cycle || running
+  const continuity: ContinuityTools | undefined = hiddenMetal
+    ? {
+        powered,
+        active: tab === 3 && !meter.current ? [meter.positive, meter.negative] : undefined,
+        test(pins = [meter.positive, meter.negative]) {
+          if (powered) powerOff()
+          probe(pins)
+        },
+        wire,
+      }
+    : undefined
+  const testOhms = continuity && view === 'Bench' && !stale && !starting
+  const ohmsLabel = powered ? 'Power off and return to continuity' : 'Test continuity'
   const historyButtons = (
     <>
       <button
@@ -1034,11 +1099,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       </button>
     </>
   )
-  const con = () => {
-    Entry(pending)
-    Dest('')
-    P('connect')
-  }
+  const con = () => byName(pending)
   const menu = (id: Popup, contents: ReactNode) =>
     popup === id && (
       <>
@@ -1062,7 +1123,18 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <ChevronDown />
           </button>
         </div>
-        <div className="transport">
+        <div className={'transport' + (testOhms ? ' testing' : '')}>
+          {testOhms && (
+            <button
+              className="testOhms"
+              title={ohmsLabel}
+              aria-label={ohmsLabel}
+              onClick={() => continuity.test()}
+            >
+              <span>{powered ? 'Power off → Ω' : 'Test continuity'}</span>
+              <span>{powered ? 'Off → Ω' : 'Test Ω'}</span>
+            </button>
+          )}
           {stale ? (
             <button
               className="run reviewChanges"
@@ -1077,9 +1149,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               Starting…
             </button>
           ) : (
-            <button className={`run ${running ? 'pause' : ''}`} onClick={() => run()}>
+            <button
+              className={`run ${running ? 'pause' : ''}`}
+              onClick={() => run()}
+              title={testOhms ? (running ? 'Pause' : 'Run') : undefined}
+              aria-label={running ? 'Pause' : 'Run'}
+            >
               {running ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-              {running ? 'Pause' : 'Run'}
+              {!testOhms && (running ? 'Pause' : 'Run')}
             </button>
           )}
           <button
@@ -1090,10 +1167,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           >
             <StepForward />
           </button>
-          <button
-            title="Reset and power off"
-            onClick={() => (started.current && !starting ? post({ type: 'powerOff' }) : reset())}
-          >
+          <button title="Reset and power off" onClick={powerOff}>
             <RotateCcw />
           </button>
           <select
@@ -1121,14 +1195,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             </button>
             {menu(
               'level',
-              ['Guided', 'Explore', 'Advanced'].map((s) => (
+              levels.map((s) => (
                 <button
                   key={s}
                   onClick={() => {
-                    Level(s)
-                    Inspect(s !== 'Guided')
-                    Right(!narrow() && s !== 'Explore')
-                    Side(!narrow())
+                    chooseLevel(s)
                     close()
                   }}
                 >
@@ -1245,6 +1316,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <Bench
               ref={bench}
               flat={flat}
+              stripFor={popup === 'connect' ? lit : undefined}
               probes={tab === 3 && !kind && tool !== 'wire' ? meterTerminals(meter, paths) : undefined}
               {...{
                 c,
@@ -1391,6 +1463,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             press,
             steps,
             lastCheck,
+            continuity,
             running,
             set,
             contact,
@@ -1452,13 +1525,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           paths,
           select,
           repair: focus ? lastCheck?.repair : undefined,
-          wire([from, to]) {
-            place('wire')
-            Entry(from)
-            Dest(to)
-            Message('')
-            P('connect')
-          },
+          wire,
+          continuity: right ? undefined : continuity,
           tip: tool === 'probe' ? tip : undefined,
           change(next) {
             if (next.current && tool === 'probe') mode('select')
@@ -1544,7 +1612,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <span>{status}</span>
           </button>
         )}
-        <span className="partCount">{hover || `${c.parts.length} parts · ${c.wires.length} wires`}</span>
+        <span className="partCount">
+          {hover ||
+            `${c.parts.length} part${c.parts.length === 1 ? '' : 's'} · ${c.wires.length} wire${c.wires.length === 1 ? '' : 's'}`}
+        </span>
         {running && <span>{f.rate.toFixed(2)}× actual</span>}
         <div className="buildLinks">
           <a
@@ -1840,43 +1911,18 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           title={kind ? 'Place component' : tool === 'probe' ? 'Probe socket' : 'Connect sockets'}
           close={close}
         >
-          <form
-            className="modalBody"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (kind || tool === 'probe' ? socket(entry) : connect(entry, dest)) close()
+          <SocketPicker
+            {...{ c, t, kind, angle, moving, message }}
+            initial={names}
+            probe={tool === 'probe'}
+            highlight={(pin) => {
+              highlight(pin)
+              Message('')
             }}
-          >
-            <datalist id="names">
-              {Object.keys(t.holes).map((k) => (
-                <option value={k} key={k} />
-              ))}
-            </datalist>
-            <label>
-              Start socket
-              <input
-                list="names"
-                placeholder="D8 or a10"
-                required
-                value={entry}
-                onChange={(e) => Entry(e.target.value)}
-              />
-            </label>
-            {!kind && tool !== 'probe' && (
-              <label>
-                End socket
-                <input
-                  list="names"
-                  placeholder="c10"
-                  required
-                  value={dest}
-                  onChange={(e) => Dest(e.target.value)}
-                />
-              </label>
-            )}
-            {message && <p>{message}</p>}
-            <button className="run">{kind ? 'Place' : tool === 'probe' ? 'Measure' : 'Connect'}</button>
-          </form>
+            submit={(start, end) => {
+              if (kind || tool === 'probe' ? socket(start) : connect(start, end)) close()
+            }}
+          />
         </Modal>
       )}
       {popup === 'settings' && (
@@ -1884,8 +1930,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <div className="modalBody">
             <label>
               Learning mode
-              <select value={level} onChange={(e) => Level(e.target.value)}>
-                {['Guided', 'Explore', 'Advanced'].map((k) => (
+              <select value={level} onChange={(e) => chooseLevel(e.target.value)}>
+                {levels.map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>

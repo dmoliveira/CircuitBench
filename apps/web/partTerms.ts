@@ -2,7 +2,11 @@ import type { Kind } from '../../packages/topology'
 
 // Match the same vocabulary in the parts drawer and the lesson index.
 export const partTerms: Partial<Record<Kind | 'wire', string>> = {
-  ldr: 'lux light sensor',
+  resistor: 'resistance ohm ohms colour bands color bands',
+  capacitor: 'capacitance farad microfarad uf',
+  wire: 'jumper cable lead connection',
+  button: 'momentary switch push button',
+  ldr: 'lux light sensor photocell',
   ntc: 'temperature sensor',
   led: 'lamp red',
   pot: 'dial knob wiper variable resistor',

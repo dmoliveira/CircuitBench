@@ -23,6 +23,7 @@ import { checkStatus, type CheckSummary, type LampTrial } from '../../packages/l
 import type { ButtonSteps } from '../../packages/lessons/button'
 import PartArt from './PartArt'
 import { PartValue } from './PartValue'
+import { ClipDiagram, Continuity, type ContinuityTools } from './Continuity'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
@@ -62,6 +63,7 @@ type Props = {
   changeLab: () => void
   trial?: LampTrial
   checkCircuit?: () => void
+  continuity?: ContinuityTools
   investigate: (key: string) => void
 }
 function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) {
@@ -179,44 +181,49 @@ export default function Guide(props: Props) {
               LAB {String(num + 1).padStart(2, '0')} <i /> {l.level}
             </div>
             <h2>{l.question}</h2>
-            <div className="doodle">
-              <PartArt
-                kind={
-                  l.key === 'serial'
-                    ? 'terminal'
-                    : button
-                      ? 'button'
-                      : l.key === 'thermometer'
-                        ? 'dip'
-                        : l.key === 'rc' || l.key === 'sample'
-                          ? 'capacitor'
-                          : (encoder?.kind ??
-                            c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ??
-                            'resistor')
-                }
-              />
-              <svg viewBox="0 0 88 30">
-                <path
-                  d="M4 20Q28 3 54 13Q65 18 57 21C44 24 47 3 78 13M72 6l8 7-10 3"
-                  stroke="#56574b"
-                  strokeWidth="1.9"
-                  fill="none"
-                  strokeLinecap="round"
+            {props.continuity ? (
+              <ClipDiagram active={props.continuity.active} />
+            ) : (
+              <div className="doodle">
+                <PartArt
+                  kind={
+                    l.key === 'serial'
+                      ? 'terminal'
+                      : button
+                        ? 'button'
+                        : l.key === 'thermometer'
+                          ? 'dip'
+                          : l.key === 'rc' || l.key === 'sample'
+                            ? 'capacitor'
+                            : (encoder?.kind ??
+                              c.parts.find((p) => ranges[p.kind] || latched(p))?.kind ??
+                              'resistor')
+                  }
                 />
-              </svg>
-              <PartArt
-                kind={
-                  l.key === 'filter'
-                    ? 'capacitor'
-                    : l.key === 'shift'
-                      ? 'cb8'
-                      : l.key === 'thermometer'
-                        ? 'cbt'
-                        : (display?.kind ?? lamp?.kind ?? 'uno')
-                }
-              />
-            </div>
+                <svg viewBox="0 0 88 30">
+                  <path
+                    d="M4 20Q28 3 54 13Q65 18 57 21C44 24 47 3 78 13M72 6l8 7-10 3"
+                    stroke="#56574b"
+                    strokeWidth="1.9"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <PartArt
+                  kind={
+                    l.key === 'filter'
+                      ? 'capacitor'
+                      : l.key === 'shift'
+                        ? 'cb8'
+                        : l.key === 'thermometer'
+                          ? 'cbt'
+                          : (display?.kind ?? lamp?.kind ?? 'uno')
+                  }
+                />
+              </div>
+            )}
           </button>
+          {props.continuity && <Continuity t={props.t} tools={props.continuity} />}
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
           {l.key === 'greenhouse' && (
             <button className="kv" onClick={open} title="Open greenhouse replay challenge">
@@ -349,21 +356,24 @@ export default function Guide(props: Props) {
               </p>
             </>
           )}
-          <div className="stepsLabel">
-            {first ? 'Steps observed' : 'Lab steps'} {first && <span>{progress} / 3</span>}
-          </div>
-          {steps.map(([title, sub], i) => (
-            <div
-              key={title}
-              className={`step ${first && i < progress ? 'done' : i === (first ? progress : 1) ? 'next' : ''}`}
-            >
-              <span>{first && i < progress ? <Check /> : i + 1}</span>
-              <div>
-                <b>{title}</b>
-                <p>{sub}</p>
-              </div>
+          {!props.continuity && (
+            <div className="stepsLabel">
+              {first ? 'Steps observed' : 'Lab steps'} {first && <span>{progress} / 3</span>}
             </div>
-          ))}
+          )}
+          {!props.continuity &&
+            steps.map(([title, sub], i) => (
+              <div
+                key={title}
+                className={`step ${first && i < progress ? 'done' : i === (first ? progress : 1) ? 'next' : ''}`}
+              >
+                <span>{first && i < progress ? <Check /> : i + 1}</span>
+                <div>
+                  <b>{title}</b>
+                  <p>{sub}</p>
+                </div>
+              </div>
+            ))}
           {!first && button && !trial && (
             <Hold id={button.id} press={press} running={running} down={!!f.inputs[button.id]} />
           )}

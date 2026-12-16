@@ -4,6 +4,7 @@ import type { Circuit, Topology } from '../../packages/topology'
 import type { Frame } from '../../packages/runtime'
 import type { Repair } from '../../packages/lessons/lamp'
 import { readMeter, type meterPaths, type MeterState, type Tip } from './multimeter'
+import { Continuity, type ContinuityTools } from './Continuity'
 
 export type MeterProps = {
   meter: MeterState
@@ -13,6 +14,7 @@ export type MeterProps = {
   tip?: Tip
   select: (id: string) => void
   repair?: Repair
+  continuity?: ContinuityTools
   wire: (pins: [string, string]) => void
 }
 export default function Meter({
@@ -25,6 +27,7 @@ export default function Meter({
   select,
   repair,
   wire,
+  continuity,
   place,
   tip,
 }: MeterProps & { c: Circuit; t: Topology; f: Frame }) {
@@ -162,6 +165,7 @@ export default function Meter({
           </small>
         </div>
       </div>
+      {continuity && <Continuity t={t} tools={continuity} compact />}
     </div>
   )
 }

@@ -66,6 +66,7 @@ type Props = {
   moving: string
   selected: string
   probes?: string[]
+  stripFor?: string
   pending: string
   kind?: Kind
   angle: number
@@ -530,9 +531,12 @@ export default function Bench(props: Props) {
     }
   }
   const pin = t.holes[hover]
+  const named =
+    props.stripFor && Object.hasOwn(t.holes, props.stripFor) ? t.holes[props.stripFor] : undefined
   const highlight = pin ?? t.holes[pending] ?? t.holes[selected]
   const net = highlight ? t.net(highlight.id) : undefined
-  const probeNets = props.showNets && !drag && props.probes?.filter((pin) => t.holes[pin]).map(t.net)
+  const probeNets =
+    props.showNets && !drag && !named && props.probes?.filter((pin) => t.holes[pin]).map(t.net)
   const u = pin ? potential(frame.reading, t, pin.id) : null
   const wirePreview =
     pending && t.holes[pending] && mouse
@@ -842,14 +846,17 @@ export default function Bench(props: Props) {
           .filter(({ s }) =>
             drag
               ? strips.has(s.strip)
-              : s.id === pending ||
-                s.id === selected ||
-                s.id === hover ||
-                (net && t.net(s.id) === net && (props.showNets || tool === 'probe' || pending)),
+              : named
+                ? s.strip === named.strip
+                : s.id === pending ||
+                  s.id === selected ||
+                  s.id === hover ||
+                  (net && t.net(s.id) === net && (props.showNets || tool === 'probe' || pending)),
           )
           .map(({ x, y, s }) => (
             <circle
               key={s.id}
+              data-strip-hole={named ? s.id : undefined}
               cx={x}
               cy={y}
               r={Math.max(2.7, scale * (drag?.pins.includes(s.id) ? 1.22 : 0.96))}
@@ -869,7 +876,7 @@ export default function Bench(props: Props) {
             const peer = other && xy(position(other))
             const dx = peer && Math.abs(peer.x - x) > 1 ? Math.sign(x - peer.x) : i ? 1 : -1
             const dy = peer && Math.abs(peer.y - y) > 1 ? Math.sign(y - peer.y) : i ? 1 : -1
-            const short = h < 290
+            const short = h < 290 || (w <= 560 && h < 370)
             const reach = short ? 84 : 65
             const direction = x + dx * reach > w || x + dx * reach < 0 ? -dx : dx
             const vertical = y + dy * 55 > h || y + dy * 55 < 0 ? -dy : dy
@@ -1017,7 +1024,7 @@ export default function Bench(props: Props) {
             }}
           >
             {hint ||
-              `${pin.id}${t.used.has(pin.id) ? ' · ' + t.used.get(pin.id) : ''}${frame.cycle ? (u == null ? ' · Z' : ` · ${u.toFixed(3)} V`) : ''}`}
+              `${pin.id}${t.used.has(pin.id) ? ' · ' + t.used.get(pin.id) : ''}${frame.cycle ? (u == null ? ' · Floating' : ` · ${u.toFixed(3)} V`) : ''}`}
           </div>
         )
       )}

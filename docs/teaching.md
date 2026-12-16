@@ -24,6 +24,22 @@ Before class, check each device under [**Lab settings → Check files**](project
 * **[05 · Voltage divider](https://dmoliveira.github.io/CircuitBench/?lab=5).** Step once and select A0 in Live readings. **High impedance** describes the pin: it listens without driving the net. The resistors set a definite **2.500 V**. The digital level is **Unknown (X)** between the low and high thresholds. The ADC can still measure it. **Floating (Z)** means the model has no defined net voltage. Neither state means zero volts. **Power off** means there is no live sample.
 * **[10 · Time without delay](https://dmoliveira.github.io/CircuitBench/?lab=10).** Compare D8 with the LED current. Why is there no period after one step? Run for two simulated seconds, pause and choose **T**. Measure from one rising edge to the next, with a falling edge between them. The live period uses the observed edges in the visible window. Change the time per division and see when there is too little evidence.
 
+### Find the metal inside a breadboard
+
+In [02 · Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) choose **Guided**. Ask for a prediction before each comparison. The named pairs move both probes and bring the whole strip into view. On a phone the pairs sit beside the meter or just below it.
+
+| Pair | Bare board | What to look for |
+|---|---:|---|
+| **One clip** · `a10 ↔ e10` | 0.000 Ω | One spring clip contacts all five holes, a through e. |
+| **Centre gap** · `a10 ↔ f10` | Open | The next clip starts at f. The plastic trench separates two pieces of metal. |
+| **Split rail** · `T+2 ↔ T+22` | Open | These red rail sections are separate conductors on this breadboard. |
+
+Select **Bridge by name → Connect** on the bare rail. The meter should change to **0.000 Ω**. Use **Undo** and **Redo**. Which changed: the pieces of metal inside the board, or the path between the probes? **Log reading** keeps each result and its sockets in the notebook.
+
+If a student presses Step, the meter switches to volts. Unconnected strips can read **Floating**. **Power off → Ω** returns to resistance with the same probe positions. **Test continuity** (**Test Ω** on small screens) also returns from another instrument.
+
+**By name** shows which terminals share the physical clip or rail section, even after a jumper joins two sections. Select a free neighbour to avoid a blocked socket. `A1` is a board pin; `a1` is a breadboard hole. Probe tips can touch occupied sockets.
+
 ### Change a component value
 
 1. In [02 · Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2), leave the power off. Choose **Resistor → By name** and enter `b6`. Set the two meter probes to `b6` and `b12`. The reading should be **1.000 kΩ**.

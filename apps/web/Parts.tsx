@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ChevronDown, PanelLeftClose, Search, X } from 'lucide-react'
 import { catalogue, type Kind } from '../../packages/topology'
 import PartArt from './PartArt'
+import { ClipDiagram } from './Continuity'
 import { partTerms } from './partTerms'
 export type Choice = Kind | 'wire'
 const groups: { label: string; items: Choice[] }[] = [
@@ -30,10 +31,14 @@ export default function Parts({
   const [query, Q] = useState(''),
     [hidden, set] = useState<string[]>([])
   const origin = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
+  const term = query.trim().toLowerCase()
+  const board =
+    term.length >= 3 &&
+    'breadboard bread board protoboard spring clip split rail continuity'.includes(term)
   const filter = (id: Choice) =>
-    `${id} ${id === 'wire' ? 'jumper cable' : catalogue[id].join(' ')} ${partTerms[id] ?? ''}`
+    `${id} ${id === 'wire' ? 'jumper wire' : catalogue[id].join(' ')} ${partTerms[id] ?? ''}`
       .toLowerCase()
-      .includes(query.toLowerCase())
+      .includes(term)
   return (
     <aside className="parts pane">
       <div className="panelTitle">
@@ -56,6 +61,19 @@ export default function Parts({
           </button>
         )}
       </label>
+      {board && (
+        <section className="boardHelp">
+          <h3>Breadboard</h3>
+          <p>
+            The cream board is already on the bench. Each clip joins five holes. The gap separates the
+            clips.
+          </p>
+          <ClipDiagram />
+          <a href="./?lab=2" target="_blank" rel="noopener">
+            02 · Hidden metal ↗<small>Try continuity in a new tab</small>
+          </a>
+        </section>
+      )}
       {groups.map(
         ({ label, items }) =>
           items.some(filter) && (
@@ -105,7 +123,7 @@ export default function Parts({
             </section>
           ),
       )}
-      {!groups.some((g) => g.items.some(filter)) && <p>No matching components.</p>}
+      {!board && !groups.some((g) => g.items.some(filter)) && <p>No matching components.</p>}
     </aside>
   )
 }
