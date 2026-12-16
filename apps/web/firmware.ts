@@ -30,6 +30,7 @@ const programs: Partial<Record<Example, keyof typeof manifest>> = {
   hexDial: 'HexDial',
   turns: 'CountTurns',
   busy: 'BusyTurns',
+  greenhouse: 'Greenhouse',
   serial: 'Echo',
   mixer: 'ColourMixer',
   driver: 'ColourMixer',

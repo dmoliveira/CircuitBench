@@ -28,6 +28,7 @@ export const examples = {
   hexDial: 'Hex display',
   turns: 'Rotary encoder',
   busy: 'Polling vs interrupts',
+  greenhouse: 'Greenhouse dashboard',
   empty: 'Blank bench',
 }
 export type Example = keyof typeof examples
@@ -125,7 +126,7 @@ export function example(key: Example): Circuit {
       ])
     }
   }
-  if (key === 'hexDial') {
+  if (key === 'hexDial' || key === 'greenhouse') {
     // Pin order is e d COM c dp / b a COM f g. Both banks of four
     // resistors sit outside the lens, one current limiter per die.
     c.parts = [
@@ -138,8 +139,6 @@ export function example(key: Example): Circuit {
       part('R6', 'resistor', 1000, 'a9', 'a15'),
       part('R7', 'resistor', 1000, 'b8', 'b14'),
       part('R8', 'resistor', 1000, 'i24', 'i18'),
-      part('RV1', 'pot', 10000, 'g2', 'g4', 'g6'),
-      part('S1', 'toggle', 0.1, 'e28', 'f28'),
     ]
     c.wires = []
     w('D3', 'b23', '#ef9251', [
@@ -183,6 +182,57 @@ export function example(key: Example): Circuit {
       [65, 20],
     ])
     c.wires.push(displayCommon(false))
+    if (key === 'greenhouse') {
+      // Both sensors are high-side. Each switch breaks only the return
+      // of its own 10 kΩ reference, leaving the ADC pulled up to 5 V.
+      c.parts.push(
+        part('LDR1', 'ldr', 10000, 'h2', 'h4'),
+        part('NTC1', 'ntc', 10000, 'c2', 'c4'),
+        part('R9', 'resistor', 10000, 'f4', 'f10'),
+        part('R10', 'resistor', 10000, 'e4', 'e10'),
+        { ...part('DS1', 'dip', 0.1, 'e26', 'f26', 'e29', 'f29'), setting: 3 },
+      )
+      w('5V', 'j2', '#ed473e', [
+        [-30, 29],
+        [4, 26],
+        [10, 21],
+      ])
+      w('e2', 'f2', '#ed473e')
+      w('A4', 'j4', '#ffae39', [
+        [-8, 23],
+        [9, 21],
+      ])
+      w('A5', 'a4', '#53bffa', [
+        [-5, 18],
+        [2, 9],
+        [2, -14],
+        [8, -21],
+        [15, -21],
+      ])
+      w('j10', 'j26', '#ffae39', [
+        [39, 24],
+        [60, 24],
+        [71, 20],
+      ])
+      w('a10', 'a29', '#53bffa', [
+        [43, -24],
+        [67, -24],
+        [78, -21],
+      ])
+      w('a26', 'j29', '#394452', [
+        [78, -15],
+        [88, -8],
+        [88, 10],
+        [82, 16],
+      ])
+      w('GND2', 'i29', '#394452', [
+        [-25, 44],
+        [57, 44],
+        [79, 27],
+      ])
+      return c
+    }
+    c.parts.push(part('RV1', 'pot', 10000, 'g2', 'g4', 'g6'), part('S1', 'toggle', 0.1, 'e28', 'f28'))
     w('A5', 'j16', '#99a2ab', [
       [-6, 26],
       [26, 26],

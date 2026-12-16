@@ -143,3 +143,63 @@ export const busyClass: Classroom = {
     busy('06 Dark LED · 1 ms', 1, false, true),
   ],
 }
+
+// Set the environment, not the ADC or display. DS1 breaks the two
+// independent 10 kΩ returns. Times are requested in microseconds.
+type ClimateChange = [number, 'LDR1' | 'NTC1' | 'DS1', number]
+function climate(name: string, ms: number, changes: ClimateChange[], openBar = false): Experiment {
+  return {
+    name,
+    build() {
+      const circuit = example('greenhouse')
+      if (openBar) circuit.wires = circuit.wires.filter((w) => w.id !== 'W7')
+      return {
+        circuit,
+        events: changes.map(([us, id, value]) => ({ cycle: us * 16, id, value })),
+        end: ms * 16000,
+      }
+    },
+  }
+}
+const loss: ClimateChange[] = [
+  [55000, 'DS1', 2],
+  [75000, 'LDR1', 500],
+  [75000, 'NTC1', 35],
+]
+const restored: ClimateChange[] = [...loss, [95000, 'DS1', 3]]
+export const greenhouseClass: Classroom = {
+  prompt:
+    'Try 03 and 04. Which ADC input reaches a rail? How many good scans does it take to get a number back? In 05 interrupt the recovery. In 06 compare the two hold times. In 07 the same sketch runs as in 04. Does the glass match Serial?',
+  experiments: [
+    climate(
+      '01 Sunrise',
+      230,
+      [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].map((lux, i) => [
+        i ? 30000 + i * 20000 : 10000,
+        'LDR1',
+        lux,
+      ]),
+    ),
+    climate('02 Heat memory', 150, [
+      [10000, 'LDR1', 500],
+      [10000, 'NTC1', 32],
+      [50000, 'NTC1', 34],
+      [70000, 'NTC1', 35],
+      [90000, 'NTC1', 32],
+      [110000, 'NTC1', 30],
+      [130000, 'NTC1', 32],
+    ]),
+    climate('03 Lost light', 130, loss),
+    climate('04 Reconnected', 130, restored),
+    climate('05 Interrupted', 170, [...restored, [115000, 'DS1', 1], [135000, 'DS1', 3]]),
+    climate('06 Between reads', 130, [
+      [48000, 'DS1', 0],
+      [55000, 'DS1', 3],
+      // Both returns open between the A4 and A5 holds, then close
+      // before the next scan. Only one sample sees this second outage.
+      [80190, 'DS1', 0],
+      [90000, 'DS1', 3],
+    ]),
+    climate('07 Missing bar', 130, restored, true),
+  ],
+}

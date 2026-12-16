@@ -22,13 +22,16 @@ const glyphs = [
   'adefg',
   'aefg',
 ]
-export function displayReading(p: Part, reading: Reading) {
-  const paths = displayPaths(p)
-  const active = paths.filter((ch) => reading.amps[ch.id] > 1e-9).map((ch) => ch.label)
+export function glyphName(active: string[]) {
   const letters = active.filter((name) => name !== 'dp').join('')
   const n = glyphs.indexOf(letters)
   const text = n < 0 ? (letters ? 'Partial' : '') : n.toString(16).toUpperCase()
-  const name = text + (active.includes('dp') ? '.' : '') || 'Dark'
+  return text + (active.includes('dp') ? '.' : '') || 'Dark'
+}
+
+export function displayReading(p: Part, reading: Reading) {
+  const paths = displayPaths(p)
+  const active = paths.filter((ch) => reading.amps[ch.id] > 1e-9).map((ch) => ch.label)
   const sum = paths.reduce((total, ch) => total + (reading.amps[ch.id] ?? 0), 0)
-  return { active, name, sum }
+  return { active, name: glyphName(active), sum }
 }
