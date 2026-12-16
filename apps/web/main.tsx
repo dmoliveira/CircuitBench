@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -78,12 +79,9 @@ import { TeachingC3 } from '../../packages/board-c3'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import { Parts, type Choice } from './Parts'
 import { Guide, Palette, type Sweep } from './Guide'
-import { LampCheck } from './LampCheck'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
-import Schematic from './Schematic'
-import Notebook from './Notebook'
 import { appendReading } from './notes'
 import { firmware, sha } from './firmware'
 import { download } from './firmware'
@@ -98,8 +96,23 @@ import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 
-const Code = lazy(() => import('./Code'))
-const Sampling = lazy(() => import('./Sampling'))
+// A failed optional download must not unmount a running circuit or its draft.
+function panel<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  return lazy(() =>
+    load().catch(() => ({
+      default: () => (
+        <p className="panelError" role="alert">
+          This tool could not load. Check offline files in Lab settings, then reload the lab.
+        </p>
+      ),
+    })),
+  )
+}
+const Code = panel(() => import('./Code'))
+const Schematic = panel(() => import('./Schematic'))
+const Notebook = panel(() => import('./Notebook'))
+const LampCheck = panel(() => import('./LampCheck'))
+const Sampling = panel(() => import('./Sampling'))
 const tools = [
   ['select', 'Select', MousePointer2],
   ['pan', 'Pan', Hand],
@@ -209,7 +222,15 @@ function Modal({
             <X />
           </button>
         </div>
-        {children}
+        <Suspense
+          fallback={
+            <p className="modalBody" role="status">
+              Opening {title}…
+            </p>
+          }
+        >
+          {children}
+        </Suspense>
       </div>
     </dialog>
   )
@@ -1175,9 +1196,23 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             </div>
           </>
         ) : view === 'Schematic' ? (
-          <Schematic c={c} t={t} f={f} pick={select} />
+          <Suspense
+            fallback={
+              <p className="schematic" role="status">
+                Opening schematic…
+              </p>
+            }
+          >
+            <Schematic c={c} t={t} f={f} pick={select} />
+          </Suspense>
         ) : (
-          <Suspense fallback={<p>Opening editor…</p>}>
+          <Suspense
+            fallback={
+              <p className="schematic" role="status">
+                Opening editor…
+              </p>
+            }
+          >
             <Code
               program={program}
               draft={draft}
@@ -1428,21 +1463,19 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       )}
       {popup === 'timing' && (
         <Modal wide close={close} title="Sensor timing">
-          <Suspense fallback={<p className="modalBody">Opening timing experiment…</p>}>
-            <Sampling
-              c={c}
-              inputs={f.inputs}
-              lesson={num}
-              replay={(build, circuit, run, title) => {
-                load('greenhouse', num, circuit)
-                Name(title)
-                Program(build)
-                Draft(build.source)
-                focusScan(run.scans[3].tick)
-                playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
-              }}
-            />
-          </Suspense>
+          <Sampling
+            c={c}
+            inputs={f.inputs}
+            lesson={num}
+            replay={(build, circuit, run, title) => {
+              load('greenhouse', num, circuit)
+              Name(title)
+              Program(build)
+              Draft(build.source)
+              focusScan(run.scans[3].tick)
+              playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
+            }}
+          />
         </Modal>
       )}
       {popup === 'check' && (

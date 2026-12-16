@@ -199,7 +199,7 @@ function Results({
 
 // Main simulation, input log and undo history stay in their original state.
 // A worker can be cancelled even if an imported sketch never finishes setup.
-export function LampCheck({
+export default function LampCheck({
   circuit,
   program,
   lesson,

@@ -1,4 +1,3 @@
-import { zipSync, unzipSync, strToU8 } from 'fflate'
 import { compile, type Circuit, type Kind } from '../topology'
 import { examples, type Example } from '../topology/examples'
 import type { Stimulus } from '../runtime'
@@ -18,8 +17,9 @@ export type Project = {
   end: number
   events: Stimulus[]
 }
+const utf8 = new TextEncoder()
 export async function sha(s: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  const digest = await crypto.subtle.digest('SHA-256', utf8.encode(s))
   return Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, '0')).join('')
 }
 export const archiveLimit = 600000
@@ -104,7 +104,7 @@ export function validateProject(p: Project) {
   if (
     typeof p.source !== 'string' ||
     p.source.includes('\0') ||
-    strToU8(p.source).length > limits['Sketch.ino']
+    utf8.encode(p.source).length > limits['Sketch.ino']
   )
     throw Error('Sketch must be text under 180 kB')
   if (typeof p.image !== 'string') throw Error('Missing firmware')
@@ -163,12 +163,12 @@ export async function pack(p: Project) {
   const project = { ...p, schema: 2 as const }
   const { source, image, ...main } = project
   const document = JSON.stringify(main)
-  const partLock = await lock(project, document)
+  const [partLock, { zipSync }] = await Promise.all([lock(project, document), import('./zip')])
   const files = {
-    'project.json': strToU8(document),
-    'part-lock.json': strToU8(JSON.stringify(partLock)),
-    'Sketch.ino': strToU8(source),
-    [p.circuit.board === 'uno' ? 'application.hex' : 'teaching.txt']: strToU8(image),
+    'project.json': utf8.encode(document),
+    'part-lock.json': utf8.encode(JSON.stringify(partLock)),
+    'Sketch.ino': utf8.encode(source),
+    [p.circuit.board === 'uno' ? 'application.hex' : 'teaching.txt']: utf8.encode(image),
   }
   for (const [name, data] of Object.entries(files))
     if (data.length > limits[name]) throw Error(`${name} exceeds the project size limit`)
@@ -178,6 +178,7 @@ export async function pack(p: Project) {
 }
 export async function unpack(data: Uint8Array): Promise<Project> {
   if (data.length > archiveLimit) throw Error('Bench archive too large')
+  const { unzipSync } = await import('./zip')
   const sizes = new Map<string, number>()
   const files = unzipSync(data, {
     filter: (file) => {

@@ -16,7 +16,20 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       input: ['index.html', 'notebook/index.html'],
-      output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules\/three\// }] } },
+      // These libraries change independently of the lessons. A new worksheet
+      // should not invalidate the cached renderer, editor or React runtime.
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules\/three\// },
+            { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
+            {
+              name: 'editor',
+              test: /node_modules\/(@codemirror|codemirror|@lezer|@marijn|style-mod|crelt|w3c-keyname)\//,
+            },
+          ],
+        },
+      },
     },
   },
   server: { host: '127.0.0.1' },
