@@ -383,11 +383,13 @@ export const lessons: Lesson[] = [
         'R5 measures 500 Ω in the unpowered bridge. The voltage across it is zero at balance. Closing S1 produces a current of 454.51 µA.',
     },
     level: 'Advanced',
-    question: 'Can a 1 kΩ resistor read 500 Ω and carry no current?',
-    test: 'With S1 open, measure across R5. Run and compare A0 with A1. Close S1, record the difference, then choose Branch current to read R5. Reverse the arrow.',
-    why: 'With power off, two 2 kΩ paths shunt R5, giving 500 Ω. Powered, the equal dividers both sit at 2.5 V. Closing S1 adds R6 in parallel with R4, lowering A1. R5 now conducts from A0 to A1 and loads both dividers.',
+    question: 'How can two live points read 0 V between them?',
+    predict:
+      'With S1 open, which point will be higher: A0, A1 or neither? Will current flow through R5?',
+    test: 'Check the resistance with power off. Choose a prediction to step. Tap A0 and A1 to measure each to ground, then A0 − A1 to measure between them. Close S1 and Log bridge.',
+    why: 'With power off, two 2 kΩ paths shunt R5, giving 500 Ω. Powered, both dividers sit at 2.5 V. Their difference is zero, so R5 carries no current. Closing S1 adds a path through R6, lowering A1. R5 now conducts from A0 to A1 and loads both dividers.',
     change:
-      'With S1 closed, remove R5 using the current probe’s Inspect button. Switch back to Voltage. Why does the difference increase? Undo to restore R5.',
+      'Keep S1 closed. Try 2 kΩ, then Lift R5. Why does the difference increase as the current falls? Compare with the Thévenin prediction under Explain balance. Undo to restore R5.',
     meter: { pins: ['d15', 'g15'], branch: 'R5' },
     scope: {
       probes: [

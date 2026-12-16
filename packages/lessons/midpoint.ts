@@ -5,7 +5,16 @@ import type { Circuit, Topology } from '../topology'
 export function midpoint(c: Circuit, t: Topology) {
   if (c.board !== 'uno' || c.wires.length !== 3) return
   if (new Set(['5V', 'A0', 'GND'].map(t.net)).size !== 3) return
-  return (id: string, from: string, to: string, kind: 'resistor' | 'capacitor' = 'resistor') => {
+  return between(c, t)
+}
+
+export function between(c: Circuit, t: Topology) {
+  return (
+    id: string,
+    from: string,
+    to: string,
+    kind: 'resistor' | 'capacitor' | 'toggle' = 'resistor',
+  ) => {
     const part = c.parts.find((p) => p.id === id && p.kind === kind)
     if (!part) return
     const [a, b] = part.pins.map(t.net)

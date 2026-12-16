@@ -396,9 +396,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       const flatTips = h < 290 || (w <= 560 && h < 370)
       let paddingY = hiddenMetal ? (w <= 560 ? 166 : h < 230 ? 94 : 144) + (flatTips ? 32 : 100) : 230
       let centreY = h / 2 - (w <= 560 && h > 230 ? 20 : 0)
-      // The GPIO leads can span the top and bottom Uno headers. Fit them
-      // between the actual switch pad and toolbars, including on rotation.
-      if (leads) {
+      // Meter and scope tips can span both Uno headers. Keep their labels
+      // between the switch pad and toolbars as the instrument tray resizes.
+      if (!hiddenMetal) {
         const bounds = (name: string) => workspace.querySelector(name)?.getBoundingClientRect()
         const controls = bounds('.benchInputs')
         const upper = Math.max(bounds('.viewRow')?.bottom ?? 0, controls?.height ? controls.bottom : 0)
@@ -423,7 +423,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     })
     resize.observe(workspace)
     return () => resize.disconnect()
-  }, [focus, t, hiddenMetal, leads])
+  }, [focus, t, hiddenMetal])
   const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
   const [divider, setDivider] = useState<DividerState>()
   const [lastCheck, checked] = useState<CheckSummary>()
@@ -1168,6 +1168,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     'Orbit'
   const dividing = onLesson && (key === 'divider' || key === 'loaded')
   const charging = onLesson && key === 'rc'
+  const bridging = onLesson && key === 'bridge'
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
@@ -1648,6 +1649,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          bridge={bridging ? { ...readingTools, probe, step: () => run('step') } : undefined}
           driver={
             driver
               ? {
@@ -1971,6 +1973,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             {...{ num, c, t, f, meter, paths, stale, imageHash }}
             pending={starting || updating}
             driver={driver}
+            bridge={bridging}
             charging={charging && imageHash === readA0Hash}
             divider={dividing ? (divider ?? {}) : undefined}
             press={steps.press?.response ?? steps.light}

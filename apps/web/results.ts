@@ -1,5 +1,6 @@
 import { freshConversion } from '../../packages/instruments/adc'
 import type { ScopePairs } from '../../packages/instruments/setup'
+import { bridgePath, bridgeReading } from '../../packages/lessons/bridge'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
 import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
 import { chargePath, chargePoint } from '../../packages/lessons/charging'
@@ -7,6 +8,7 @@ import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
 import { current, voltage } from './branches'
+import { bridgeResult } from './bridge'
 import { chargeResult } from './charging'
 import { condition } from './conditions'
 import { dividerResult, loadEffect } from './divider'
@@ -27,6 +29,7 @@ export type Bench = {
   divider?: DividerState
   charging?: boolean
   driver?: ScopePairs
+  bridge?: boolean
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -119,9 +122,18 @@ export function measurements({
   divider,
   charging,
   driver,
+  bridge,
 }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string }[] = []
   if (driver && f.cycle) options.push(driverExperiment(c, t, f, driver).option)
+  if (bridge && f.cycle) {
+    const path = bridgePath(c, t)
+    const now = path && bridgeReading(path, f)
+    if (now) {
+      const reading = bridgeResult(now)
+      options.push({ source: reading.source, reading })
+    }
+  }
   const path = charging && chargePath(c, t)
   if (path) {
     const point = chargePoint(path, f)
