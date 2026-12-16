@@ -90,6 +90,7 @@ import {
   firmware,
   importedSource,
   sha,
+  teachingProgram,
   type Program as Sketch,
 } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
@@ -114,6 +115,7 @@ const Parts = drawer('parts', 'components', () => import('./Parts'))
 const Guide = drawer('guide', 'lab guide', () => import('./Guide'))
 const SocketPicker = panel('socket picker', () => import('./SocketPicker'))
 const Code = panel('editor', () => import('./Code'))
+const TeachingExamples = panel('C3 examples', () => import('./TeachingExamples'))
 const Schematic = panel('schematic', () => import('./Schematic'))
 const Notebook = panel('lab notebook', () => import('./Notebook'))
 const LocalBenches = panel('saved benches', () => import('./LocalBenches'))
@@ -198,6 +200,7 @@ type Popup =
   | 'timing'
   | 'opening'
   | 'replaceSource'
+  | 'sketches'
   | 'leaveDraft'
   | 'project'
   | 'settings'
@@ -231,8 +234,12 @@ function Modal({
   wide?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    // Closing before React detaches the dialog lets the browser return
+    // keyboard focus to the opener, including between successive dialogs.
+    return () => element.close()
   }, [])
   return (
     <dialog
@@ -272,7 +279,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [draft, Draft] = useState(initial?.project.source ?? program.source)
   const [help, showHelp] = useState(false)
   const [previousDraft, keepDraft] = useState<string>()
-  const [replacement, propose] = useState<{ program: Sketch; keepReplay: boolean }>()
+  const [replacement, propose] = useState<{ program: Sketch; keepReplay: boolean; label?: string }>()
   const [previousBoard, rememberBoard] = useState<BoardSlot>()
   const [reference, setReference] = useState<LampReference>()
   const [carry, setCarry] = useState(true)
@@ -390,7 +397,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     stale = draft !== program.source
   const [epoch, Epoch] = useState(0)
   const [services, Services] = useState({ uno: false, c3: false })
-  const modeLabel = codeMode(profile.teaching, services.uno)
+  const modeLabel = codeMode(c.board, services.uno)
   const teachingHash = useDigest(profile.teaching ? program.image : undefined)
   const imageHash = profile.teaching ? teachingHash : program.hash
   useEffect(() => {
@@ -864,9 +871,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     propose(undefined)
     P(null)
   }
-  function replaceSource(prog: Sketch, keepReplay = false) {
+  function replaceSource(prog: Sketch, keepReplay = false, label?: string) {
     if (stale || (program.origin && (prog.image !== program.image || prog.source !== draft))) {
-      propose({ program: prog, keepReplay })
+      propose({ program: prog, keepReplay, label })
       P('replaceSource')
     } else install(prog, keepReplay)
   }
@@ -1504,7 +1511,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               )
             }}
             write={editSource}
-            c3={profile.teaching}
+            board={c.board}
+            examples={() => P('sketches')}
             load={() => input.current?.click()}
             reset={() => void whenReady(firmware(key, c.board), (starter) => replaceSource(starter))}
             revert={() => replaceSource(program, true)}
@@ -1566,6 +1574,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               ? {
                   reference,
                   revision: imageHash.slice(0, 12),
+                  sketch: program.image,
                   stale,
                   returnName: previousBoard?.project.name,
                   back: returnBoard,
@@ -1811,6 +1820,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           </p>
         </Modal>
       )}
+      {popup === 'sketches' && profile.teaching && (
+        <Modal title="ESP32-C3 examples" close={close}>
+          <TeachingExamples
+            loaded={stale ? undefined : program.image}
+            apply={(source, name) => replaceSource(teachingProgram(source), false, name)}
+          />
+        </Modal>
+      )}
       {popup === 'replaceSource' && replacement && (
         <Modal
           title="Replace source?"
@@ -1822,7 +1839,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <div className="modalBody replaceSource">
             <p>
               This replaces the {stale ? 'edited draft' : 'current program'} with{' '}
-              {executable(replacement.program)}.
+              {replacement.label ?? executable(replacement.program)}.
               {replacement.program.origin === 'file' && ' Imported HEX has no verified source.'} Download
               your source to keep it after leaving this project.
             </p>

@@ -12,6 +12,7 @@ void loop() {
 }`
 
 export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
+export const teachingPinRange = '0–10, 18 or 19'
 
 export class TeachingError extends Error {
   constructor(
@@ -99,7 +100,7 @@ export class TeachingC3 {
       for (const { raw, line } of block) {
         const pin = (n: string) => {
           if (!Object.hasOwn(this.pads, 'IO' + n))
-            throw new TeachingError(line, `No teaching GPIO ${n.slice(0, 12)}. Use 0–10, 18 or 19.`)
+            throw new TeachingError(line, `No teaching GPIO ${n.slice(0, 12)}. Use ${teachingPinRange}.`)
           return 'IO' + n
         }
         const mode = raw.match(/^pinMode\s*\(\s*(\d+)\s*,\s*(INPUT_PULLUP|OUTPUT|INPUT)\s*\)$/)

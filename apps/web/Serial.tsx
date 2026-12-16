@@ -62,7 +62,7 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
     if (follow && pre.current) pre.current.scrollTop = pre.current.scrollHeight
   }, [follow, total, view, f.paused])
   const info = !uno ? (
-    'Teaching · TX only'
+    'Teaching print'
   ) : f.baud && !port?.frameCycles ? (
     'Raw USART'
   ) : f.baud ? (
@@ -94,9 +94,11 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
         <span
           className="portStatus"
           title={
-            port?.frameCycles && f.baud
-              ? `USART · ${port.frameCycles} ticks per frame · ${port.frameCycles / 16} µs · timestamps at transmit callbacks`
-              : undefined
+            !uno
+              ? 'Output only · bytes in one print share a teaching tick. No UART frames.'
+              : port?.frameCycles && f.baud
+                ? `USART · ${port.frameCycles} ticks per frame · ${port.frameCycles / 16} µs · timestamps at transmit callbacks`
+                : undefined
           }
         >
           {info}

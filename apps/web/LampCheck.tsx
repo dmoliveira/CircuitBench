@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, Check, Download, FlaskConical, Pipette, Play } from 'lucide-react'
+import { teachingExample } from '../../packages/board-c3/examples'
 import type { Attempt, Change, LampCheck as Result } from '../../packages/lessons/checkLamp'
 import type { CheckSummary } from '../../packages/lessons/lamp'
 import type { ProbeAction } from './Diagnostics'
@@ -128,6 +129,7 @@ function Results({
   const { attempts, button, led, board, openReturn } = result
   const profile = profiles[board]
   const { input, output, teaching } = profile
+  const exercise = teaching && teachingExample(program.image)
   const passed = attempts.filter((a) => !a.issue).length
   const summary = `${passed}/${attempts.length} patterns passed`
   const engine = `${profile.short} · ${profile.engine}`
@@ -173,7 +175,8 @@ function Results({
       passed,
       ...result,
     }
-    download(`CircuitBench-${kind}.json`, JSON.stringify(report, null, 2), 'application/json')
+    const file = `CircuitBench-${teaching ? 'C3-' : ''}${kind}.json`
+    download(file, JSON.stringify(report, null, 2), 'application/json')
   }
   return (
     <>
@@ -197,6 +200,12 @@ function Results({
           Two fresh starts with {button} released. A press should pull {input} low, then {output} should
           rise and light {led}. On release the light should go out.{' '}
           {teaching && 'Ticks show simulated delay, not native C3 speed.'}
+        </p>
+      )}
+      {exercise && passed < attempts.length && (
+        <p className="retry">
+          <b>{exercise.name}</b> has a different goal. {exercise.response} This check expects the
+          original button response within 2 ms. Use Code → Restore example to try it.
         </p>
       )}
       <div className="patterns">

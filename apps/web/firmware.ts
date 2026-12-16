@@ -1,5 +1,5 @@
 import { lessonSource } from '../../packages/board-c3'
-import type { Board } from '../../packages/topology'
+import { profiles, type Board } from '../../packages/topology'
 import type { Example } from '../../packages/topology/examples'
 import manifest from '../../fixtures/firmware/manifest.json'
 import image from '../../fixtures/firmware/ButtonLamp.hex?raw'
@@ -30,8 +30,12 @@ export function executable(program: Program) {
     ? program.name
     : `${program.name}.hex`
 }
-export function codeMode(c3: boolean, compiler: boolean) {
-  return c3 ? 'Editable teaching sketch' : compiler ? 'Local Uno compiler' : 'Runs supplied firmware'
+export function codeMode(board: Board, compiler: boolean) {
+  return profiles[board].teaching
+    ? 'Editable teaching sketch'
+    : compiler
+      ? 'Local Uno compiler'
+      : 'Runs supplied firmware'
 }
 type Name = keyof typeof manifest
 const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
@@ -65,13 +69,22 @@ async function text(path: string, hash: string, saved?: string) {
   return pending
 }
 
+export function teachingProgram(source = lessonSource): Program {
+  return {
+    name: profiles.c3.engine,
+    source,
+    image: source,
+    hash: 'interpreted',
+    origin: source === lessonSource ? undefined : 'applied',
+  }
+}
+
 export function firmware(
   key: Example,
   board: Board,
   saved?: Pick<Program, 'source' | 'image'>,
 ): Program | Promise<Program> {
-  if (board === 'c3')
-    return { name: 'Teaching model', source: lessonSource, image: lessonSource, hash: 'interpreted' }
+  if (profiles[board].teaching) return teachingProgram()
   const name = programs[key] ?? 'ButtonLamp'
   const cached = loaded.get(name)
   if (cached) return cached
@@ -90,14 +103,7 @@ export function firmware(
 // lesson. Only use a bundled source if the application matches this release.
 export async function projectProgram(p: Project): Promise<Program> {
   const { source, image } = p
-  if (p.circuit.board === 'c3')
-    return {
-      name: 'Teaching model',
-      source: image,
-      image,
-      hash: 'interpreted',
-      origin: image === lessonSource ? undefined : 'applied',
-    }
+  if (profiles[p.circuit.board].teaching) return teachingProgram(image)
   const hash = await sha(image)
   // These are the two placeholders written by the editor when there is no
   // associated source. Reopening a bare HEX must not invent a pending edit.

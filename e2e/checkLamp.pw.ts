@@ -5,11 +5,13 @@ import { lessonSource } from '../packages/board-c3'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const dialog = (p: Page) => p.getByRole('dialog', { name: 'Button & LED check' })
-async function capture(page: Page, label: string) {
+async function capture(page: Page, label: string, filename?: string) {
   const pending = page.waitForEvent('download')
   if (label === 'Check JSON') await button(page, label).click()
   else await page.getByTitle(label).click()
-  return readFileSync(await (await pending).path(), 'utf8')
+  const file = await pending
+  if (filename) expect(file.suggestedFilename()).toBe(filename)
+  return readFileSync(await file.path(), 'utf8')
 }
 
 test('observations, history, live warnings and the last check follow different parts of a repair', async ({
@@ -297,7 +299,7 @@ test.describe('offline lamp repair', () => {
     await expect(whatIf).toContainText('IO4 3.269 V')
     await expect(whatIf).toContainText('IO4 3.300 V')
     expect(await dialog(p).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-    const report = JSON.parse(await capture(p, 'Check JSON'))
+    const report = JSON.parse(await capture(p, 'Check JSON', 'CircuitBench-C3-lamp-check.json'))
     expect(report).toMatchObject({ ...identity, passed: 2, input: 'IO5', output: 'IO4' })
     expect(report.hexSha256).toBeUndefined()
     expect(report.clockHz).toBeUndefined()

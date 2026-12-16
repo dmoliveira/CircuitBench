@@ -1124,7 +1124,44 @@ footer .menu{left:0;right:auto;top:auto;bottom:calc(100% + 8px)}
 .codePane{padding:0;display:flex;flex-direction:column;container-type:inline-size;scroll-padding:8px}
 .codeActions{gap:5px;padding:8px 12px;flex-wrap:wrap;font-size:12px;flex:none}
 .codeActions .action,.codeActions button{width:auto;padding:6px;font-size:12px;gap:5px}
-.codeActions b{margin-right:auto;font-weight:600;color:var(--mint);overflow-wrap:anywhere;min-width:0}
+.codeTarget{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;margin-right:auto;min-width:0}
+.codeTarget b{font-weight:600;color:var(--mint);overflow-wrap:anywhere;min-width:0}
+.codeTarget button{background:#303c40;color:#e6eeee}
+.sketchGallery{padding:16px 19px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.sketchGallery [role=group]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sketchGallery [role=group] button{flex-direction:column;gap:6px;padding:10px 6px;white-space:normal;line-height:1.3;font-size:12px;background:#293236;color:#d6e0e0;border:1px solid #3b474b}
+.sketchGallery [role=group] button[aria-pressed=true]{background:#243c37;color:var(--mint);border-color:#619d8a}
+.sketchGallery h3{margin:6px 0;font-size:17px;letter-spacing:-.25px}
+.sketchGallery p{color:#c0cdcf}
+.sketchGallery details{margin-top:8px;font-size:12px;color:var(--gold)}
+.sketchGallery pre{font:500 12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin:0;padding:10px 13px;background:#141b1e;border-radius:8px;color:#d7e8e6}
+.sketchGallery code{font:inherit}
+.applyExample{display:grid;gap:10px}
+.applyExample p{font-size:12px;line-height:1.45;color:var(--muted)}
+dialog:has(.sketchGallery) .dialogTitle{height:47px;position:sticky;top:0;background:#20272a;z-index:1}
+@media(max-width:370px),(max-height:600px){
+  .sketchGallery{gap:10px;padding:10px 12px 13px}
+  .sketchGallery pre{font-size:11px;line-height:1.35;padding:8px}
+  .sketchGallery p,.sketchGallery [role=group] button{font-size:11.5px}
+  .sketchGallery [role=group] button{padding:7px 4px}
+}
+@media(max-height:620px){
+  dialog:has(.sketchGallery) .dialogTitle{height:38px;padding-inline:12px 6px}
+  .sketchGallery{padding:6px 10px 8px;gap:6px 10px}
+  .sketchGallery [role=group] svg{display:none}
+  .sketchGallery [role=group] button{padding:5px 3px;min-height:34px}
+  .sketchGallery h3{font-size:15px;margin:4px 0}
+  .sketchGallery details{margin-top:4px}
+  .sketchGallery p{line-height:1.35}
+  .sketchGallery pre{font-size:11px;line-height:1.3;padding:7px}
+  .applyExample{gap:6px}
+}
+@media(max-height:620px) and (min-width:560px){
+  dialog:has(.sketchGallery){width:min(96vw,800px)}
+  .sketchGallery{grid-template-columns:minmax(0,1fr) minmax(284px,1fr);grid-template-rows:auto 1fr auto}
+  .sketchGallery pre{grid-area:1/2/3;align-self:start}
+  .applyExample{grid-column:1/-1;grid-template-columns:1fr auto;align-items:center}
+}
 .editor{min-height:125px;flex:1;overflow:auto}
 .cm-editor{height:100%}
 .cm-content,.cm-gutters{font:500 13px/1.65 var(--mono)}
@@ -1146,12 +1183,22 @@ footer .menu{left:0;right:auto;top:auto;bottom:calc(100% + 8px)}
 .returnBoard{color:var(--mint)}
 @container (max-width:590px){
   .codeActions{padding:6px 9px;gap:3px}
-  .codeActions b{width:100%;padding:1px 0 2px}
+  .codeTarget{width:100%;padding:1px 0 2px}
   .codeActions button,.codeActions .action{font-size:11px;padding:6px}
   .codeActions button svg{width:14px;height:14px}
   .buildInfo{padding:6px 10px;font-size:11.5px}
   .cm-content,.cm-gutters{font-size:12px}
   .codeHelp,.codeHelp button{font-size:11.5px}
+}
+@container (max-width:700px){
+  .teachingActions{padding:3px 9px;gap:2px 3px}
+  .teachingActions .codeTarget{padding:0}
+  .teachingActions .codeTarget button{padding-block:4px;min-height:24px}
+}
+@container (min-width:540px) and (max-width:700px){
+  .teachingActions .codeTarget{width:auto;gap:8px}
+  .teachingActions .action,.teachingActions button{font-size:11px}
+  .teachingActions .codeTarget b span{display:none}
 }
 @container (max-width:355px){
   .codeActions button svg{display:none}

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { sketches } from '../packages/board-c3/examples'
 
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12)
@@ -36,6 +37,7 @@ test('Uno shows the real application and keeps an edited draft separate from a r
   await step.click()
   await expect(p.locator('.power')).toHaveText('Paused', { timeout: 18000 })
   await btn(p, 'Code').click()
+  await expect(btn(p, 'C3 examples')).toHaveCount(0)
   await expect(info).toContainText('The wiring starts blank')
   await expect(revisions).toHaveText([hex, digest(source)])
   await edit(p, draft)
@@ -120,6 +122,106 @@ void loop(){
   await expect(revisions).toHaveText([original, original])
   await p.getByTitle('Step 1 ms').click()
   await expect(p.locator('.readouts')).toContainText('0.000')
+})
+
+test('C3 preview is non-destructive and keeps a rejected draft recoverable after applying an example', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=16')
+  await btn(p, 'Set R1 to 470 Ω').click()
+  await btn(p, 'Code').click()
+  const draft = 'void setup() {}\nvoid loop() { analogRead(0); }'
+  await edit(p, draft)
+  await btn(p, 'Apply teaching sketch').click()
+  await expect(p.getByRole('alert')).toContainText('analogRead')
+  const examples = btn(p, 'C3 examples')
+  await examples.press('Enter')
+  await btn(p, 'Serial messages').click()
+  await p.keyboard.press('Escape')
+  await expect(examples).toBeFocused()
+  await expect(p.getByRole('alert')).toContainText('analogRead')
+  await examples.press('Space')
+  await btn(p, 'Apply example').click()
+  await expect(p.getByRole('dialog')).toContainText('edited draft')
+  await expect(p.getByRole('dialog')).toContainText('Constant output')
+  expect(await download(p)).toBe(draft)
+  await btn(p, 'Replace source').click()
+  await expect(examples).toBeFocused()
+  await expect(p.locator('.revisions code')).toHaveText(Array(2).fill(digest(sketches[0].source)))
+  await p.getByTitle('Step 1 ms').click()
+  await expect(p.locator('.readouts')).toContainText('2.574 mA')
+  await expect(p.locator('.readouts')).toContainText('Floating')
+  await expect(p.locator('.boardComparison')).toContainText('IO4 stays high')
+  await expect(btn(p, 'Log comparison')).toBeDisabled()
+  const check = btn(p, 'Check my circuit')
+  await check.press('Enter')
+  await expect(p.getByRole('dialog')).toContainText('Constant output has a different goal')
+  await expect(p.getByRole('dialog')).toContainText('0/2 patterns passed')
+  await p.getByTitle('Close', { exact: true }).press('Enter')
+  await expect(check).toBeFocused()
+  await btn(p, 'Recover previous draft').click()
+  await expect(p.locator('.boardComparison')).not.toContainText('IO4 stays high')
+  await expect(p.locator('.revisions code').last()).toHaveText(digest(draft))
+  await expect(p.getByTitle('Step 1 ms')).toBeDisabled()
+  await expect(btn(p, 'Set R1 to 470 Ω')).toBeDisabled()
+})
+
+test.describe('offline C3 editor', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('inverted light and serial examples run offline, with the applied code and event times in the trace', async ({
+    page: p,
+    context,
+  }) => {
+    await p.goto('./?lab=16')
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    await btn(p, 'Code').tap()
+    const select = async (i: number) => {
+      await btn(p, 'C3 examples').tap()
+      await btn(p, sketches[i].name).tap()
+      const preview = p.getByRole('dialog', { name: 'ESP32-C3 examples' })
+      await expect(preview.locator('pre')).toHaveText(sketches[i].source)
+      await btn(p, 'Apply example').tap()
+      if (i === 2) await btn(p, 'Replace source').tap()
+      await expect(p.locator('.revisions code')).toHaveText(Array(2).fill(digest(sketches[i].source)))
+    }
+    await select(1)
+    await btn(p, 'Bench').tap()
+    await btn(p, 'Run').tap()
+    await expect(btn(p, 'Hold SW1')).toContainText('1.256 mA')
+    await p.keyboard.down('Space')
+    await expect(btn(p, 'Hold SW1')).toContainText('0.000 mA')
+    await p.keyboard.up('Space')
+    await expect(btn(p, 'Hold SW1')).toContainText('1.256 mA')
+    await btn(p, 'Pause').tap()
+    await btn(p, 'Code').tap()
+    await select(2)
+    await btn(p, 'Bench').tap()
+    await p.getByTitle('Serial monitor').tap()
+    await btn(p, 'Run').tap()
+    await expect(p.locator('.portStatus')).toHaveText('Teaching print')
+    await expect(p.getByLabel('Serial output')).toContainText('IO5 · 1 up / 0 down')
+    await p.keyboard.down('Space')
+    await expect(p.locator('.terminal pre')).toContainText(/\n0\s/)
+    await p.keyboard.up('Space')
+    await expect(p.locator('.terminal pre')).toContainText(/\n0\s+1\s/)
+    await btn(p, 'Pause').tap()
+    await expect(p.getByLabel('Serial input')).toHaveCount(0)
+    await p.getByLabel('Serial output').getByRole('button', { name: '0', exact: true }).last().tap()
+    const events = p.getByLabel('Teaching print events')
+    await expect(events).toBeVisible()
+    await expect(events.getByRole('option', { selected: true })).toHaveAttribute(
+      'aria-label',
+      /hex 30, decimal 48/,
+    )
+    await expect(p.locator('.uartBits')).toHaveCount(0)
+    const file = p.waitForEvent('download')
+    await p.getByTitle('Export trace JSON').tap()
+    const trace = JSON.parse(readFileSync(await (await file).path(), 'utf8'))
+    expect(trace.sourceSha256).toBe(createHash('sha256').update(sketches[2].source).digest('hex'))
+    expect(trace.serialMeta).toMatchObject({ source: 'teaching print', formats: [] })
+    expect(trace.serial[0].cycle).toBe(trace.serial[3].cycle)
+  })
 })
 
 test('both board drafts and circuit history survive a round trip with browser storage blocked', async ({

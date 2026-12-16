@@ -1,4 +1,5 @@
 import { ArrowLeft, BookOpen } from 'lucide-react'
+import { teachingExample } from '../../packages/board-c3/examples'
 import { ledOhms, outputOhms } from '../../packages/electrical'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
 import { buttonCircuit, profiles, type Circuit, type Topology } from '../../packages/topology'
@@ -9,6 +10,7 @@ export type Comparison = {
   reference?: LampReference
   returnName?: string
   revision: string
+  sketch: string
   stale: boolean
   back: () => void
   log: (text: string) => void
@@ -48,6 +50,7 @@ export default function BoardComparison({
   back,
   log,
   revision,
+  sketch,
   stale,
   steps,
   error,
@@ -61,6 +64,8 @@ export default function BoardComparison({
   const observed = steps.press?.response ?? steps.light
   const press = !stale && !error && path && observed?.id === path.led.id ? observed : undefined
   const earlier = press && !steps.press?.response
+  const exercise = !stale && !error && path && teachingExample(sketch)
+  const otherGoal = exercise && !exercise.risesOnPress
   const prediction = path && estimate(profiles.c3.logic, path.resistor.value, path.led.value)
   const changed =
     knee !== uno.knee && ohms !== uno.ohms
@@ -124,7 +129,15 @@ export default function BoardComparison({
           <BenchThumb preview={c} />
           <span>IO5 → IO4</span>
           <span>{path ? `${ohms} Ω · ${knee} V knee` : 'Check wiring'}</span>
-          <small>{press ? (earlier ? 'Measured earlier' : 'Measured') : 'Awaiting press'}</small>
+          <small>
+            {press
+              ? earlier
+                ? 'Measured earlier'
+                : 'Measured'
+              : otherGoal
+                ? 'Different task'
+                : 'Awaiting press'}
+          </small>
           <strong>{current(press?.amps)}</strong>
           <span>IO4 {voltage(press?.output)}</span>
         </div>
@@ -134,6 +147,11 @@ export default function BoardComparison({
           <p>
             <b>{delta}</b> IO5 low and IO4 high · tick {press.tick}.
             {earlier && steps.press?.end != null && ' No response recorded on the latest press.'}
+          </p>
+        ) : exercise ? (
+          <p>
+            <b>{exercise.name}.</b> {exercise.response}{' '}
+            {otherGoal && 'Use Code → Restore example for the press comparison.'}
           </p>
         ) : (
           <p>{waiting}</p>

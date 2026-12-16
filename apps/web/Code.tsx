@@ -3,10 +3,11 @@ import { EditorView, basicSetup } from 'codemirror'
 import { cpp } from '@codemirror/lang-cpp'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { Download, Upload } from 'lucide-react'
-import { codeMode, download, executable, type Program } from './firmware'
+import { codeMode, download, executable, teachingProgram, type Program } from './firmware'
 import { request } from './companionApi'
 import { parseHex } from '../../packages/board-uno/hex'
-import { TeachingC3, TeachingError } from '../../packages/board-c3'
+import { TeachingC3, TeachingError, teachingPinRange } from '../../packages/board-c3'
+import { profiles, type Board } from '../../packages/topology'
 import { sha } from '../../packages/schema/project'
 import { useRevision } from './useRevision'
 
@@ -18,7 +19,8 @@ type Props = {
   reset: () => void
   revert: () => void
   recover?: () => void
-  c3: boolean
+  board: Board
+  examples: () => void
   compiler: boolean
   blank: boolean
   help: boolean
@@ -26,18 +28,18 @@ type Props = {
   compiled: (program: Program) => void
 }
 
-function Instructions({ c3, compiler }: Pick<Props, 'c3' | 'compiler'>) {
-  if (c3)
+function Instructions({ board, compiler }: Pick<Props, 'board' | 'compiler'>) {
+  if (profiles[board].teaching)
     return (
       <>
         <p>
           Use <code>void setup()</code> followed by <code>void loop()</code>. Write one or more
           statements in the loop. End each with a semicolon. Choose <b>Apply teaching sketch</b>, then
-          Run. A rejected edit stays in the editor.
+          Run. A rejected edit stays in the editor. Choose <b>Examples</b> to preview a different sketch.
         </p>
         <ul>
           <li>
-            GPIO 0–10, 18 and 19. Set INPUT, INPUT_PULLUP or OUTPUT with <code>pinMode</code>.
+            GPIO {teachingPinRange}. Set INPUT, INPUT_PULLUP or OUTPUT with <code>pinMode</code>.
           </li>
           <li>
             Write HIGH, LOW, 1, 0, <code>digitalRead(5)</code> or its inverse with{' '}
@@ -84,7 +86,8 @@ export default function Code({
   reset,
   revert,
   recover,
-  c3,
+  board,
+  examples,
   compiler,
   blank,
   compiled,
@@ -94,6 +97,7 @@ export default function Code({
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState('')
   const [issue, setIssue] = useState<TeachingError>()
+  const c3 = profiles[board].teaching
   const revision = useRef(0)
   const parent = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | undefined>(undefined)
@@ -145,7 +149,7 @@ export default function Code({
   function apply() {
     try {
       new TeachingC3(draft, () => {})
-      compiled({ ...program, image: draft, source: draft, origin: 'applied' })
+      compiled(teachingProgram(draft))
     } catch (err) {
       if (!(err instanceof TeachingError)) return setLog(String(err))
       showHelp(false)
@@ -176,10 +180,26 @@ export default function Code({
   }
   return (
     <div className="codePane">
-      <div className="codeActions">
-        <b title={codeMode(c3, compiler)}>
-          {c3 ? 'ESP32-C3' : 'Uno R3'} · {unverified ? executable(program) : codeMode(c3, compiler)}
-        </b>
+      <div className={`codeActions${c3 ? ' teachingActions' : ''}`}>
+        <div className="codeTarget">
+          <b title={codeMode(board, compiler)}>
+            {profiles[board].short} ·{' '}
+            {c3 ? (
+              <>
+                Teaching<span> sketch</span>
+              </>
+            ) : unverified ? (
+              executable(program)
+            ) : (
+              codeMode(board, compiler)
+            )}
+          </b>
+          {c3 && (
+            <button aria-label="C3 examples" aria-haspopup="dialog" onClick={examples}>
+              Examples
+            </button>
+          )}
+        </div>
         <button className="action" onClick={() => download('Sketch.ino', draft)}>
           <Download />
           Source
@@ -241,7 +261,7 @@ export default function Code({
         <div className="codeHelp">
           <details ref={instructions} open={help} onToggle={(e) => showHelp(e.currentTarget.open)}>
             <summary>{stale ? 'How to run my changes' : 'What runs here?'}</summary>
-            <Instructions c3={c3} compiler={compiler} />
+            <Instructions board={board} compiler={compiler} />
           </details>
           {stale ? (
             <button disabled={busy} onClick={revert}>
