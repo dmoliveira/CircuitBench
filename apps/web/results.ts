@@ -7,6 +7,7 @@ import { current, voltage } from './branches'
 import { condition } from './conditions'
 import { ranges } from './LiveControl'
 import { readMeter, type MeterState, type meterPaths } from './multimeter'
+import { rgbReading } from './rgb'
 
 export type Bench = {
   c: Circuit
@@ -101,6 +102,11 @@ export function measurements({ c, t, f, press, earlier, meter, paths }: Bench) {
           tick: s.cycle,
         },
       })
+  }
+  if (f.cycle) {
+    for (const part of c.parts) {
+      if (part.kind === 'rgb') options.push(rgbReading(part, c.parts, f).option)
+    }
   }
   const m = readMeter(c, t, f, meter, paths)
   const source = `Meter · ${m.mode}`

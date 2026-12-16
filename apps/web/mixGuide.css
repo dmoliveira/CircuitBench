@@ -1,0 +1,27 @@
+.mixGuide{display:grid;gap:7px}
+.mixGuide button.kv{border:0;padding:8px 0 0}
+.mixGuide .kv strong{white-space:normal;text-align:right}
+.mixGuide .kv svg{flex-shrink:0;width:14px}
+.mixChannels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.mixChannels button{flex-direction:column;gap:3px;font-size:12px;background:#172124;border:1px solid #405054;padding:6px 2px;--die:#ffac9f}
+.mixChannels button:nth-child(2){--die:#8de4b3}
+.mixChannels button:nth-child(3){--die:#91caff}
+.mixChannels button:hover:not(:disabled){background:#273336;border-color:var(--die)}
+.mixChannels b{color:var(--die);font-weight:620}
+.mixChannels strong,.mixSum strong{font:500 12px var(--mono);color:#f3f8fa;white-space:normal}
+.mixChannels span{font:500 11px var(--mono);color:#c0cfd2}
+.mixChannels i{height:4px;background:#3c4d50;border-radius:2px;display:block;width:86%}
+.mixChannels i i{background:var(--die)}
+.mixSum{display:flex;justify-content:space-between;align-items:center;gap:4px;color:#c6d4d5;font-size:12px}
+.mixSum strong{font-size:13px;color:var(--mint);white-space:nowrap}
+.mixSum button{min-height:37px;padding:8px;gap:5px;background:#203e37;color:var(--mint);font-size:12px}
+.mixSum button:disabled{opacity:.65}
+.mixGuide p{font-size:12px;line-height:1.35;color:#fdcf8a}
+.contrast .mixGuide :is(button,strong,p){font-size:14px}
+.contrast .mixChannels strong{font-size:13px}
+.contrast .mixChannels span{font-size:12px}
+@media(max-height:530px) and (min-width:561px) and (max-width:999px){
+  .mixGuide button.kv{padding:0}
+  .mixGuide .mixChannels button{padding-block:4px}
+  .mixGuide .mixSum button{min-height:34px}
+}

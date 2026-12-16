@@ -33,6 +33,7 @@ import type { BuildPlan, BuildStep } from '../../packages/lessons/firstBuild'
 import { ranges, setting } from './LiveControl'
 import { Presets } from './Presets'
 import type { SampleTools } from './SampleGuide'
+import type { MixTools } from './MixGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
 import { Palette } from './Palette'
@@ -45,6 +46,7 @@ import { findingKey, groupFindings, type Finding } from '../../packages/instrume
 
 const BoardComparison = panel('board comparison', () => import('./BoardComparison'))
 const SampleGuide = panel('A0 controls', () => import('./SampleGuide'))
+const MixGuide = panel('RGB currents', () => import('./MixGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -81,6 +83,7 @@ type Props = {
   compare?: () => void
   comparison?: Comparison
   sampling?: SampleTools
+  mixer?: MixTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
 }
@@ -315,12 +318,15 @@ export default function Guide(props: Props) {
               </strong>
             </button>
           )}
-          {lamp?.kind === 'rgb' && (
-            <button className="kv" onClick={() => props.select(lamp.id)}>
-              {lamp.id}
-              <strong>{mix(lamp, f.reading).name}</strong>
-            </button>
-          )}
+          {lamp?.kind === 'rgb' &&
+            (props.mixer ? (
+              <MixGuide {...props.mixer} part={lamp} parts={c.parts} f={f} select={props.select} />
+            ) : (
+              <button className="kv" onClick={() => props.select(lamp.id)}>
+                {lamp.id}
+                <strong>{mix(lamp, f.reading).name}</strong>
+              </button>
+            ))}
           {(first || props.comparison) && button && !trial && (!building || props.powered) && (
             <Hold
               id={button.id}

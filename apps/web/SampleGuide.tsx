@@ -1,17 +1,14 @@
-import { useEffect, useState } from 'react'
-import { Check, ChevronRight, Cpu, NotebookPen } from 'lucide-react'
+import { ChevronRight, Cpu } from 'lucide-react'
 import { adcNote, freshConversion } from '../../packages/instruments/adc'
 import type { Frame } from '../../packages/runtime/frame'
 import type { Part } from '../../packages/topology'
 import { condition } from './conditions'
 import { ranges, setting } from './LiveControl'
 import { Presets } from './Presets'
+import { ReadingLog, waiting, type ReadingTools } from './ReadingLog'
 import './sampleGuide.css'
 
-export type SampleTools = {
-  pending: boolean
-  stale: boolean
-  log: (text: string) => void
+export type SampleTools = ReadingTools & {
   show: (index?: number) => void
 }
 type Props = SampleTools & {
@@ -21,18 +18,11 @@ type Props = SampleTools & {
   select: (id: string) => void
 }
 
-function waiting(f: Frame, pending: boolean, stale: boolean) {
-  if (stale) return 'Review the edited sketch first.'
-  if (f.error) return 'Simulation stopped. Retry Run.'
-  if (pending) return 'Updating the bench…'
-  if (!f.cycle) return 'Choose a setting, then Run.'
-}
-
 export default function SampleGuide({ part, f, set, select, log, show, pending, stale }: Props) {
   const range = ranges[part.kind]
   const value = setting(part, f)
   const live = f.reading.volts.A0
-  const blocked = waiting(f, pending, stale)
+  const blocked = waiting(f, pending, stale) ?? (!f.cycle ? 'Choose a setting, then Run.' : undefined)
   const held = blocked ? undefined : freshConversion(f, 'A0')
   const sample = held?.voltage != null ? held : undefined
   const status =
@@ -42,18 +32,9 @@ export default function SampleGuide({ part, f, set, select, log, show, pending, 
       : f.paused
         ? 'Run for a new A0 sample.'
         : 'Waiting for an A0 sample…')
-  const [logged, setLogged] = useState(0)
-  const recent = !!sample && logged > f.changeTick
-  useEffect(() => {
-    if (!logged) return
-    if (!recent) return setLogged(0)
-    const timer = setTimeout(() => setLogged(0), 1600)
-    return () => clearTimeout(timer)
-  }, [logged, recent])
   function record() {
     if (!sample) return
     log(`${condition(part, f)} · ${adcNote(sample)} · hold tick ${sample.cycle}`)
-    setLogged(sample.cycle)
   }
   function bits() {
     if (!sample) return
@@ -62,7 +43,7 @@ export default function SampleGuide({ part, f, set, select, log, show, pending, 
     show(sample === f.adc.at(-1) ? undefined : f.adcDropped + f.adc.lastIndexOf(sample) + 1)
   }
   return (
-    <section className="sampleGuide" aria-label="Sample A0">
+    <section className="sampleGuide readingGuide" aria-label="Sample A0">
       {range && (
         <div className="inputRange">
           <button className="sampleInput" onClick={() => select(part.id)} title={`Inspect ${part.id}`}>
@@ -92,15 +73,12 @@ export default function SampleGuide({ part, f, set, select, log, show, pending, 
         )}
       </div>
       <div className="sampleActions">
-        <button
-          aria-label="Log sample"
+        <ReadingLog
+          label="Log sample"
           title="Add setting and sample to lab notes"
-          disabled={!sample}
-          onClick={record}
-        >
-          {recent ? <Check /> : <NotebookPen />}
-          <span aria-live="polite">{recent ? 'Logged' : 'Log sample'}</span>
-        </button>
+          changeTick={f.changeTick}
+          record={sample ? record : undefined}
+        />
         <button disabled={!sample} onClick={bits}>
           <Cpu /> See bits
         </button>

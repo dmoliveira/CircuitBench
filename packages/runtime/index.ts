@@ -41,6 +41,7 @@ export class Lab {
   events: Stimulus[] = []
   private turns = new Map<string, Stimulus>()
   private changeTick = 0
+  private inputTick?: number
   log: Stimulus[] = []
   replayable = true
   gap = false
@@ -257,7 +258,7 @@ export class Lab {
     if (value !== next) this.set(id, next)
   }
   private apply(id: string, value: number) {
-    this.changeTick = this.cpu.cycles
+    this.inputTick = this.changeTick = this.cpu.cycles
     this.inputs[id] = value
     if (this.log.length < 4096) this.log.push({ cycle: this.cpu.cycles, id, value })
     else this.replayable = false
@@ -341,6 +342,7 @@ export class Lab {
     return {
       cycle,
       changeTick: this.changeTick,
+      inputTick: this.inputTick,
       paused,
       brightness,
       drive: this.drive,

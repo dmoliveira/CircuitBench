@@ -1084,7 +1084,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,.inputRange,.sampleGuide,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab,.compareBoards,.quickCompare,.boardComparison button',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,.inputRange,.readingGuide,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab,.compareBoards,.quickCompare,.boardComparison button',
           ))
       )
         return
@@ -1171,6 +1171,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     if (appendReading(num, text)) Message('Temporary notes · download from Notebook before reloading.')
     else if (what) Message(`${what} added to Lab ${labNumber(num)} notes.`)
   }
+  const readingTools = { pending: starting || updating, stale, log: logReading }
   const continuity: ContinuityTools | undefined = hiddenMetal
     ? {
         powered,
@@ -1606,12 +1607,18 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          mixer={
+            onLesson && (key === 'mixer' || key === 'driver')
+              ? {
+                  ...readingTools,
+                  measure: (branch) => probe([meter.positive, meter.negative], branch, true),
+                }
+              : undefined
+          }
           sampling={
             onLesson && lesson.sweep
               ? {
-                  pending: starting || updating,
-                  stale,
-                  log: logReading,
+                  ...readingTools,
                   show: (index) => {
                     chooseAdc(index)
                     Tab(5)

@@ -63,5 +63,5 @@ export function mix(p: Part, reading: Reading) {
   const sum = channels.reduce((total, ch) => total + (reading.amps[ch.id] ?? 0), 0)
   const active = channels.filter((ch) => reading.amps[ch.id] > 1e-9)
   const name = active.map((ch) => ch.label).join(' + ') || 'Off'
-  return { sum, name }
+  return { channels, sum, name }
 }

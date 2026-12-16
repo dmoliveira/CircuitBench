@@ -24,6 +24,9 @@ export type Frame = {
   cycle: number
   // Last applied control or wiring change, even after trace/log eviction.
   changeTick: number
+  // A switch can change while paused. An edit at that same tick can also
+  // change a load immediately, without waiting for another CPU instruction.
+  inputTick?: number
   reading: Reading
   serial: Byte[]
   serialDropped: number
