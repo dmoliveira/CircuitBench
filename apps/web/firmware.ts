@@ -20,11 +20,9 @@ export type Program = { name: string; source: string; image: string; hash: strin
 type Name = keyof typeof manifest
 const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
 const loaded = new Map<Name, Program>([['ButtonLamp', firstProgram]])
+const transfers = new Map<string, Promise<string>>()
 
-async function text(path: string, hash: string, saved?: string) {
-  // A complete local draft already contains both files. Check the bytes
-  // against this release before reusing it as an original sketch.
-  if (saved && (await sha(saved)) === hash) return saved
+async function checkedText(path: string, hash: string) {
   const response = await fetch(files[`../../fixtures/firmware/${path}`], {
     signal: AbortSignal.timeout(15000),
   })
@@ -32,6 +30,23 @@ async function text(path: string, hash: string, saved?: string) {
   const value = await response.text()
   if ((await sha(value)) !== hash) throw Error('Sketch checksum mismatch')
   return value
+}
+
+async function text(path: string, hash: string, saved?: string) {
+  // A complete local draft already contains both files. Check the bytes
+  // against this release before reusing it as an original sketch.
+  if (saved && (await sha(saved)) === hash) return saved
+  // A retry can arrive while the other half of the pair is still in flight.
+  // Only failed downloads need a second request.
+  let pending = transfers.get(hash)
+  if (!pending) {
+    pending = checkedText(path, hash).catch((err) => {
+      transfers.delete(hash)
+      throw err
+    })
+    transfers.set(hash, pending)
+  }
+  return pending
 }
 
 export function firmware(
