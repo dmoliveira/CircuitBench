@@ -63,6 +63,8 @@ See the [measurement rules and limits](models.md#button-and-led-check). This sho
 
 **[08 · Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8#notebook)** · **[09 · Debounced button](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook)** · [Measurement rules](models.md#contact-bounce-and-debounce) · [Python workbook](CircuitBench.ipynb)
 
+**Prepare a pair.** Unzip the [ten-project pack](https://github.com/dmoliveira/CircuitBench/releases/download/switches-08-09/CircuitBench-Switches-Classroom.zip). Print page 1 of the [worksheet](https://github.com/dmoliveira/CircuitBench/releases/download/switches-08-09/CircuitBench-Switches.pdf) for students; pages 2 and 3 have the worked answers. The first two digits of each filename select the lab and the next two select the case. Use **Import .cbench → Replay from reset** for each project. To work entirely from the recorded measurements, run `Compare.ipynb` next to the extracted `Data` folder with Python 3. It computes changes from raw electrical states before comparing them with the instrument CSV.
+
 **Predict.** Draw one press and release. D2 has a pull-up; pressing the switch connects it to ground. Which edge should turn on the LED? Ask pairs to predict how many times a polling loop might see that edge.
 
 **Measure.** Give one student lab 08 and the other lab 09. Use **02 Bounce** on both. In **Debounce**, count changes in each lane. Select **#7**, the final D2 fall of the press. Try **10 ms** to see the burst, then **Fit** for the whole recording. **Logic** places cursors on the input and the following D8 edge. Record the delay and change **Ideal hold**. Which result is your prediction and which did the application produce?

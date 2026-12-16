@@ -395,6 +395,10 @@ For a sensitivity check, copy [Debounce.ino](../fixtures/firmware/Debounce/Debou
 
 Changing both calls to `micros()` and the threshold to `20000UL` passed 4/4, with eight delays spanning 20.00925–20.014125 ms. In a separate negative control, inserting `if (millis() == 148) {digitalWrite(8, HIGH); digitalWrite(8, LOW);}` after the input read introduced extra edges. Cases 01, 02 and 04 failed at ticks 2,377,424, 2,377,394 and 2,377,445. Case 03 ended before the injected disturbance. These finite observations do not guarantee behaviour outside the tested windows.
 
+### Rebuild the switch classroom pack
+
+Run `node_modules/.bin/tsx tools/contacts-pack.ts` from the repository root after installing dependencies and Playwright Chromium. The [builder](../tools/contacts-pack.ts) runs each schedule, saves the applied ticks, reopens the schema 2 project and reruns its recording. It checks every input, output and UART event against the AVR8js reference before writing `build/classroom-switches/CircuitBench-Switches-Classroom.zip` and the three-page PDF. PDF rendering depends on local fonts and Chromium. The ZIP contains `SHA256SUMS` and a [six-cell workbook](../docs/classroom/contacts/Compare.ipynb) for the ten pairs of trace JSON and interval CSV files. [Release](https://github.com/dmoliveira/CircuitBench/releases/tag/switches-08-09).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

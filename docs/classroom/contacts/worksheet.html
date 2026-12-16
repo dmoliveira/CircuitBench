@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One switch, two sketches · CircuitBench 08 and 09</title>
+<style>
+  @page { size:A4; margin:15mm }
+  body { font:12pt/1.42 Arial,sans-serif; color:#172f32; margin:auto; max-width:180mm }
+  header { display:flex; justify-content:space-between; padding-bottom:10px; border-bottom:3px solid #197269; font-weight:bold }
+  header,a { color:#13655b }
+  h1 { font-size:24pt; line-height:1.15; margin:18px 0 12px }
+  h2 { font-size:14pt; margin:16px 0 6px; color:#13655b }
+  p { margin:0 0 9px }
+  table { width:100%; font-size:11pt; border-collapse:collapse; text-align:left }
+  td,th { border:1px solid #88aba7; padding:7px 9px }
+  th { background:#e0f0ea }
+  img { width:100%; margin:5px 0 9px }
+  .line { height:26px; border-bottom:1px solid #8c9e9b }
+  aside { margin:13px 0; padding:10px 13px; background:#fff1d6; border-left:4px solid #dca248 }
+  section+section { break-before:page }
+  @media screen { section { padding:24px 12px } }
+</style>
+<section>
+  <header>CircuitBench / LABS 08 + 09 <span>Name _______________________</span></header>
+  <h1>One switch, two sketches</h1>
+  <p>Open <a href="https://dmoliveira.github.io/CircuitBench/?lab=8#notebook">dmoliveira.github.io/CircuitBench/?lab=8#notebook</a>. Your partner changes 8 to 9. Choose the same replay. Wait for <b>Paused</b>. Share readings.</p>
+  <h2>1 / Predict</h2>
+  D2 has a pull-up. A press connects the input to ground. Sketch D2 and D8 for one press and release. Which edge should turn the light on?
+  <div class="line"></div><div class="line"></div>
+  <h2>2 / Count changes</h2>
+  <p>Use Debounce with Ideal hold at 20 ms. Count both rising and falling edges. In 02, select #7, then 10 ms. How many times did D2 go low during the press?</p>
+  <table>
+    <tr><th>Replay</th><th>D2</th><th>D8 · lab 08</th><th>D8 · lab 09</th><th>Ideal</th></tr>
+    <tr><td>01 Clean</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>02 Bounce</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>03 Short tap</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>04 Double</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>05 Phase test</td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <h2>3 / Measure the cost</h2>
+  <p>In 02 select #7 → Logic. Record the D2 fall to D8 rise delay on each bench. Now measure from the first contact. Explain the difference. Include units.</p>
+  <div class="line"></div><div class="line"></div>
+  <h2>4 / Explain and modify</h2>
+  <p>In 05 compare #1 and #3. How long was each low? Try 19.5 and 20 ms ideal holds. Can either prediction reproduce the sketch? What clock does the sketch read?</p>
+  <div class="line"></div><div class="line"></div>
+  <aside><b>Extension:</b> Tap Check. Why might a circuit with a missing LED return pass the short tap alone? Name one extra measurement that would reveal the fault.</aside>
+</section>
+<section>
+  <header>CircuitBench / LAB 08 <span>Instructor key · 1 of 2</span></header>
+  <h1>One press, four falling edges</h1>
+  <img src="../../images/bounce.webp" alt="D2 falls four times and rises three times during the first contact burst.">
+  <table>
+    <tr><th>Replay</th><th>D2</th><th>D8 · lab 08</th><th>D8 · lab 09</th><th>Ideal 20 ms</th></tr>
+    <tr><td>01 Clean</td><td>2</td><td>2</td><td>2</td><td>2</td></tr>
+    <tr><td>02 Bounce</td><td>14</td><td>14</td><td>2</td><td>2</td></tr>
+    <tr><td>03 Short tap</td><td>14</td><td>14</td><td>0</td><td>0</td></tr>
+    <tr><td>04 Double</td><td>28</td><td>28</td><td>4</td><td>4</td></tr>
+    <tr><td>05 Phase test</td><td>4</td><td>4</td><td>2</td><td>0</td></tr>
+  </table>
+  <h2>Read the timing</h2>
+  <p>A closing contact pulls D2 low. A high D8 sources current. In 02, #7 is at tick 821,761 on both benches. D8 rises at 821,894 in lab 08 and 1,148,576 in lab 09. At 16 ticks per µs these intervals are <b>8.3125 µs</b> and <b>20.4259375 ms</b>.</p>
+  <aside>For the same D8 rises measured from the first contact, add about 6.36 ms. The raw sketch has already switched six times before its last rise in the burst.</aside>
+</section>
+<section>
+  <header>CircuitBench / LAB 09 <span>Instructor key · 2 of 2</span></header>
+  <h1>Why does one press disappear?</h1>
+  <img src="../../images/debounce.webp" alt="Only the first of two 19.5 millisecond pulses spans 20 clock counts.">
+  <h2>Two ways to measure time</h2>
+  <p>Both low intervals last 312,000 ticks. The ideal filter accepts both at 19.5 ms and neither at 20 ms. The compiled sketch uses integer millis() readings. It sees 20 counts on the first press, but only 19 on the second. Timer0 updates every 1.024 ms and occasionally advances the clock by two counts to correct the fraction.</p>
+  <h2>Check a proposed solution</h2>
+  <p>Check runs 01–04 from reset. It expects a single D8 edge 18.4–21 ms after each sustained change, no extra edges, and no output during the short tap. Case 05 explores clock phase. Changing the Ideal menu only changes the prediction.</p>
+  <p>With the supplied wiring, lab 08 passes 0/4 and lab 09 passes 4/4. With an open LED return, lab 09 still passes 03 because darkness is expected. In 02, measure LED current with D8 high. A working 1 kΩ path gives about 2.899 mA.</p>
+  <aside><b>Design challenge:</b> Replace both millis() calls with micros() and 20 with 20000UL. Rebuild and import the HEX. Compare all eight response delays.</aside>
+</section>
+</html>

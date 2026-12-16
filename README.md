@@ -65,6 +65,8 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 
 ## 🔘 Why does one of two identical presses disappear?
 
+**🎒 [10 editable circuits and measurements (ZIP)](https://github.com/dmoliveira/CircuitBench/releases/download/switches-08-09/CircuitBench-Switches-Classroom.zip)** · [Worksheet and keys (PDF)](https://github.com/dmoliveira/CircuitBench/releases/download/switches-08-09/CircuitBench-Switches.pdf) · [Preview the Python comparison](docs/classroom/contacts/Compare.ipynb)
+
 [![Lab 09: two 19.5 ms presses span 20 and 19 counts of millis(). Only the first lights the LED.](docs/images/debounce.webp)](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook)
 
 1. [Lab 08 · Replay **02 Bounce**](https://dmoliveira.github.io/CircuitBench/?lab=8#notebook). One press and release produce **14 changes** on D8. Select #7 and tap **10 ms** to see the contact bounce.
