@@ -56,7 +56,7 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 2. Tap **112 µs · Scope**. The cursors mark the two instants the Uno sampled the wires. Which input had already been read when the switches opened?
 3. Try **07 Missing bar**. Compare **GPIO** (high pins) with **DIS1** (conducting segments). Inspect the display, measure the centre bar and repair the wire.
 
-[Worksheet and instructor key](docs/teaching.md#greenhouse-practical) · [Arduino sketch](fixtures/firmware/Greenhouse/Greenhouse.ino) · [Sensor equations](docs/models.md#greenhouse-dashboard) · [Analyse the CSV in Jupyter](docs/CircuitBench.ipynb)
+[Worksheet and instructor key](docs/teaching.md#greenhouse-practical) · [Arduino sketch](fixtures/firmware/Greenhouse/Greenhouse.ino) · [Sensor equations](docs/models.md#greenhouse-dashboard) · [Analyse the CSV in Jupyter](docs/CircuitBench.ipynb) · [Why two emulators disagree](evidence/#cycle-24--greenhouse-dashboard)
 
 ## 🔦 Can you diagnose three dark LEDs?
 

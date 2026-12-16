@@ -399,6 +399,37 @@ Changing both calls to `micros()` and the threshold to `20000UL` passed 4/4, wit
 
 Run `node_modules/.bin/tsx tools/contacts-pack.ts` from the repository root after installing dependencies and Playwright Chromium. The [builder](../tools/contacts-pack.ts) runs each schedule, saves the applied ticks, reopens the schema 2 project and reruns its recording. It checks every input, output and UART event against the AVR8js reference before writing `build/classroom-switches/CircuitBench-Switches-Classroom.zip` and the three-page PDF. PDF rendering depends on local fonts and Chromium. The ZIP contains `SHA256SUMS` and a [six-cell workbook](../docs/classroom/contacts/Compare.ipynb) for the ten pairs of trace JSON and interval CSV files. [Release](https://github.com/dmoliveira/CircuitBench/releases/tag/switches-08-09).
 
+## Cycle 24 · Greenhouse dashboard
+
+[Seven classroom runs](../packages/lessons/classroom.ts) plus one timing control, each from reset at 16 MHz. [Results with raw ticks](greenhouse.json) · [Comparator](../tools/greenhouse.ts) · [simavr fixture](../fixtures/references/greenhouse.c) · [Teaching notes](../docs/teaching.md#greenhouse-practical). AVR8js 0.21.1 ran the application HEX. Stock simavr v1.7 loaded the ELF. All 2,694 flash bytes matched, SHA-256 `b825a164c6cfa373deebace371b9640739e1dcde86db38c3e3500f95960c3d75`.
+
+**DC measurements.** Separate ngspice 47 operating points solve the high-side photoresistor and thermistor laws, each 10 kΩ lower arm and 0.1 Ω contact. Open contacts are omitted. At each retained input tick the comparison uses the last applied change, including the case of two settings at one tick. The first switch current has the opposite lead order from the light sensor. A separate display deck drives each measured high/low pattern through 25 Ω outputs, 1 kΩ resistors and piecewise LED junctions, omitting the g connection in replay 07. Across **90 divider readings and 448 segment paths** including the control, the largest absolute differences were below 1 nV and 1 pA. This checks agreement for the same component equations.
+
+**Same deadlines, different converters.** `raw` supplies the nearest integer millivolt from the independent divider solutions. In the seven published runs, **17 of 100 conversions agreed**, 82 were one code lower in simavr, and one was 512 codes lower. **24 of 50** GPIO masks differed. For example, at 10 lx the bench sees 2.5000125 V and code 512. simavr gets 2500 mV and returns 511, changing the light band. At 35 °C the heat code is 620 versus 619. See the [static transfer sweeps](#cycle-12--uno-adc-transfer-curve).
+
+**Separate firmware control.** `matched` changes the voltages given to simavr. For each divider state choose `k = min(1023, floor(1024 × V / 5))` from ngspice, then supply `ceil(5000 × k / 1023)` mV. This aligns code bins without using observed browser samples. In cases 01–05 and 07 all **797 UART bytes** and all 44 output masks now agree. In 06 only the eighth conversion differs, changing masks 4 and 5. The fixture observes the mux trigger, the ADCL/H data array when ADSC clears and the D8 pin edge with the eight output latches, independently of the UART report.
+
+| Replay 06 · scan 4 | A4 tick → code | A5 tick → code | Gap | D8 tick · GPIO |
+| --- | ---: | ---: | ---: | ---: |
+| CircuitBench | 1,282,227 → 512 | 1,284,019 → 1023 | 112 µs | 1,286,214 · `E` |
+| simavr raw | 1,282,239 → 511 | 1,282,521 → 511 | 17.625 µs | 1,282,978 · `2` |
+| simavr matched bins | 1,282,218 → 512 | 1,282,500 → 512 | 17.625 µs | 1,282,968 · `3` |
+
+The opening at tick **1,283,040** is between the two CircuitBench holds but after both simavr triggers. Moving only this opening 640 ticks earlier to **1,282,400** (80.150 ms) puts it between acquisitions in both engines. In this separate control all six masks and 106 UART bytes agree with matched bins. The original discrepancy is preserved above.
+
+**Why such a short interval?** In this simavr revision [`div` is multiplied by 14 or 2 before assignment](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_adc.c#L301-L313) to an [8-bit `current_prescale`](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_adc.h#L149). With prescaler 128, both 1792 and 256 truncate to zero. The [remaining delay](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/avr_adc.c#L154-L157) uses that field. Every observed ADSC clear shared its trigger tick. CircuitBench uses separate [acquisition and completion times](../packages/board-uno/adc.ts). These are emulator observations, not a hardware timing measurement.
+
+**Browser.** [Tests](../e2e/greenhouse.pw.ts) cover live settings, offline phone rotation, scope and ADC links, historical notes, repair and Undo. Previously a 20 ms final exposure on 06 left e and f at 0.708 brightness despite zero current. Pausing the CB-7 now shows `3` at 20, 50 and 130 ms frame spacings. On a 390 px offline browser, importing and replaying the seven exported `.cbench` files reproduced **871,327 bytes** of trace JSON and scan CSV exactly. The [illustration](../docs/images/greenhouse.webp) plots those downloads. The 90-cell workbook validated and all 30 Python cells ran with each export pair and without input files.
+
+```sh
+# Build with the pinned SIMAVR from cycle 1, ngspice on PATH.
+mkdir -p build
+cc -O2 fixtures/references/greenhouse.c -I"$SIMAVR/sim" "$SIMAVR"/obj-*/libsimavr.a $(pkg-config --cflags --libs libelf) -o build/greenhouse-ref
+node_modules/.bin/tsx tools/greenhouse.ts
+# With a production preview on port 4197, or pass the site URL:
+node --import tsx tools/greenhouse-chart.mjs
+```
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

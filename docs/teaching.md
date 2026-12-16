@@ -123,6 +123,8 @@ Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` 
 
 **Repair:** W7 is absent. D5 is high, d14 floats, and DIS1G carries 0 mA. Connect D5 to a8 via **Wire → By name**. The segment now draws `3 V / (25 + 1000 + 10) Ω ≈ 2.899 mA`; the display changes from `0.` to `8.` without executing another instruction. The isolated `C` patterns in 07 can also be an `E` missing g. A plausible glyph alone is weak evidence.
 
+**Graduate extension:** Compare the [two emulator traces](../evidence/#cycle-24--greenhouse-dashboard) for 06. Mark the opening at tick 1,283,040 on both timelines. Would matching ADC code bins alone make the alarms agree? Predict the result if the opening were 40 µs earlier, then check the separate control. Distinguish voltage quantisation, acquisition time and the later D8 update.
+
 </details>
 
 ## Interrupt practical
