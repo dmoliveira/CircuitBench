@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_28_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_29_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -38,12 +38,25 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 🔢 Displays | [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) · [Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26) | Individual LED currents, hexadecimal masks and common polarity |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 🎛️ Motion | [Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27) · [Polling vs interrupts](https://dmoliveira.github.io/CircuitBench/?lab=28) · [Six replay challenges](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) | Gray code, contact chatter, missed counts and sampling aliasing |
+| 🌿 Sensors | [Greenhouse dashboard](https://dmoliveira.github.io/CircuitBench/?lab=29) · [Seven replay challenges](https://dmoliveira.github.io/CircuitBench/?lab=29#notebook) | Photoresistor and thermistor dividers, hysteresis, sampling gaps and fault recovery |
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, ADC sample, serial line, byte or cursor measurement to the worksheet. Thirteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Fourteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons. The **Guided / Explore / Advanced** selector changes the interface, not the circuit equations.
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🌿 Why does only one sensor report a fault?
+
+[Open the greenhouse](https://dmoliveira.github.io/CircuitBench/?lab=29) and press **Run**. Change the light in lux to move the digit from `0` to `9`. Set the temperature to **32 → 35 → 32 → 30 °C**. Watch the decimal point. Why did 32 °C give two different results?
+
+[![Lab 29: both inputs rise together at 80.190 ms. A4 sampled code 512 before the rise, A5 sampled 1023 after it. The holds are 112 microseconds apart.](docs/images/greenhouse.webp)](https://dmoliveira.github.io/CircuitBench/?lab=29#notebook)
+
+1. Choose [**Replays → 06 Between reads**](https://dmoliveira.github.io/CircuitBench/?lab=29#notebook). Select the `E` in the scan history. The board still shows the final `3`.
+2. Tap **112 µs · Scope**. The cursors mark the two instants the Uno sampled the wires. Which input had already been read when the switches opened?
+3. Try **07 Missing bar**. Compare **GPIO** (high pins) with **DIS1** (conducting segments). Inspect the display, measure the centre bar and repair the wire.
+
+[Worksheet and instructor key](docs/teaching.md#greenhouse-practical) · [Arduino sketch](fixtures/firmware/Greenhouse/Greenhouse.ino) · [Sensor equations](docs/models.md#greenhouse-dashboard) · [Analyse the CSV in Jupyter](docs/CircuitBench.ipynb)
 
 ## 🔦 Can you diagnose three dark LEDs?
 
@@ -237,7 +250,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 ## ⚙️ Firmware and physics
 
-**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Twelve sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Thirteen sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
 **ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 

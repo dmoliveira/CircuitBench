@@ -502,6 +502,11 @@ export const lessons: Lesson[] = [
   {
     key: 'greenhouse',
     name: 'Greenhouse dashboard',
+    figure: {
+      image: 'greenhouse',
+      caption:
+        'Replay 06: the Uno misses a 7 ms outage. Both voltages rise again at 80.190 ms, after A4 held code 512 but before A5 held 1023. The samples are 112 µs apart. The display reads E, then C, then 3.',
+    },
     level: 'Advanced',
     classroom: greenhouseClass,
     question: 'Can two sensors share one digit?',

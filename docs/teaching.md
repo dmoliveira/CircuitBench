@@ -8,7 +8,7 @@ Search the [lesson index](https://dmoliveira.github.io/CircuitBench/notebook/) b
 
 Combine a level with **With replays** and share the address bar link. For a first class try the [beginner replay](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner&replays=1). **Hide reviewed** appears once a learner checks a worksheet and applies on that device. Filters never include notes or marks in the shared link.
 
-After an initial online visit, the index, simulator, worksheets, thirteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
+After an initial online visit, the index, simulator, worksheets, fourteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
 
 ## A 40-minute practical
 
@@ -93,6 +93,35 @@ Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` 
 **Check results.** The raw lab 08 sketch passes 0/4; the supplied lab 09 sketch passes 4/4. With the return removed, lab 09 passes only the dark short tap. In a build using `micros()` all four pass, with delays of 20.00925–20.014125 ms. The supplied `millis()` build spans 19.04475–20.4259375 ms. The different implementations can meet the same observable requirement.
 
 ![Timing plot of two equal pulses with millis readings 28 to 48 and 89 to 108](images/debounce.webp)
+
+</details>
+
+## Greenhouse practical
+
+**[29 · Greenhouse dashboard](https://dmoliveira.github.io/CircuitBench/?lab=29)** · [Seven replays](https://dmoliveira.github.io/CircuitBench/?lab=29#notebook) · [Project the timing chart](images/greenhouse.webp) · [Equations and pin order](models.md#greenhouse-dashboard)
+
+**Question:** Can you tell which wire lost its connection from the digit alone? Ask each group to report one input voltage, a sample time, the pin pattern and a measured current.
+
+1. **Read the display.** Start with 10 lx and 25 °C. Run, then choose 500 lx. Set 32, 35, 32 and 30 °C in order. What happens to the decimal point? Turn Light 1 off. Does the voltage approach 0 or 5 V? Turn it back on. Try Heat 2 instead.
+2. **Catch a brief change.** Open **Replays**. Each starts a fresh circuit and pauses automatically. Use 02 to compare the second and fifth scans. Amber and blue bars are held light and heat codes; the digit comes from currents. **Log reading** saves the selected scan. **Latest** follows new readings.
+3. **Locate the fault.** Compare 03–05. Circle each bad pair. Count the consecutive good pairs between the final `E` and the first number. In 06 select `E`, open the A4 and A5 sample details, then use **Scope** to mark both hold times. Which outage could the sketch miss entirely?
+4. **Repair.** In 07, compare the final line in Serial with GPIO and DIS1. Tap the displayed digit to inspect segment g. In **Multimeter → Branch current** measure DIS1G. Predict the current after repair. Rewire while paused and measure again, then Undo. The dashboard starts a new capture at a wiring edit.
+5. **Quantify uncertainty.** Expand the dashboard. Can A4 distinguish 495 lx from 500 lx? Use the [lab 29 cell](CircuitBench.ipynb) to predict codes. Export `greenhouse.csv` beside the notebook, run the cell for 04, then replace the file with 07. Which mask bit changes? On a phone, use the file icon next to **Latest**.
+
+<details>
+<summary>Instructor key · scan order, hysteresis and the missing bar</summary>
+
+| Replay | Observed display at consecutive D8 edges | Interpretation |
+| --- | --- | --- |
+| 01 Sunrise | `C 0 1 2 3 4 5 6 7 8 9` | The ten light references are 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 lx. Code 961 spans about 490.39–502.47 lx. |
+| 02 Heat memory | `C 8 8 8. 8. 8 8` | A5 = 589 at both 32 °C observations. Reaching 620 sets the point; 567 clears it. The point adds 2.899 mA. |
+| 03 Lost light | `C 3 E E E E` | Opening DS1.1 removes the ground path. A4 reads 5 V and code 1023 even when the light increases. |
+| 04 Reconnected | `C 3 E E C 8.` | Two consecutive good pairs restore a number. The point is on at 35 °C. |
+| 05 Interrupted | `C 3 E E C E C 8.` | After one good pair the A5 return opens. Confirmation starts over. |
+| 06 Between reads | `C 3 3 E C 3` | The 48–55 ms opening fits between scans. At tick 1,282,227 A4 holds 512. Both inputs rise at 1,283,040. At 1,284,019 A5 holds 1023. Only A5 looks faulty. |
+| 07 Missing bar | `C Partial C C C 0.` | The high-pin pattern and UART agree with 04. On the last scan GPIO is `FF`, but the current mask is `BF`. The missing bit is g. |
+
+**Repair:** W7 is absent. D5 is high, d14 floats, and DIS1G carries 0 mA. Connect D5 to a8 via **Wire → By name**. The segment now draws `3 V / (25 + 1000 + 10) Ω ≈ 2.899 mA`; the display changes from `0.` to `8.` without executing another instruction. The isolated `C` patterns in 07 can also be an `E` missing g. A plausible glyph alone is weak evidence.
 
 </details>
 

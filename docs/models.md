@@ -92,6 +92,23 @@ Each lamp indicates an odd number of complete clicks in the magnitude of the cor
 
 These are temporal pairings, not proof that the CPU sampled a particular edge. A marker can describe a pair read just before another input changed. D12 is emitted shortly after the port read, not at the read instruction. The names and DIP interpretation apply to the supplied firmware; with an imported HEX check the pin assignments. Interrupt synchronisation, instruction timing and ISR overhead are not calibrated to a physical Uno. [Two-emulator timing records](../evidence/#cycle-21--polling-vs-interrupts)
 
+## Greenhouse dashboard
+
+[Lab 29](https://dmoliveira.github.io/CircuitBench/?lab=29) uses the [CB-7](#cb-7-display) common-cathode wiring below through W9. A5 now reads temperature. Each high-side sensor and its own 10 kΩ resistor form a divider from 5 V to a switch to ground.
+
+| Input | Sensor resistance in Ω | Lower arm | Switch |
+| --- | --- | --- | --- |
+| A4 · light | `10000 × (lux / 10)^−0.7` | R9 | DS1.1 |
+| A5 · heat | `10000 × exp(3950 × (1/(°C + 273.15) − 1/298.15))` | R10 | DS1.2 |
+
+**Circuit.** The closed contact adds 0.1 Ω. With `L = 10000.1 Ω`, `V = 5L/(R + L)`. Opening a contact removes the ground return, leaving the input pulled to 5 V through the sensor. Removing the ADC jumper instead can leave the pin floating. See [ADC](#uno-adc) for the fallback code. The model has instantaneous sensors and ideal rails; no ageing, self-heating or calibration tolerance.
+
+**Sketch.** [Greenhouse.ino](../fixtures/firmware/Greenhouse/Greenhouse.ino) uses `micros()` to request a scan every 20 ms. A4 is read before A5. Codes below 16 or at least 1008 show `E` and clear confirmation. Each valid pair updates the heat latch (set at 620, clear at 567, remember in between). The first valid pair shows `C`; further consecutive good pairs display a light band and the heat point. An error suppresses the point but retains the latch. The nine inclusive lower bounds for bands 1–9 are `250, 390, 512, 633, 773, 853, 911, 961, 984`. D8 toggles after the last segment write, before the UART report, even on scans with no change in digit.
+
+**Observation.** The [scan decoder](../packages/instruments/greenhouse.ts) requires exactly two completed manual conversions, A4 then A5, between established D8 levels. It rejects overlapping acquisitions, ambiguous same-tick marker changes and pairs crossing a wiring edit. ADC event numbers are one-based; a selected scan stays tied to its D8 tick as samples expire. `GPIO` decodes observed high levels in the eight standard positions, with bit 0 = a and bit 7 = dp. `DIS1` decodes measured branch currents above 1 nA. Unknown pin levels or missing branches leave the corresponding CSV mask empty. The common-cathode interpretation and band labels assume the supplied wiring and firmware.
+
+**Calibration.** Expand the instrument to invert the ADC bin. For code `k` the endpoint resistances are `L × (1024/k − 1)` and `L × (1024/(k+1) − 1)`. Invert the appropriate sensor curve at both endpoints. The lower light or temperature limit is inclusive; the upper one is exclusive before rounding. These are nominal ranges under the original divider assumptions. Near-rail codes, floating samples and non-5 V references have no reported range. The settings and 3D board show the present; choosing an earlier scan reads the capture without changing those controls.
+
 ## CB-7 display
 
 The [CB-7](../packages/topology/digit.ts) is an original ten-pin teaching package, revision 1. Viewed from the front with the decimal point at lower right, pins 1–5 run left to right along the bottom. Pins 6–10 run right to left along the top. Pitch is 2.54 mm with 12.7 mm between rows. Pins 3 and 8 share one metal conductor even without power. The [3D lens](../packages/scene/digit.ts), SVG fallback and inspector use the same segment outlines.
