@@ -4,7 +4,7 @@ import { labNumber, lessons } from '../../packages/lessons'
 import { boardLabel } from '../../packages/topology'
 import type { Experiment } from '../../packages/lessons/classroom'
 import { download } from './firmware'
-import { readNotebook, saveNote } from './notes'
+import { conflictingNote, readNotebook, resolveNote, saveNote } from './notes'
 import { ReadingFigure } from './ReadingFigure'
 
 export default function Notebook({
@@ -25,6 +25,7 @@ export default function Notebook({
   const lesson = lessons[page]
   const pack = lesson.classroom
   const { text, readByMe } = pages[page]
+  const other = conflictingNote(page)
   const count = pages.filter((p) => p.readByMe).length
   const hasNotes = pages.some((p) => p.text || p.readByMe)
   const returning = page === num && resume
@@ -46,7 +47,7 @@ export default function Notebook({
   function update(field: 'text' | 'readByMe', value: string | boolean) {
     const next = pages.slice()
     next[page] = { ...pages[page], [field]: value }
-    setBook({ pages: next, temporary: saveNote(page, field, value) })
+    setBook({ pages: next, temporary: saveNote(page, field, value, text) })
   }
 
   function exportNotes() {
@@ -150,10 +151,16 @@ export default function Notebook({
         </details>
         <h3>Modify</h3>
         <p>{lesson.change}</p>
-        {temporary && (
+        {temporary && other === undefined && (
           <p className="temporary" role="status">
-            Notes and reading marks are temporary. Download your notes before reloading or closing this
-            tab.
+            Some notes or reading marks are temporary. Download your notes before reloading or closing
+            this tab.
+          </p>
+        )}
+        {!temporary && (
+          <p className="noteStorage">
+            Shared by all projects for this lesson in this browser. Download before replacing earlier
+            notes.
           </p>
         )}
         <textarea
@@ -162,6 +169,18 @@ export default function Notebook({
           value={text}
           onChange={(e) => update('text', e.target.value)}
         />
+        {other !== undefined && (
+          <section className="noteConflict temporary" aria-label="Unsaved note">
+            <p role="alert">
+              Another tab changed this note. Your edit is temporary. Save both versions or download yours
+              before leaving.
+            </p>
+            <b>Saved in this browser</b>
+            <div tabIndex={0}>{other || 'Empty note'}</div>
+            <button onClick={() => setBook(resolveNote(page, 'both'))}>Save both versions</button>
+            <button onClick={() => setBook(resolveNote(page, 'saved'))}>Discard my edit</button>
+          </section>
+        )}
         <div className="printNotes">{text}</div>
         <div className="noteFooter">
           <label>

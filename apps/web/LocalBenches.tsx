@@ -95,6 +95,7 @@ export default function LocalBenches({
 }) {
   const [items, Items] = useState<Entry[]>([])
   const [error, ErrorText] = useState('')
+  const [changed, warn] = useState(false)
   useEffect(() => {
     if (saving) return
     let active = true
@@ -111,7 +112,12 @@ export default function LocalBenches({
   }, [saving])
   async function forget(entry: Entry) {
     try {
-      await removeWork(entry.id)
+      if (!(await removeWork(entry))) {
+        Items(await library())
+        warn(true)
+        return
+      }
+      warn(false)
       removed(entry.id)
       Items((list) => list.filter((item) => item.id !== entry.id))
     } catch {
@@ -123,6 +129,11 @@ export default function LocalBenches({
   return (
     <div className="recent">
       <div className="eyebrow">On this browser · {items.length}</div>
+      {changed && (
+        <p className="fault" role="alert">
+          Not removed. This copy changed in another tab. Review the updated list below.
+        </p>
+      )}
       <div className="localList">
         {items.map((entry) => (
           <Copy

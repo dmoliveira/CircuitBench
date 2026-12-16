@@ -576,6 +576,8 @@ Reselecting the resistor on the older build gave 2.000 kΩ again. Both builds sh
 
 **Storage denied.** With IndexedDB disabled, changing Lab 03 R1 to 2 kΩ and opening Lab 02 previously dropped the edit. On a 320 × 568 offline bench, cancelling the new warning kept the paused frame and one edit. Exporting from the warning, switching and reimporting restored 2000 Ω and replayed **1.493 mA**. A second test exported an unfinished Uno sketch and a removed W2 from the board return slot while the active bench was a C3. [Circuit rescue](../e2e/projects.pw.ts) · [Board return slot](../e2e/code.pw.ts).
 
+**Two tabs.** Confirming removal of “Earlier circuit” after another tab renamed it “New measurement” previously left zero copies. The new transaction checks the revision that was shown at confirmation. The later copy survived a reload. On two Lab 02 worksheets the second edit previously overwrote the first. The [shared-browser tests](../e2e/projects.pw.ts) now check the temporary download, a logged 0.000 Ω reading, a third edit while reviewing the conflict, saving both versions and reloading the combined text.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

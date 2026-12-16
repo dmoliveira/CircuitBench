@@ -111,7 +111,7 @@ export async function openWork(entry: Entry): Promise<Work> {
 
 // Read the index and update it together with the document. IndexedDB serialises
 // these transactions across tabs, and a quota failure rolls back both writes.
-async function update(change: (items: Entry[], store: IDBObjectStore) => Entry[]) {
+async function update(change: (items: Entry[], store: IDBObjectStore) => Entry[] | undefined) {
   const db = await database()
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction('projects', 'readwrite')
@@ -119,7 +119,8 @@ async function update(change: (items: Entry[], store: IDBObjectStore) => Entry[]
     const req = store.get(indexKey)
     req.onsuccess = () => {
       try {
-        store.put(change(req.result ?? [], store), indexKey)
+        const next = change(req.result ?? [], store)
+        if (next) store.put(next, indexKey)
       } catch (e) {
         tx.abort()
         reject(e)
@@ -130,11 +131,21 @@ async function update(change: (items: Entry[], store: IDBObjectStore) => Entry[]
   })
 }
 
-export async function removeWork(id: string) {
+// A confirmation names one revision. A second tab may have written a new
+// measurement while the prompt was open. Compare and delete atomically.
+export async function removeWork({ id, revision }: Entry) {
+  let changed = false
   await update((items, store) => {
-    if (id === legacy.id || items.some((item) => item.id === id)) store.delete(id)
+    const current = items.find((item) => item.id === id)
+    if (current && current.revision !== revision) {
+      changed = true
+      return
+    }
+    if (!current && id !== legacy.id) return
+    store.delete(id)
     return items.filter((item) => item.id !== id)
   })
+  return !changed
 }
 
 const token = () =>

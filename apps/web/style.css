@@ -1426,6 +1426,12 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .challenge .noteFiles{margin-top:8px;padding-top:4px}
 .challenge a:hover{text-decoration:underline}
 .notebook article .temporary{border-left:3px solid #b96028;padding:3px 0 3px 10px;margin-top:12px;font-size:12px;color:#723a0f}
+.notebook article .noteStorage{font-size:12px;margin:12px 0 -9px}
+.notebook article .noteConflict{margin:0 0 14px;padding:9px 12px;background:#fff4dd}
+.notebook article .noteConflict p{color:inherit;font-size:13px;margin-bottom:8px}
+.noteConflict div{margin:4px 0 8px;max-height:110px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#273736}
+.notebook article .noteConflict button:not(.run){font-weight:600;padding:7px 10px;color:#71411c;white-space:normal}
+.notebook article .noteConflict button:first-of-type:not(.run){background:#175d5a;color:white}
 .printNotes{display:none}
 @media(min-width:1600px){.guideBody{padding:22px}.step b,.trayTabs button{font-size:14px}.step p{font-size:13px}.step{padding-bottom:20px}}
 @media(max-width:1240px){
@@ -1699,7 +1705,7 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   .notebook figcaption a{display:none}
-  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.challenge .cases,.reuseCircuit{display:none!important}
+  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.noteStorage,.challenge .cases,.reuseCircuit{display:none!important}
   .printNotes{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px}
   main,dialog[open],dialog[open] .notebook,dialog[open] article{display:block;position:static;width:100%;height:auto;max-height:none;overflow:visible;color:#222;background:white;box-shadow:none;border:none}
   dialog::backdrop{background:white}

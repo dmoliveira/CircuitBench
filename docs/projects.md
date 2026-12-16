@@ -32,6 +32,12 @@ Neither browser save submits work. On a shared computer download your work befor
 
 If you see **Not saved**, the browser could not keep the last change. Opening another lesson can replace an unsaved circuit. The warning offers **Go back** or **Export .cbench** before **Open anyway**. When the work at risk is in the other board’s return slot, the download contains that board’s project. For a sketch you can also choose **Download source**. Check your downloads before leaving the computer.
 
+### Two tabs on a shared computer
+
+- **Circuits:** editing an older revision creates a separate autosave. If another tab edits a draft while you are confirming removal, the library keeps the newer copy and refreshes the list.
+- **Notes:** two copies of a lesson use the same note. If you type over an older version, the notebook shows the newer text beside your temporary edit. **Download notes** keeps your version as a text file. **Save both versions** puts the saved text first and your edit below it. If the other tab writes again, review the new text before confirming. **Discard my edit** returns to the saved note.
+- **Before leaving:** download any temporary edits or resolve the conflict. Closing and reopening the notebook in the same tab keeps the edit, but reloading the tab loses it.
+
 ### Prepare for an offline session
 
 On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab settings → Check files**. Wait for **Ready offline** before disconnecting. The check reads the local copies of the lessons, simulator, source sketches, compiled applications, illustrations and workbook. If any are missing or damaged, reconnect and choose **Restore files**. This repairs the application files on this device. For your own work, use the project library or a `.cbench` backup.

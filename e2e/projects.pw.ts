@@ -297,6 +297,73 @@ test('blocked worksheet storage keeps a usable lab and exports temporary notes a
   await expect(p.locator('.power')).toHaveText('Paused')
 })
 
+test('a second worksheet cannot silently replace a newer note or merge an unseen edit', async ({
+  page: p,
+  context,
+}) => {
+  const q = await context.newPage()
+  await q.setViewportSize({ width: 320, height: 568 })
+  const notes = (page: Page) => page.getByLabel('Lab notes')
+  await Promise.all(
+    [p, q].map(async (page) => {
+      await page.goto('./?lab=2#notebook')
+      await expect(notes(page)).toHaveValue('')
+    }),
+  )
+  await notes(p).fill('Clip A')
+  await notes(q).fill('Clip B')
+  const other = q.getByRole('region', { name: 'Unsaved note' })
+  await expect(other).toContainText('Clip A')
+  await expect(notes(q)).toHaveValue('Clip B')
+  const download = q.waitForEvent('download')
+  await q.getByRole('button', { name: 'Download notes' }).click()
+  const mine = readFileSync(await (await download).path(), 'utf8')
+  expect(mine).toContain('Clip B')
+  expect(mine).not.toContain('Clip A')
+  await q.getByRole('button', { name: 'Back to lab' }).click()
+  await q.getByRole('button', { name: 'Log reading' }).click()
+  await q.getByTitle('Lab notebook').click()
+  const edit = await notes(q).inputValue()
+  expect(edit).toContain('Clip B\n[Power off] a10 ↔ e10: 0.000 Ω')
+  await notes(p).fill('Clip A updated')
+  await expect(p.getByRole('alert')).toHaveCount(0)
+  const merge = other.getByRole('button', { name: 'Save both versions' })
+  await merge.click()
+  await expect(other).toContainText('Clip A updated')
+  await expect(notes(q)).toHaveValue(edit)
+  await merge.click()
+  const combined = 'Clip A updated\n\n' + edit
+  await expect(other).toHaveCount(0)
+  await expect(notes(q)).toHaveValue(combined)
+  await notes(p).fill('discard this')
+  await p.getByRole('button', { name: 'Discard my edit' }).click()
+  await expect(notes(p)).toHaveValue(combined)
+  await q.reload()
+  await expect(notes(q)).toHaveValue(combined)
+})
+
+test('confirming removal from a stale list keeps the newer revision in the other tab', async ({
+  page: p,
+  context,
+}) => {
+  await p.goto('./?lab=3')
+  await projects(p)
+  const name = p.getByLabel('Project name')
+  await name.fill('Earlier circuit')
+  await expect(p.locator('.openLocal b')).toHaveText('Earlier circuit')
+  const q = await context.newPage()
+  await q.goto('./?lab=1')
+  await projects(q)
+  await q.getByTitle('Remove local copy of Earlier circuit').click()
+  await name.fill('New measurement')
+  await expect(p.locator('.openLocal b')).toHaveText('New measurement')
+  await q.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(q.getByRole('alert')).toContainText('Not removed')
+  await expect(q.locator('.openLocal b')).toHaveText('New measurement')
+  await p.reload()
+  await expect(p.locator('.project span')).toHaveText('New measurement')
+})
+
 test('one setup sweep takes one undo and local copies can be renamed and removed', async ({
   page: p,
 }) => {
