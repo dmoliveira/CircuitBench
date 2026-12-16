@@ -15,7 +15,7 @@ if (!process.argv.includes('--notebook')) {
 mkdirSync('dist/docs/images', { recursive: true })
 for (const { figure } of lessons) {
   if (!figure) continue
-  const path = `docs/images/${figure.image}.webp`
+  const path = `docs/images/${figure.image}`
   copyFileSync(path, `dist/${path}`)
 }
 const md = (source: string) => ({ cell_type: 'markdown', metadata: {}, source: [source] })
@@ -26,6 +26,42 @@ const code = (source: string) => ({
   outputs: [],
   execution_count: null,
 })
+// Each sweep is a standalone Python cell. Don't assign settings by row number:
+// ReadA0 may sample the same setting several times, or miss a short one.
+const sweep = (
+  lab: string,
+  model: string,
+) => `# Lab ${lab} · Predict from the starter circuit, then check the ADC export.
+import csv, math, pathlib
+
+def adc(volts, reference=5):
+    return max(0, min(1023, math.floor(1024 * volts / reference)))
+
+${model}
+
+path = pathlib.Path("lab${lab}.csv")
+if path.exists():
+    with path.open(newline="", encoding="utf-8-sig") as file:
+        rows = [r for r in csv.DictReader(file) if r["pin"] == "A0"]
+    print(path, "· retained A0 holds:", len(rows))
+    for row in rows:
+        tick = row["hold_tick"]
+        if row["fallback"] != "0" or not row["input_V"]:
+            print(tick, "· floating, skipped fallback", row["code"])
+            continue
+        v, ref, code = float(row["input_V"]), float(row["reference_V"]), int(row["code"])
+        error = code - adc(v, ref)
+        print(f"{tick} · {v:.9f} V → {code} · measured − calculated: {error:+d} counts")${
+          lab === '15'
+            ? `
+        if ntc_voltage(-30) <= v <= ntc_voltage(110):
+            print(f"  Starter divider estimate: {temperature(v):.3f} °C")
+        else:
+            print("  Outside the starter sensor range.")`
+            : ''
+        }
+else:
+    print("Optional: in ADC, save adc.csv as", path, "beside this notebook.")`
 const computations = [
   `# Lab 01 · Optional: Lab guide → Check my circuit → Check JSON
 import json, pathlib
@@ -107,7 +143,19 @@ else:
 mid = 5*load/(10000+load)
 print("Unpowered:",load,"Ω; powered:",mid,"V")
 print("R1, R2, R3 (µA):", [round(x*1e6/10000,2) for x in [5-mid,mid,mid]])`,
-  'for w in (0,.25,.5,.75,1): print(w, min(1023,int(1024*w)))',
+  sweep(
+    '07',
+    `# The 10 kΩ track keeps at least 1 Ω on either side of the wiper.
+for percent in (0, 25, 50, 75, 100):
+    upper = max(1, 100 * (100 - percent))
+    lower = max(1, 100 * percent)
+    v = 5 * lower / (upper + lower)
+    print(f"{percent:3}% · {upper:5} Ω above, {lower:5} Ω below · {v:.9f} V → {adc(v)}")
+    if percent == 50:
+        loaded = 1 / (1 / lower + 1 / 10000)
+        mid = 5 * loaded / (upper + loaded)
+        print(f"     + 10 kΩ to ground · {mid:.9f} V → {adc(mid)}")`,
+  ),
   `# Lab 08 · Compare the same D2 capture with different ideal hold times.
 import csv, pathlib
 
@@ -231,8 +279,35 @@ if csv_path.exists():
         print(f"#{b['event']}: {delta:.4f} µs between callbacks")
 else:
     print("Optional: export serial.csv in the Serial monitor and place it beside this notebook.")`,
-  'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
-  'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
+  sweep(
+    '14',
+    `lower = 10000  # Try a different R2. Which decade now has the largest change?
+previous = None
+for lux in (1, 10, 100, 1000):
+    upper = 10000 * (lux / 10)**-0.7
+    v = 5 * lower / (upper + lower)
+    change = "" if previous is None else f" · {adc(v) - previous:+d} counts"
+    print(f"{lux:4} lx · LDR {upper:8.1f} Ω · {v:.9f} V → {adc(v)}{change}")
+    previous = adc(v)`,
+  ),
+  sweep(
+    '15',
+    `def ntc_voltage(celsius):
+    upper = 10000 * math.exp(3950 * (1 / (273.15 + celsius) - 1 / 298.15))
+    return 5 * 10000 / (upper + 10000)
+
+def temperature(v):
+    # Invert the 5 V divider first, then the NTC equation.
+    ohms = 10000 * (5 - v) / v
+    return 1 / (1 / 298.15 + math.log(ohms / 10000) / 3950) - 273.15
+
+for celsius in (-20, 0, 25, 50, 100):
+    v = ntc_voltage(celsius)
+    code = adc(v)
+    # A code bounds a range of temperatures. The upper edge is excluded.
+    lo, hi = (temperature(n * 5 / 1024) for n in (code, code + 1))
+    print(f"{celsius:4} °C · {v:.9f} V → {code} · {lo:.4f} ≤ T < {hi:.4f} °C")`,
+  ),
   `# Lab 16 · Predict the loaded pin voltage. Then compare your own scope exports.
 import json, pathlib
 
@@ -315,16 +390,27 @@ for switches in range(8):
     currents = [1000*(5-knee)/1035 if switches & (1<<i) else 0
                 for i,knee in enumerate((2,2.9,3.1))]
     print(f"BGR={switches:03b}", [round(i,3) for i in currents], "mA; total", round(sum(currents),3), "mA")`,
-  `def switch_codes(r1=20000, contact=0.1):
+  sweep(
+    '18',
+    `def switch_codes(r1=20000, contact=0.1):
+    print(f"R1 = {r1} Ω, each closed contact = {contact} Ω")
     codes = []
-    for mask in range(4):
+    for mask, closed in enumerate(("neither", "DS1.1", "DS1.2", "both")):
         g = sum(1/(r+contact) for i,r in enumerate((r1,10000)) if mask & (1<<i))
         voltage = 5*g/(g+1/10000)
-        codes.append(min(1023,int(1024*voltage/5)))
-        print(f"DS1.2/1={mask:02b}  {voltage:.7f} V  ADC {codes[-1]}")
-    print("Minimum separation:",min(b-a for a,b in zip(sorted(codes),sorted(codes)[1:])), "counts")
+        codes.append(adc(voltage))
+        print(f"Closed: {closed:7} · {voltage:.9f} V → {codes[-1]}")
+    codes.sort()
+    gaps = [b - a for a, b in zip(codes, codes[1:])]
+    print("Minimum separation:", min(gaps), "counts")
+    if min(gaps):
+        print("Midpoints:", [(a + b)/2 for a, b in zip(codes, codes[1:])])
+    else:
+        print("Two positions share a code. No threshold can separate them.")
+
 switch_codes()
 switch_codes(r1=10000)`,
+  ),
   `# Measure the output resistance using two voltage drops, then repeat
 # with the precision of the scope cursor display.
 for r1 in (1000,2000):
@@ -749,6 +835,9 @@ lessons.forEach((l, i) =>
     md(
       `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}` +
         (i === 0 ? `\n\n[Build from a blank board in seven steps](${site}?lab=1&build=1).` : '') +
+        (l.sweep
+          ? `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`
+          : '') +
         (l.classroom
           ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook)` +
             (l.classroom.zip && l.classroom.pdf
@@ -760,7 +849,7 @@ lessons.forEach((l, i) =>
     md(
       `**Explain:** ${l.why}` +
         (l.figure
-          ? `\n\n[Measured example](${site}docs/images/${l.figure.image}.webp) · ${l.figure.caption}`
+          ? `\n\n[Measured example](${site}docs/images/${l.figure.image}) · ${l.figure.caption}`
           : '') +
         `\n\n**Modify:** ${l.change}\n\n**My observations:** …`,
     ),

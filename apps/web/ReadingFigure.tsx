@@ -7,7 +7,7 @@ export function ReadingFigure({
   figure: NonNullable<Lesson['figure']>
   base?: string
 }) {
-  const src = `${base}/docs/images/${figure.image}.webp`
+  const src = `${base}/docs/images/${figure.image}`
   return (
     <figure className="readingFigure">
       <a href={src} target="_blank" rel="noopener" aria-label="Open full-size measurement in a new tab">
@@ -15,7 +15,7 @@ export function ReadingFigure({
       </a>
       <figcaption>
         {figure.caption}{' '}
-        <a href={src} download={`CircuitBench-${figure.image}.webp`}>
+        <a href={src} download={`CircuitBench-${figure.image}`}>
           Download image
         </a>
       </figcaption>

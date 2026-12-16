@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 382" width="812" height="382" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 18 · Closed contacts and the ten-bit ADC</title>
+  <desc id="desc">Neither: 0.000000 V, code 0. DS1.1: 1.666661 V, code 341. DS1.2: 2.499988 V, code 511. Both: 2.999990 V, code 614.</desc>
+  <rect width="812" height="382" rx="14" fill="#172629"/>
+  <g font-family="sans-serif" font-weight="bold" font-size="25" fill="#fff7e7">
+    <text x="28" y="43" fill="#ffc378">Lab 18</text>
+    <text x="134" y="43">Closed contacts</text>
+    <text x="784" y="42" font-size="18" text-anchor="end" fill="#bcd1cf">Uno · 5 V reference · simulation</text>
+  </g>
+  <g font-family="sans-serif" font-size="19" fill="#c7dbd9">
+    <text x="28" y="86">Setting</text>
+    <text x="282" y="86" text-anchor="end">A0 hold (V)</text>
+    <text x="308" y="86">0</text><text x="592" y="86" text-anchor="end">1023</text>
+    <text x="676" y="86" text-anchor="end">Code</text>
+    <text x="784" y="86" text-anchor="end">Change</text>
+    <text x="28" y="358">Change = code minus the previous row’s code. Bars share the same scale.</text>
+  </g>
+  <rect x="16" y="98" width="780" height="224" rx="8" fill="#0f1b1d"/>
+  <g font-family="monospace" font-size="23" fill="#f6f6ed">
+  <g transform="translate(0 131)">
+    <text x="28">Neither</text>
+    <text x="282" text-anchor="end">0.000000</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="0.00" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">0</text>
+    <text x="784" text-anchor="end" fill="#ffc378">—</text>
+  </g>
+  <g transform="translate(0 187)">
+    <text x="28">DS1.1</text>
+    <text x="282" text-anchor="end">1.666661</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="94.67" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">341</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+341</text>
+  </g>
+  <g transform="translate(0 243)">
+    <text x="28">DS1.2</text>
+    <text x="282" text-anchor="end">2.499988</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="141.86" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">511</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+170</text>
+  </g>
+  <g transform="translate(0 299)">
+    <text x="28">Both</text>
+    <text x="282" text-anchor="end">2.999990</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="170.46" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">614</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+103</text>
+  </g>
+  </g>
+</svg>

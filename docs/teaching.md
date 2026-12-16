@@ -418,6 +418,10 @@ Close S1. Pause to log the voltage and current, reverse the arrow, then use the 
 
 **Two sensor challenges.** Lab 14 uses a logarithmic finger sweep for finer control at low light. Which tenfold increase in illumination gives the smallest change in code? For Lab 15 compare 0 → 25 °C with 25 → 50 °C. Why does the same temperature increment give a different voltage increment? Ask for a prediction before changing the setting.
 
+**Check a sweep in Python.** Pause, choose **See bits → Export ADC CSV** and save `adc.csv` beside the [workbook](CircuitBench.ipynb) as `lab07.csv`, `lab14.csv`, `lab15.csv` or `lab18.csv`. Run that lesson’s cell. Match **hold tick** in each logged note with the first column of the printed readings from the same run. More than one conversion can occur at one setting. If a tick is missing, check whether it has already left the 512-sample history. The calculation skips floating inputs. In Lab 15, compare the temperature inferred from the held voltage with the wider interval implied by the ten-bit code alone.
+
+Measured examples: [Wiper](images/sweep-07.svg) · [Light](images/sweep-14.svg) · [Temperature](images/sweep-15.svg) · [Switches](images/sweep-18.svg) · [Recreate all four from the offline bench](../tools/sweeps.mjs).
+
 ## ADC practical
 
 **[22 · ADC sample and hold](https://dmoliveira.github.io/CircuitBench/?lab=22).** Ask students to choose which instant determines `analogRead(A0)`: request, hold, result ready or serial write. In Guided mode, step 1 ms. **Log reading** saves the selected conversion. Tap **Mark hold** and compare the cursor with the live A0 reading. Return to **ADC**, choose **Hold → ready** and zoom to the cursors. Step another four milliseconds to see the first complete line in Serial.

@@ -15,7 +15,7 @@ export type Lesson = {
   board?: Board
   name: string
   level: 'Beginner' | 'Intermediate' | 'Advanced'
-  figure?: { image: string; caption: string }
+  figure?: { image: `${string}.webp` | `${string}.svg`; caption: string }
   question: string
   predict?: string
   test: string
@@ -92,7 +92,7 @@ export const lessons: Lesson[] = [
     name: 'Find the fault',
     classroom: lampClass,
     figure: {
-      image: 'lamp',
+      image: 'lamp.webp',
       caption:
         'D8 rises 158 ticks after D2 falls in each replay. Across the three dark LEDs, the meter reads −5.000 V, Floating and 0.000 V. Only the last circuit still draws current through R1.',
     },
@@ -130,6 +130,11 @@ export const lessons: Lesson[] = [
     key: 'pot',
     name: 'Analogue input',
     sweep: { id: 'RV1', kind: 'pot' },
+    figure: {
+      image: 'sweep-07.svg',
+      caption:
+        'Moving the wiper from 25% to 50% adds 256 counts. From 75% to 100% it adds just 255 because the top code is 1023.',
+    },
     level: 'Intermediate',
     question: 'Can you predict the ADC code?',
     predict: 'At 50%, will the code be 511 or 512? What happens at 100%?',
@@ -148,7 +153,7 @@ export const lessons: Lesson[] = [
     test: 'Compare 01 Clean and 02 Bounce in Debounce. Count the D2 and D8 changes. Select edge #7 and zoom to 10 ms. How many times did D2 fall during one press?',
     why: 'The contact reverses six times in 6.36 ms. This sketch polls D2 and drives D8 without debouncing. The Ideal lane predicts what a stability filter would do to the measured input.',
     figure: {
-      image: 'bounce',
+      image: 'bounce.webp',
       caption:
         '02 Bounce: D2 falls four times during one press. Including release, D8 changes 14 times in lab 08 but only twice in lab 09.',
     },
@@ -167,7 +172,7 @@ export const lessons: Lesson[] = [
     test: 'Run 02 Bounce. Select #7, then Logic to measure the last D2 fall to D8 rise. Return to Debounce. Try 03 Short tap, 04 Double and 05 Phase test.',
     why: 'The sketch compares integer millis() readings. The ideal filter measures continuous time in CPU ticks. Two equal pulses can cross different numbers of clock updates.',
     figure: {
-      image: 'debounce',
+      image: 'debounce.webp',
       caption:
         '05 Phase test: the sketch records 28 → 48 and 89 → 108. Both presses last 19.5 ms, but only the first spans 20 counts. D8 rises after 19.237 ms.',
     },
@@ -198,7 +203,7 @@ export const lessons: Lesson[] = [
     key: 'pwm',
     name: 'Pulse-width modulation',
     figure: {
-      image: 'pwm',
+      image: 'pwm.webp',
       caption:
         'At 50% on the dial, D9 stays high for 1.024 ms of a 2.040 ms period. That gives a duty cycle of 50.2%.',
     },
@@ -245,6 +250,11 @@ export const lessons: Lesson[] = [
     key: 'light',
     name: 'Light sensor',
     sweep: { id: 'LDR1', kind: 'ldr' },
+    figure: {
+      image: 'sweep-14.svg',
+      caption:
+        'From 1 to 10 lx, the code rises from 170 to 512. From 100 to 1000 lx it rises only from 853 to 984, even though both changes multiply the light by ten.',
+    },
     level: 'Intermediate',
     question: 'What changes in bright light?',
     predict: 'If the light gets ten times brighter, will A0 rise by the same amount each time?',
@@ -256,6 +266,11 @@ export const lessons: Lesson[] = [
     key: 'heat',
     name: 'Temperature sensor',
     sweep: { id: 'NTC1', kind: 'ntc' },
+    figure: {
+      image: 'sweep-15.svg',
+      caption:
+        'Warming from 0 to 25 °C adds 278 counts. The next 25 °C adds 241. A constant number of degrees per count would give a biased estimate.',
+    },
     level: 'Advanced',
     question: 'How linear is the thermometer?',
     predict: 'Which gives a bigger change in A0: 0 to 25 °C, or 25 to 50 °C?',
@@ -270,7 +285,7 @@ export const lessons: Lesson[] = [
     board: 'c3',
     level: 'Advanced',
     figure: {
-      image: 'boards',
+      image: 'boards.webp',
       caption:
         'With 1 kΩ and a 2 V LED knee, the simulated Uno draws 2.899 mA and the C3 draws 1.256 mA. At 470 Ω the C3 draws 2.574 mA. The drops across R1 and LED1 add to 3.236 V at IO4.',
     },
@@ -296,6 +311,11 @@ export const lessons: Lesson[] = [
     key: 'switches',
     name: 'Four levels, one pin',
     sweep: { id: 'DS1', kind: 'dip' },
+    figure: {
+      image: 'sweep-18.svg',
+      caption:
+        'Neither switch, DS1.1 alone, DS1.2 alone and both together give 0, 341, 511 and 614. The closest two levels are just 103 counts apart.',
+    },
     level: 'Advanced',
     question: 'Can one ADC pin read two switches?',
     predict: 'Which switch alone will raise A0 more? Will the ADC distinguish all four settings?',
@@ -327,7 +347,7 @@ export const lessons: Lesson[] = [
     key: 'bridge',
     name: 'Wheatstone bridge',
     figure: {
-      image: 'meter',
+      image: 'meter.webp',
       caption:
         'R5 measures 500 Ω in the unpowered bridge. The voltage across it is zero at balance. Closing S1 produces a current of 454.51 µA.',
     },
@@ -351,7 +371,7 @@ export const lessons: Lesson[] = [
     key: 'latency',
     name: 'Serial latency',
     figure: {
-      image: 'latency',
+      image: 'latency.webp',
       caption:
         'The UART writes D (0x44) 10.592 ms after D8 rises in the busy run. With an empty queue the delay falls to 9 µs.',
     },
@@ -369,7 +389,7 @@ export const lessons: Lesson[] = [
     key: 'sample',
     name: 'ADC sample and hold',
     figure: {
-      image: 'acquisition',
+      image: 'acquisition.webp',
       caption:
         'At 203.75 µs the Uno holds two different voltages in two runs. Doubling the capacitance changes the ADC code from 187 to 98.',
     },
@@ -388,7 +408,7 @@ export const lessons: Lesson[] = [
     key: 'filter',
     name: 'PWM low-pass filter',
     figure: {
-      image: 'ripple',
+      image: 'ripple.webp',
       caption:
         'The mean stays at 2.510 V. Opening S1 reduces the peak-to-peak ripple on A1 from 2.291 V to 0.254 V.',
     },
@@ -413,7 +433,7 @@ export const lessons: Lesson[] = [
     key: 'shift',
     name: 'SPI shift register',
     figure: {
-      image: 'spi',
+      image: 'spi.webp',
       caption:
         'On the SPI clock edges the Uno sends A6, 3D, 00 and reads 96, A6, 3D. The shift register sends its preload first.',
     },
@@ -439,7 +459,7 @@ export const lessons: Lesson[] = [
     key: 'thermometer',
     name: 'I²C thermometer',
     figure: {
-      image: 'i2c',
+      image: 'i2c.webp',
       caption:
         'At tick 7,428 the fitted sensor holds SDA at 26.46 mV for ACK. Without the sensor the pull-up holds SDA at 5 V for NACK.',
     },
@@ -466,7 +486,7 @@ export const lessons: Lesson[] = [
     key: 'hexDial',
     name: 'Seven-segment display',
     figure: {
-      image: 'display',
+      image: 'display.webp',
       caption:
         'The Uno sends 8 in both runs. Disconnecting W7 stops the current through segment g and the display reads 0.',
     },
@@ -494,7 +514,7 @@ export const lessons: Lesson[] = [
     name: 'Rotary encoder',
     level: 'Intermediate',
     figure: {
-      image: 'encoder',
+      image: 'encoder.webp',
       caption:
         'One clockwise click produces 20 raw transitions. Four stable quadrature steps give CW 1 and 2.899 mA through the LED.',
     },
@@ -521,7 +541,7 @@ export const lessons: Lesson[] = [
     key: 'busy',
     name: 'Polling vs interrupts',
     figure: {
-      image: 'interrupts',
+      image: 'interrupts.webp',
       caption:
         'The 18 ms loop misses all four changes. In replay 04 the loop reads 11 → 10 → 00 → 01 → 11. Sampling every third change makes three clockwise clicks look like one backwards.',
     },
@@ -550,7 +570,7 @@ export const lessons: Lesson[] = [
     key: 'greenhouse',
     name: 'Greenhouse dashboard',
     figure: {
-      image: 'greenhouse',
+      image: 'greenhouse.webp',
       caption:
         'Replay 06: the Uno misses a 7 ms outage. Both voltages rise again at 80.190 ms, after A4 held code 512 but before A5 held 1023. The samples are 112 µs apart. The display reads E, then C, then 3.',
     },

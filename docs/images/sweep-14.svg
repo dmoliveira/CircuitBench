@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 382" width="812" height="382" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 14 · Illuminance and the ten-bit ADC</title>
+  <desc id="desc">1 lx: 0.831688 V, code 170. 10 lx: 2.500000 V, code 512. 100 lx: 4.168312 V, code 853. 1000 lx: 4.808567 V, code 984.</desc>
+  <rect width="812" height="382" rx="14" fill="#172629"/>
+  <g font-family="sans-serif" font-weight="bold" font-size="25" fill="#fff7e7">
+    <text x="28" y="43" fill="#ffc378">Lab 14</text>
+    <text x="134" y="43">Illuminance</text>
+    <text x="784" y="42" font-size="18" text-anchor="end" fill="#bcd1cf">Uno · 5 V reference · simulation</text>
+  </g>
+  <g font-family="sans-serif" font-size="19" fill="#c7dbd9">
+    <text x="28" y="86">Setting</text>
+    <text x="282" y="86" text-anchor="end">A0 hold (V)</text>
+    <text x="308" y="86">0</text><text x="592" y="86" text-anchor="end">1023</text>
+    <text x="676" y="86" text-anchor="end">Code</text>
+    <text x="784" y="86" text-anchor="end">Change</text>
+    <text x="28" y="358">Change = code minus the previous row’s code. Bars share the same scale.</text>
+  </g>
+  <rect x="16" y="98" width="780" height="224" rx="8" fill="#0f1b1d"/>
+  <g font-family="monospace" font-size="23" fill="#f6f6ed">
+  <g transform="translate(0 131)">
+    <text x="28">1 lx</text>
+    <text x="282" text-anchor="end">0.831688</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="47.19" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">170</text>
+    <text x="784" text-anchor="end" fill="#ffc378">—</text>
+  </g>
+  <g transform="translate(0 187)">
+    <text x="28">10 lx</text>
+    <text x="282" text-anchor="end">2.500000</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="142.14" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">512</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+342</text>
+  </g>
+  <g transform="translate(0 243)">
+    <text x="28">100 lx</text>
+    <text x="282" text-anchor="end">4.168312</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="236.81" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">853</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+341</text>
+  </g>
+  <g transform="translate(0 299)">
+    <text x="28">1000 lx</text>
+    <text x="282" text-anchor="end">4.808567</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="273.17" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">984</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+131</text>
+  </g>
+  </g>
+</svg>

@@ -23,7 +23,7 @@ export function catalogue(html: string) {
       description: l.question,
       learningResourceType: 'Interactive simulation',
       isAccessibleForFree: true,
-      image: l.figure && `${site}docs/images/${l.figure.image}.webp`,
+      image: l.figure && `${site}docs/images/${l.figure.image}`,
     },
   }))
   const schema = JSON.stringify({

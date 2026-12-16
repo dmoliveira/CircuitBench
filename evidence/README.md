@@ -605,6 +605,10 @@ Reselecting the resistor on the older build gave 2.000 kΩ again. Both builds sh
 
 **Reach.** At 18 matched sizes from 320 × 568 to 1440 × 900, all presets or switches were fully visible on opening the guide in **72/72** layouts, up from **17/72**. The live and held values and both actions fit in **72/72** with no horizontal overflow. All 29 one-step offline trace hashes matched `03cba1b` (614,071 bytes).
 
+**Reproduce the charts.** With the production preview on port 4197, run `node tools/sweeps.mjs`. This disconnects Chromium after caching, operates all four guides, matches notes to the exported hold ticks and writes the [four SVGs](../docs/teaching.md#from-a-gesture-to-an-adc-code) and `build/sweeps/labNN.csv`. The number of repeated samples varies with scheduling. On this run the [workbook](../docs/CircuitBench.ipynb) reproduced all 40 exported codes (13, 8, 11, 8 holds) from full-precision inputs and recovered −20, 0, 25, 50 and 100 °C within 0.001 °C. All 30 Python cells ran with and without those files. All 19 lesson illustrations decoded offline; the four new downloads matched their source files byte for byte (3,267 bytes total when gzipped).
+
+**Release.** [Guide deployment](https://github.com/dmoliveira/CircuitBench/actions/runs/49742786729) · Initial lightweight JS and firmware changed by +463 / +465 gzip bytes in Labs 01 / 29 against `03cba1b`. The new sampling panel was absent from both initial request lists. The interrupted-upgrade and repair exercise fetched 41 of 116 files on retry (249,154 of 3,420,408 gzip bytes, including the intentionally changed icon and damaged notebook).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

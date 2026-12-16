@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 438" width="812" height="438" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 15 · Temperature and the ten-bit ADC</title>
+  <desc id="desc">−20 °C: 0.433333 V, code 88. 0 °C: 1.146247 V, code 234. 25 °C: 2.500000 V, code 512. 50 °C: 3.679668 V, code 753. 100 °C: 4.673981 V, code 957.</desc>
+  <rect width="812" height="438" rx="14" fill="#172629"/>
+  <g font-family="sans-serif" font-weight="bold" font-size="25" fill="#fff7e7">
+    <text x="28" y="43" fill="#ffc378">Lab 15</text>
+    <text x="134" y="43">Temperature</text>
+    <text x="784" y="42" font-size="18" text-anchor="end" fill="#bcd1cf">Uno · 5 V reference · simulation</text>
+  </g>
+  <g font-family="sans-serif" font-size="19" fill="#c7dbd9">
+    <text x="28" y="86">Setting</text>
+    <text x="282" y="86" text-anchor="end">A0 hold (V)</text>
+    <text x="308" y="86">0</text><text x="592" y="86" text-anchor="end">1023</text>
+    <text x="676" y="86" text-anchor="end">Code</text>
+    <text x="784" y="86" text-anchor="end">Change</text>
+    <text x="28" y="414">Change = code minus the previous row’s code. Bars share the same scale.</text>
+  </g>
+  <rect x="16" y="98" width="780" height="280" rx="8" fill="#0f1b1d"/>
+  <g font-family="monospace" font-size="23" fill="#f6f6ed">
+  <g transform="translate(0 131)">
+    <text x="28">−20 °C</text>
+    <text x="282" text-anchor="end">0.433333</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="24.43" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">88</text>
+    <text x="784" text-anchor="end" fill="#ffc378">—</text>
+  </g>
+  <g transform="translate(0 187)">
+    <text x="28">0 °C</text>
+    <text x="282" text-anchor="end">1.146247</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="64.96" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">234</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+146</text>
+  </g>
+  <g transform="translate(0 243)">
+    <text x="28">25 °C</text>
+    <text x="282" text-anchor="end">2.500000</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="142.14" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">512</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+278</text>
+  </g>
+  <g transform="translate(0 299)">
+    <text x="28">50 °C</text>
+    <text x="282" text-anchor="end">3.679668</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="209.04" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">753</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+241</text>
+  </g>
+  <g transform="translate(0 355)">
+    <text x="28">100 °C</text>
+    <text x="282" text-anchor="end">4.673981</text>
+    <rect x="308" y="-15" width="284" height="16" rx="4" fill="#34484b"/>
+    <rect x="308" y="-15" width="265.68" height="16" rx="4" fill="#92efd1"/>
+    <text x="676" text-anchor="end" fill="#92efd1">957</text>
+    <text x="784" text-anchor="end" fill="#ffc378">+204</text>
+  </g>
+  </g>
+</svg>
