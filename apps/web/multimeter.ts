@@ -1,18 +1,12 @@
 import { potential, resistance } from '../../packages/electrical'
+import type { MeterState } from '../../packages/instruments/setup'
 import type { Lesson } from '../../packages/lessons'
 import type { Frame } from '../../packages/runtime'
 import { profiles, type Circuit, type Topology } from '../../packages/topology'
 import { branches } from './branches'
 
 export type Tip = 'positive' | 'negative'
-export type MeterState = {
-  positive: string
-  negative: string
-  branch: string
-  current: boolean
-  flipped: boolean
-  follow?: string
-}
+export type { MeterState }
 // A lesson probe can follow a part as it moves. Once the learner picks a
 // socket, the probes belong to the sockets, even if the part is lifted.
 export function followPart(c: Circuit, m: MeterState): MeterState {

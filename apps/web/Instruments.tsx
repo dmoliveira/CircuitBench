@@ -37,6 +37,7 @@ import {
   type Window,
 } from '../../packages/instruments'
 import { lineNote, serialNote } from '../../packages/instruments/serial'
+import type { ScopeSetup } from '../../packages/instruments/setup'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { groupFindings, missingAck } from '../../packages/instruments/diagnostics'
 import { download } from './firmware'
@@ -108,6 +109,8 @@ type Props = {
   big: boolean
   expand: () => void
   preset?: Lesson['scope']
+  scope: ScopeSetup
+  configure: (change: ScopeSetup) => void
   interruptReplays?: () => void
   select: (p: string) => void
 }
@@ -144,6 +147,8 @@ export function Instruments({
   big,
   expand,
   preset,
+  scope,
+  configure,
   interruptReplays,
   select,
 }: Props) {
@@ -156,8 +161,7 @@ export function Instruments({
         : undefined
   const profile = profiles[c.board]
   const [analogue] = useState(profile.adc && t.used.has('A0'))
-  const [overrides, setOverrides] = useState<[string, string][]>([])
-  const [scale, S] = useState(preset?.msPerDiv ?? 100)
+  const { overrides = [], scale = preset?.msPerDiv ?? 100 } = scope
   const [defaults] = useState(
     () =>
       preset?.probes ?? [
@@ -192,7 +196,7 @@ export function Instruments({
   function setProbe(i: number, pin: string, reference: string) {
     const copy = overrides.slice()
     copy[i] = [pin, reference]
-    setOverrides(copy)
+    configure({ overrides: copy })
   }
   useEffect(() => {
     if (armed && armed.pin !== b) trigger()
@@ -203,7 +207,7 @@ export function Instruments({
   const [marks, setMarks] = useState<number[]>([]),
     [detail, setDetail] = useState<{ cycle: number; window: Window }>(),
     [saved, V] = useState<Frame>(),
-    [additional, Additional] = useState(
+    [defaultLogic] = useState(
       () =>
         preset?.logic ??
         t.headers
@@ -212,6 +216,7 @@ export function Instruments({
           .sort((x, y) => Number(t.used.has(y)) - Number(t.used.has(x)))
           .slice(0, 6),
     )
+  const additional = scope.additional ?? defaultLogic
   const pins = channels(t)
   const digital = tab === 2
   const base = windowAt(f.cycle, scale * 160000, preset?.anchored)
@@ -261,14 +266,16 @@ export function Instruments({
   const matchingHolds = scan && holds && adcMarker(f, scan.heat, holds.scale)
   function markHolds() {
     if (!holds || !matchingHolds) return
-    setOverrides([
-      ['A4', 'GND'],
-      ['A5', 'GND'],
-    ])
+    configure({
+      overrides: [
+        ['A4', 'GND'],
+        ['A5', 'GND'],
+      ],
+      scale: holds.scale,
+    })
     const view = windowAt(f.cycle, holds.scale * 160000)
     const offsets = [holds.hold, matchingHolds.hold]
     const interval = cursorWindow(view, offsets, f.trace[0].cycle)
-    S(holds.scale)
     setDetail(interval ? { cycle: f.cycle, window: interval } : undefined)
     setMarks(offsets)
     show(0)
@@ -315,19 +322,21 @@ export function Instruments({
           preset?.anchored,
         )
       : undefined
-  function connectLogic(required: string[]) {
-    setOverrides([
-      [required[0], 'GND'],
-      [required[1], 'GND'],
-    ])
-    Additional([...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8))
+  function connectLogic(required: string[], scale: number) {
+    configure({
+      overrides: [
+        [required[0], 'GND'],
+        [required[1], 'GND'],
+      ],
+      additional: [...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8),
+      scale,
+    })
   }
   function markEdges(pins: string[], ticks: [number, number], scale: number) {
-    connectLogic(pins)
+    connectLogic(pins, scale)
     const view = windowAt(f.cycle, scale * 160000, preset?.anchored)
     const offsets = ticks.map((tick) => tick - view.start)
     const interval = cursorWindow(view, offsets, f.trace[0].cycle)
-    S(scale)
     setDetail(interval ? { cycle: f.cycle, window: interval } : undefined)
     setMarks(offsets)
     show(2)
@@ -345,11 +354,10 @@ export function Instruments({
   }
   function markPhase() {
     if (!phaseCursor || !encoder.edge) return
-    connectLogic([encoder.config.a, encoder.config.b])
+    connectLogic([encoder.config.a, encoder.config.b], phaseCursor.scale)
     const view = windowAt(f.cycle, phaseCursor.scale * 160000, preset?.anchored)
     const span = (encoder.detail ? 2 : 20) * 16000
     const start = Math.max(view.start, Math.min(view.end - span, encoder.edge.cycle - span / 2))
-    S(phaseCursor.scale)
     setDetail(
       span < view.span
         ? { cycle: f.cycle, window: { start, span, end: Math.min(start + span, view.end) } }
@@ -364,6 +372,7 @@ export function Instruments({
       i2cTab
         ? [i2c.config.scl, i2c.config.sda]
         : [spi.config.clock, spi.config.select, spi.config.mosi, spi.config.miso],
+      busCursor.scale,
     )
     const view = windowAt(f.cycle, busCursor.scale * 160000, preset?.anchored)
     const word = cursorWindow(
@@ -371,7 +380,6 @@ export function Instruments({
       [samples[0].cycle - view.start, samples[samples.length - 1].cycle - view.start],
       f.trace[0].cycle,
     )
-    S(busCursor.scale)
     setDetail(word ? { cycle: f.cycle, window: word } : undefined)
     setMarks([samples[bus.bit].cycle - view.start])
     show(2)
@@ -583,7 +591,7 @@ export function Instruments({
                         else {
                           const copy = additional.slice()
                           copy[i - 2] = next
-                          Additional(copy)
+                          configure({ additional: copy })
                         }
                       }}
                     >
@@ -609,7 +617,7 @@ export function Instruments({
                     aria-label="Time per division"
                     value={window.span / 160000}
                     onChange={(e) => {
-                      S(+e.target.value)
+                      configure({ scale: +e.target.value })
                       setCursors([])
                     }}
                   >
@@ -705,7 +713,7 @@ export function Instruments({
               mark={
                 marker
                   ? () => {
-                      S(marker.scale)
+                      configure({ scale: marker.scale })
                       setDetail(undefined)
                       setMarks([marker.offset])
                       show(0)
@@ -762,7 +770,7 @@ export function Instruments({
                 sample && adcCursor
                   ? (interval) => {
                       setProbe(0, sample.pin, 'GND')
-                      S(adcCursor.scale)
+                      configure({ scale: adcCursor.scale })
                       setDetail(undefined)
                       setMarks(interval ? [adcCursor.hold, adcCursor.ready] : [adcCursor.hold])
                       show(0)

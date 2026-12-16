@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { restoreProbes, type MeterState, type ScopeSetup } from '../../packages/instruments/setup'
 import type { Circuit } from '../../packages/topology'
 import { withSettings, type Timeline } from '../../packages/topology/history'
 import type { Project } from '../../packages/schema/project'
@@ -7,14 +8,23 @@ import { projectProgram, type Program } from './firmware'
 
 export type Recording = Pick<Project, 'end' | 'events'> & { initial: Circuit }
 
-export async function prepare({ project: p, undo, redo, walkthrough }: Work, entry?: Entry) {
+export async function prepare(work: Work, entry?: Entry) {
+  const { project: p, undo, redo, walkthrough } = work
   const program = await projectProgram(p)
   const settings = Object.fromEntries(p.events.map((e) => [e.id, e.value]))
   const timeline = withSettings({ current: p.circuit, undo, redo }, settings)
   const recording: Recording | undefined = p.end
     ? { end: p.end, events: p.events, initial: p.circuit }
     : undefined
-  return { entry, project: p, program, recording, timeline, walkthrough: walkthrough === true }
+  return {
+    entry,
+    project: p,
+    program,
+    recording,
+    timeline,
+    walkthrough: walkthrough === true,
+    ...restoreProbes(p.circuit.board, work),
+  }
 }
 export type Opened = Awaited<ReturnType<typeof prepare>>
 
@@ -46,6 +56,8 @@ export function useRecovery(
   name: string,
   inputs: string,
   pausedAt: number,
+  meter: MeterState,
+  scope: ScopeSetup,
 ) {
   const [status, Status] = useState('')
   const previous = useRef<typeof slot | undefined>(undefined)
@@ -73,6 +85,6 @@ export function useRecovery(
       .catch(() => {
         if (ticket.current === id) Status('Not saved · export a copy')
       })
-  }, [slot, timeline, program, draft, name, inputs, pausedAt])
+  }, [slot, timeline, program, draft, name, inputs, pausedAt, meter, scope])
   return status
 }

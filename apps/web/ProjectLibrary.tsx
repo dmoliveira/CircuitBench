@@ -1,9 +1,31 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
+import { draftLimit } from '../../packages/schema/library'
 import type { Starters } from './Examples'
 import { panel } from './panel'
 
 const Examples = panel('lab examples', () => import('./Examples'))
+
+export function SaveGuide({ resetProbes }: { resetProbes: () => void }) {
+  return (
+    <details className="saveGuide">
+      <summary>What survives a reload?</summary>
+      <p>
+        <b>Autosave</b> keeps the {draftLimit} most recent drafts in this browser. <b>Save in browser</b>{' '}
+        pins a separate snapshot. Neither sends work to a teacher.
+      </p>
+      <p>
+        Both reopen with power off. Wiring, sketch, undo history, meter probes, selected scope channels
+        and time base return. Run again for a fresh trace. Notes are shared by lesson in this browser.
+      </p>
+      <p>
+        <b>Export .cbench</b> to take the circuit, program and eligible replay with you. Download notes
+        and traces separately.
+      </p>
+      <button onClick={resetProbes}>Restore suggested probes</button>
+    </details>
+  )
+}
 
 // Keep focus and the query in the dialog itself. A phone can then open
 // its keyboard on the original tap, even while both lists are in flight.

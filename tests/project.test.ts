@@ -4,7 +4,29 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate'
 import { example } from '../packages/topology/examples'
 import { Lab } from '../packages/runtime'
 import { capture, vcd } from '../packages/instruments'
+import { restoreProbes, type ProbeSetup } from '../packages/instruments/setup'
 import { pack, unpack, sha, type Project } from '../packages/schema/project'
+
+test('foreign pins and invalid time bases fall back without discarding a valid local probe lane', () => {
+  const saved: ProbeSetup = {
+    meter: { positive: 'a10', negative: 'GND', branch: 'I:D8', current: true, flipped: false },
+    scope: {
+      overrides: [
+        ['D2', 'GND'],
+        ['3V3', 'T+1'],
+      ],
+      additional: ['D2', 'D3', 'D4', 'D5', '5V', 'GND'],
+      scale: 0.005,
+    },
+  }
+  expect(restoreProbes('uno', saved)).toEqual(saved)
+  const c3 = restoreProbes('c3', saved)
+  expect(c3.meter).toBeUndefined()
+  expect(c3.scope?.additional).toBeUndefined()
+  expect(c3.scope?.overrides?.[0]).toBeUndefined()
+  expect(c3.scope?.overrides?.[1]).toEqual(['3V3', 'T+1'])
+  expect(restoreProbes('uno', { scope: { scale: Infinity } })).toEqual(restoreProbes('uno', {}))
+})
 
 test('R01: saved noisy events replay through the CPU with identical digital, electrical and UART histories', async () => {
   const circuit = example('bounce')

@@ -266,6 +266,8 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 
 The [workbench](https://dmoliveira.github.io/CircuitBench/) resumes your latest local project with the power off. The folder shows **12 recent autosaves** and your named snapshots with their board and wiring preview. Search for a fresh example by lab number, notebook title or starter name. Try `04` to compare a broken return with a reversed LED.
 
+**Pick up the measurement too.** Browser copies remember multimeter leads, current direction, scope probes, logic channels and the time base. Reopen the instrument and run again for a fresh trace. [Try a 2 kΩ reload check](docs/projects.md#pick-up-a-measurement) or choose **Projects → What survives a reload? → Restore suggested probes**.
+
 | Action | Keyboard | Result |
 | --- | --- | --- |
 | Undo / Redo | `Ctrl/⌘ Z` · `Ctrl/⌘ Shift Z` | Up to 500 circuit edits, including grouped wire moves. Both stacks survive reloading. |

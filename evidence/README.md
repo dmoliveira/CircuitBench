@@ -563,6 +563,17 @@ With the stock C3 sketch, the contact at tick 1,600,000 led to IO4 high at 1,611
 
 **Sketches.** The [teaching tests](../tests/teaching.test.ts) replay all three [gallery programs](../packages/board-c3/examples.ts) from reset. A 10–172 ms press sampled at 4, 115 and 220 ms gave IO4 = **1/1/1** (constant), **1/0/1** (inverted) and **0/1/0** (serial). UTF-8, CRLF and print ticks survived repeat runs including a truncated history. Each print shares one timestamp; there are no reconstructed UART frames. In 42 previews across 14 matched sizes, **Apply example** was in view without scrolling 42 times, up from 31 in the first layout. Escape, Close and Apply returned focus to Examples, instead of the page body. [Offline editor and recovery checks](../e2e/code.pw.ts).
 
+## Cycle 32 · Recover a measurement
+
+**Matched reloads.** In a fresh browser profile open Lab 02, add one 2 kΩ resistor from b6 to b12 and one jumper from GND to a14. With the power off choose b6 / b12, wait for **Saved locally** and reload. Repeat at 320 × 568, 390 × 844, 568 × 320, 667 × 375, 768 × 1024, 999 × 768, 1024 × 720 and 1440 × 900.
+
+| Browser build | Before reload | After reload | Same probes and reading |
+|---|---|---|---:|
+| `a021435` | b6 / b12 · 2.000 kΩ | a10 / e10 · 0.000 Ω | 0/8 |
+| With local probe recovery | b6 / b12 · 2.000 kΩ | b6 / b12 · 2.000 kΩ | 8/8 |
+
+Reselecting the resistor on the older build gave 2.000 kΩ again. Both builds showed three Undo steps. On each, all four uncompressed `.cbench` entries were byte-identical before and after selecting b6 / b12. The [offline snapshot test](../e2e/projects.pw.ts) moves the black tip to e6 in the draft and returns to the saved 2 kΩ reading twice. Tests also cover a manual negative reference while the meter follows a reversed LED, [a reversed driver current](../e2e/meter.pw.ts) and [different Uno and C3 probes without IndexedDB](../e2e/compare.pw.ts).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

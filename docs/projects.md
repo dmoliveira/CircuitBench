@@ -15,6 +15,21 @@ The library uses IndexedDB on the current site. It retains 12 recent automatic d
 
 In [Build it yourself](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1), the next step comes from the actual parts, lead positions and free sockets. Browser drafts and snapshots remember that you opened the walkthrough. In **Guided** mode it resumes when you reopen that copy. A portable `.cbench` carries the circuit and program; the walkthrough and edit history stay local.
 
+### Pick up a measurement
+
+On [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2), place a resistor starting at **b6**, enter **2k** and press Enter. Keep power off. Put the red probe at **b6** and black at **b12**. Wait for **Saved locally** and reload. Expect **2.000 kΩ**. Move black to **e6**: now the meter reads **0.000 Ω** because the tips touch the same metal strip. Moving a probe does not use an Undo step.
+
+Autosaves and snapshots keep the probes for each bench. Reopen the instrument to see your selection. The multimeter remembers both sockets, the current branch and its direction. The scope remembers selected channels, negative references, extra logic lanes and the time per division. Suggested probes can track parts through a move or Undo. Selecting a socket pins the probe there. **Projects → What survives a reload? → Restore suggested probes** returns to the lesson’s probes at the current time base.
+
+| Where | What you get |
+|---|---|
+| Browser autosave | A working copy with probe choices and history. A later edit updates the draft. |
+| Save in browser | An independent snapshot, including probes. Editing it creates a draft. |
+| Export `.cbench` | A portable experiment with the lesson’s initial probe suggestions when opened. |
+| Notebook | Notes and reading marks for each lesson, shared by projects in this browser profile. |
+
+Neither browser save submits work. On a shared computer download your work before leaving. Capture readings with **Log reading** or **Export trace JSON** before reloading: the live trace, cursors, trigger and pinned reference are temporary.
+
 ### Prepare for an offline session
 
 On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab settings → Check files**. Wait for **Ready offline** before disconnecting. The check reads the local copies of the lessons, simulator, source sketches, compiled applications, illustrations and workbook. If any are missing or damaged, reconnect and choose **Restore files**. This repairs the application files on this device. For your own work, use the project library or a `.cbench` backup.
@@ -43,7 +58,7 @@ In [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16), **Code → Examp
 
 ### Compare boards in one tab
 
-The board selector opens a fresh circuit. To get back, select the previous board and choose **Return to …**. This restores its wiring, history, sketch, program and eligible recording with power off, even if browser storage is unavailable. Each tab keeps one return slot. Loading a fresh example for that board replaces the slot.
+The board selector opens a fresh circuit. To get back, select the previous board and choose **Return to …**. This restores its wiring, history, probe choices, sketch, program and eligible recording with power off, even if browser storage is unavailable. Each tab keeps one return slot. Loading a fresh example for that board replaces the slot.
 
 In [Lab 01](https://dmoliveira.github.io/CircuitBench/?lab=1) choose **Compare boards** after lighting the LED with SW1. **Use my Uno press** carries a reading and a wiring thumbnail into the Lab 16 guide. The C3 starts with a 1 kΩ resistor and its own teaching sketch. A different load is flagged alongside the readings. Use **Return to Uno** below them to get back to your own work.
 

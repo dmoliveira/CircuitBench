@@ -72,6 +72,7 @@ import {
 import { firstBuild, type BuildStep } from '../../packages/lessons/firstBuild'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import { parseHex } from '../../packages/board-uno/hex'
+import type { ScopeSetup } from '../../packages/instruments/setup'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import type { Choice } from './Parts'
 import type { Sweep } from './Guide'
@@ -105,7 +106,7 @@ import { useMomentary } from './useMomentary'
 import { Hold } from './Hold'
 import { useSimulation } from './useSimulation'
 import { useDigest } from './useRevision'
-import { ProjectLibrary } from './ProjectLibrary'
+import { ProjectLibrary, SaveGuide } from './ProjectLibrary'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -328,8 +329,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [chosenTab, Tab] = useState(walkthrough ? buildTab : lessonTab(num, key, c.board)),
     [issue, chooseIssue] = useState(''),
     [big, Big] = useState(false),
-    [meter, setMeter] = useState(() =>
-      initialMeter(c, matchesLesson(lessons[num], key, c.board) ? lessons[num].meter : undefined),
+    [scope, setScope] = useState<ScopeSetup>(initial?.scope ?? {}),
+    [meter, setMeter] = useState(
+      () =>
+        initial?.meter ??
+        initialMeter(c, matchesLesson(lessons[num], key, c.board) ? lessons[num].meter : undefined),
     ),
     [tip, setTip] = useState<Tip>('positive')
   // When the guide would cover the bench, keep the next wiring step below it.
@@ -758,6 +762,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         entry: undefined,
         unsaved,
         walkthrough,
+        meter,
+        scope,
         reference,
       })
     }
@@ -777,7 +783,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Record(opened?.recording)
     Program(prog)
     Draft(opened?.project.source ?? prog.source)
-    setMeter(initialMeter(next, matchesLesson(lessons[i], k, next.board) ? lessons[i].meter : undefined))
+    setMeter(
+      opened?.meter ??
+        initialMeter(next, matchesLesson(lessons[i], k, next.board) ? lessons[i].meter : undefined),
+    )
+    setScope(opened?.scope ?? {})
     move(frameView(next))
     View('Bench')
     Tab(opened?.walkthrough ? buildTab : lessonTab(i, k, next.board))
@@ -912,6 +922,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       undo: saved.undo,
       redo: saved.redo,
       walkthrough,
+      meter,
+      scope,
       project: {
         schema: 2,
         name: title,
@@ -934,6 +946,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     name,
     JSON.stringify(f.inputs),
     f.paused ? f.cycle : !f.cycle && record ? record.end : 0,
+    meter,
+    scope,
   )
   const unsaved = status !== 'Saved locally' && (stale || !!program.origin)
   const warnOnExit = unsaved || previousBoard?.unsaved
@@ -1693,6 +1707,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           post({ type: 'trigger', request })
         }}
         preset={onLesson ? lesson.scope : undefined}
+        scope={scope}
+        configure={(change) => setScope((prev) => ({ ...prev, ...change }))}
         interruptReplays={
           lesson.key === key && lesson.interrupts && c.board === 'uno' ? () => P('notebook') : undefined
         }
@@ -1991,6 +2007,16 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                 still be saved.
               </p>
             )}
+            <SaveGuide
+              resetProbes={() => {
+                setMeter(initialMeter(c, onLesson ? lesson.meter : undefined))
+                setScope({ scale: scope.scale })
+                focusMeter(undefined)
+                setTip('positive')
+                close()
+                Message('Restored suggested meter and scope probes.')
+              }}
+            />
             <LocalBenches
               saving={status === 'Saving…'}
               open={(entry) => openProject(undefined, entry)}

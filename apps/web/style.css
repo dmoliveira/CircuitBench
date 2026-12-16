@@ -1344,7 +1344,7 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .exampleGrid svg{margin-left:auto}
 .exampleGrid button:hover{border-color:#6a8981}
 @media(min-width:760px) and (min-height:610px){
-  .projectLibrary .localList{max-height:min(334px,92dvh - 368px)}
+  .projectLibrary .localList{max-height:min(310px,92dvh - 402px)}
   @media(max-width:850px){
     .projectForm{padding-inline:13px}
     .openLocal svg.benchThumb{width:60px}
@@ -1371,6 +1371,10 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
   .exampleGrid button{min-height:42px}
 }
 .saveInfo{font-size:12px;margin-top:-5px}
+.projectForm .saveGuide{margin:-6px 0 9px;font-size:13px;line-height:1.5;color:#cbd7d7}
+.saveGuide summary{cursor:pointer;color:var(--mint);padding:6px 0;font-weight:600}
+.saveGuide p{font-size:13px;margin:4px 0 9px}
+.saveGuide button{background:var(--raised);color:var(--mint)}
 .localList{margin-top:7px;max-height:211px;overflow:auto}
 .localList>div{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
 .localList>div>span{margin-right:auto;font-size:12px;overflow-wrap:anywhere;padding-block:8px;line-height:1.45}
