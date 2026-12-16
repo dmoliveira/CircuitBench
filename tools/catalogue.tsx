@@ -59,6 +59,8 @@ export function catalogue(html: string) {
         'backward Euler convergence integration error exponential charging transient',
       lesson.key === 'driver' &&
         'signed voltage differential probes polarity output resistance resolution rounding',
+      lesson.key === 'bridge' &&
+        'balance differential voltage common mode Thevenin equivalent resistance shunt null measurement',
       lesson.contacts && 'switch bounce debounce debouncing millis polling',
       lesson.adc && 'analogRead',
       lesson.classroom && 'replay',

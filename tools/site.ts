@@ -687,21 +687,103 @@ for path in files:
         inspect_driver(path)
 if not any(path.is_file() for path in files):
     print("Optional: put driver-normal.json and driver-swap1.json beside this notebook.")`,
-  `# Each powered divider has a Thevenin voltage and series resistance.
-# With power off, the rails are separate floating conductors.
+  `# Lab 20 · A balanced bridge and the effect of loading it
+import json, math, pathlib
+
 def parallel(*resistors):
     return 1 / sum(1/r for r in resistors)
+
+print("Predictions for the starter arms (all 1 kΩ)")
 for closed in (False,True):
     tail = parallel(1000,1000+0.1) if closed else 1000
     vb = 5*tail/(1000+tail)
     rth = 500 + parallel(1000,tail)
+    print(f"S1 {'closed' if closed else 'open'} · Voc {2.5-vb:.9f} V · Rth {rth:.6f} Ω")
     for r5 in (1000,2000,float("inf")):
+        # With power off, the rails are separate floating conductors.
         passive = parallel(r5,2000,1000+tail)
         amps = (2.5-vb)/(rth+r5)
         a0 = 2.5-500*amps
         a1 = vb+parallel(1000,tail)*amps
-        print("S1", "closed" if closed else "open", "R5",r5,"Ω")
-        print(f"Off: {passive:.2f} Ω. On: {a0:.6f} − {a1:.6f} = {a0-a1:.6f} V; I5 {amps*1e6:.2f} µA")`,
+        branch = "R5 lifted · no branch" if math.isinf(r5) else f"R5 {r5} Ω · {amps*1e6:.2f} µA"
+        print(f"  Off {passive:.2f} Ω · on {a0:.6f} − {a1:.6f} ≈ {a0-a1:.6f} V · {branch}")
+
+def bridge_state(v):
+    pins = ("A0","A1","R1","R2","R3","R4","R6","S1","I:A0","I:A1")
+    if any(v.get(k) is None or not math.isfinite(v[k]) for k in pins):
+        return
+    a, b = v["A0"], v["A1"]
+    # Check the fixed arms and both sense inputs before combining loads.
+    closed = abs(v["S1"]) > 1e-12
+    expected = ((5-a)/1000, a/1000, (5-b)/1000, b/1000, b/1000.1 if closed else 0)
+    actual = [abs(v[k]) for k in ("R1","R2","R3","R4","R6")]
+    if any(abs(x-y)>1e-12 for x,y in zip(actual,expected)):
+        return
+    if abs(actual[-1]-abs(v["S1"]))>1e-12 or v["I:A0"] or v["I:A1"]:
+        return
+    # Trace current follows lead order. Use the drop to orient the passive
+    # resistor from A0 to A1, even if its physical leads were reversed.
+    delta = a-b
+    amps = None
+    if "R5" in v:
+        if v.get("d15") != a or v.get("g15") != b or v["R5"] is None or not math.isfinite(v["R5"]):
+            return
+        amps = math.copysign(abs(v["R5"]), delta)
+    elif "d15" in v or "g15" in v:
+        return  # a missing current with occupied sockets is ambiguous
+    # Current conservation at each midpoint, including the shunt.
+    i1,i2,i3,i4,i6 = actual
+    cross = amps if amps is not None else 0
+    if max(abs(i1-i2-cross),abs(i3+cross-i4-i6))>1e-12:
+        return
+    return closed, delta, amps
+
+def inspect_bridge(data):
+    if data.get("board")!="uno" or data.get("clockHz")!=16000000 or not data.get("signals"):
+        print("Step Lab 20 and export a Uno trace.")
+        return
+    loaded, lifted = [], []
+    print("\\nMeasured changes · tick, S1, A0, A1, A0 − A1, R5")
+    # Preserve file order: several different observations can share a tick.
+    for row in data["signals"]:
+        tick = int(row["tPs"])//62500
+        v = row["values"]
+        point = bridge_state(v)
+        if point is None:
+            print(tick, "· check the starter arms, probes and wiring; skipped")
+            continue
+        closed, delta, amps = point
+        if amps is None:
+            label = "No branch"
+            if closed:
+                lifted.append(delta)
+        elif abs(amps)<1e-12:
+            label = "0 µA · R5 cannot be inferred at balance (0/0)"
+        else:
+            label = f"{amps*1e6:.6f} µA · R5 ≈ {delta/amps:.3f} Ω"
+            if closed:
+                loaded.append((amps,delta))
+        print(tick, "closed" if closed else "open",
+              f"{v['A0']:.9f} V · {v['A1']:.9f} V · {delta:.9f} V · {label}")
+    if loaded:
+        (i,v), (j,w) = min(loaded), max(loaded)
+        if j-i>1e-12:
+            # ΔV = Voc − I5 × Rth. Estimate the line from two measured loads.
+            series = (v-w)/(j-i)
+            intercept = v+i*series
+            print(f"From two loads: Rth {series:.6f} Ω · Voc {intercept:.9f} V")
+            if lifted:
+                print(f"With R5 lifted: {lifted[-1]:.9f} V · error {intercept-lifted[-1]:+.3g} V")
+    holds = [s for s in data.get("adc",[]) if s["pin"]=="A0" and s["voltage"] is not None]
+    if holds:
+        s = holds[-1]
+        print(f"Last measured A0 hold: tick {s['cycle']} · {s['voltage']:.6f} V → {s['code']}")
+
+path = pathlib.Path("bridge-balance.json")
+if path.is_file():
+    inspect_bridge(json.loads(path.read_text(encoding="utf-8")))
+else:
+    print("Optional: put bridge-balance.json beside this notebook.")`,
   `import json, pathlib
 startup = b"READY\\r\\nUP\\r\\n"
 print(len(startup), "frames before DOWN")
@@ -1118,6 +1200,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'driver'
           ? `\n\n**Check your data:** With DS1.1 closed, D8 high and the original scope leads, save **Export trace JSON** as \`driver-normal.json\`. Stay paused and swap only CH1. Export \`driver-swap1.json\`. Reset the leads and compare the other R1 presets in \`driver-470.json\` and \`driver-2000.json\`. The cell uses the final held state of each capture and the actual probe order. Does a negative ratio mean a negative resistance? Which load has the widest rounding interval?`
+          : '') +
+        (l.key === 'bridge'
+          ? `\n\n**Check your data:** Stay paused after the first step. With S1 closed, log the **1 kΩ** and **2 kΩ** loads, then **Lift R5**. Save **Export trace JSON** as \`bridge-balance.json\`. Use the starter wiring. The cell checks current balance at both nodes and fits the two loaded points to predict the unloaded voltage. Compare it with the measured difference after lifting R5. Why is the last A0 hold different from the first loaded reading?`
           : '') +
         (l.sweep
           ? `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`

@@ -691,6 +691,27 @@ All 140 unit tests passed. The local browser suite passed 131/134 on the first r
 
 The hosted bench, catalogue, workbook and WebP matched the release bytes. Initial parallel browser checks timed out waiting for offline installation. One fresh install took 12.4 s including navigation and cached 140 files. With a longer installation allowance the hosted WebGL checks passed offline: all nine trace matches, 72/72 layouts, 36/36 marked pairs, both circuit IDs, both one-page prints and all 24 images.
 
+## Cycle 39 · Bridge balance
+
+**[Lab 20](https://dmoliveira.github.io/CircuitBench/?lab=20) · [practical](../docs/teaching.md#bridge-practical) · [seven-state trace](bridge-balance.json).** In Guided mode choose a prediction with S1 open, then close S1, select **2 kΩ**, open S1, **Lift R5**, close S1 and **Undo**. Export trace JSON. The first row is the powered state at tick 0, held through the first step. The next six changes all occurred at tick **16,000**. The two final rows show an open load and its restoration. The only A0 sample was **2.500 V → 512** at tick 3,260.
+
+| S1 | R5 | Measured A0 (V) | Measured A1 (V) | A0 − A1 (V) | A0 → A1 (µA) | Power off (Ω) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Open | 1 kΩ | 2.500000 | 2.500000 | 0 | 0 | 500.000000 |
+| Open | 2 kΩ | 2.500000 | 2.500000 | 0 | 0 | 666.666667 |
+| Open | Lifted | 2.500000 | 2.500000 | 0 | No branch | 1000.000000 |
+| Closed | 1 kΩ | 2.272744 | 1.818231 | 0.454512 | 454.512399 | 461.540828 |
+| Closed | 2 kΩ | 2.352952 | 1.764758 | 0.588194 | 294.096887 | 600.004000 |
+| Closed | Lifted | 2.500000 | 1.666722 | 0.833278 | No branch | 857.151020 |
+
+**Independent check.** Run `node --import tsx tools/bridge.ts` with ngspice 47. The [script](../tools/bridge.ts) compares the guide's electrical observations with six powered operating points and the resistance column with six separate source-disconnected decks. Maximum absolute differences: **1.581 × 10⁻¹² V**, **9.192 × 10⁻¹⁶ A** and **3.411 × 10⁻¹³ Ω** or less. Against the same reference, the [guide's Thévenin calculation](../packages/lessons/bridge.ts) differed by less than **1.145 × 10⁻¹² V** and **9.964 × 10⁻¹⁶ A**. With R1 changed to 3 kΩ and R5 reversed, the browser measured **−0.556 V** and **−555.56 µA** in the A0 → A1 direction.
+
+**Workbook.** Place `bridge-balance.json` beside the [notebook](../docs/CircuitBench.ipynb). The two nonzero load currents recovered **1,000 / 2,000 Ω**, **833.344444 Ω** for the series resistance and **0.833277781 V** for the open-circuit difference. The measured lifted voltage differed from the intercept by **2.6 × 10⁻¹² V**. Neither balanced reading produced a resistance estimate. Eight invalid variants were skipped, and reversing the recorded R5 direction preserved the oriented measurement. All 90 cells validated; all 30 Python cells ran with and without the export.
+
+**Browser checks.** Seven exports in both renderers retained their `4174489` SHA-256 hashes before and after logging. The final export is 12,484 bytes, SHA-256 `a49908e94425fb13503ad2a898842a3ad2b5a55e2363aed0617a4ee8f901377a`. Guide controls fit **144/144** layouts per renderer, up from 138/144 (four states, two contrast settings and 18 sizes). All **72/72** probe pairs cleared the toolbars, up from 70/72. [Browser regressions](../e2e/bridge.pw.ts) cover a delayed edit, keyboard and touch, lost wiring, stale code, Undo/Redo and offline reload. The [unit checks](../tests/bridge.test.ts) also include occupied sockets, extra loads and a pull-up on A1.
+
+**A/B results.** The S1-open and S1-closed measurements shared tick 16,000 and circuit ID `00fd9d7327e3`. The `.cbench` kept S1 initially open and the second export added the closing event at tick 16,000. Both cards matched the firmware and circuit digests after offline reload. Both capture actions fit at 18/18 sizes in each renderer. Maximum-length answers printed on one Letter and one A4 page; the standalone HTML made zero requests. Offline at 320 px, [differential balance](https://dmoliveira.github.io/CircuitBench/notebook/?q=differential+balance) and four other searches isolated Lab 20; the image and workbook matched their source bytes.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

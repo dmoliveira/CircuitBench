@@ -156,11 +156,11 @@ Run **01 Reference** and **02 Find the fault** from the notebook. Both use the s
 
 [![Lab 20: multimeter probes on a Wheatstone bridge. The meter reads 500 Ω with power off, 0 V at balance and 454.51 µA after closing S1.](docs/images/meter.webp)](https://dmoliveira.github.io/CircuitBench/?lab=20)
 
-1. Open the [Wheatstone bridge](https://dmoliveira.github.io/CircuitBench/?lab=20). The probes touch **R5**, but the meter sees three parallel paths. Leave S1 open and log the resistance.
-2. Press **Run**. A0 and A1 both reach 2.5 V, so the meter reads **0 V** between them. Close S1 and watch the difference rise to **0.455 V**.
-3. Choose **Branch current**. Reverse the arrow, log the signed reading and open [Notebook](https://dmoliveira.github.io/CircuitBench/?lab=20#notebook) to explain it. What happens to the voltage if you remove R5?
+1. Open the [Wheatstone bridge](https://dmoliveira.github.io/CircuitBench/?lab=20). The probes touch R5, but the unpowered meter sees three parallel paths. Leave S1 open and predict which end of R5 will be higher.
+2. Choose your prediction to step. Tap **A0** and **A1** to measure each against ground: **2.500 V** at both ends. Tap **A0 − A1** to see **0.000 V** between them. Choose **Log bridge**.
+3. Close **S1**. Now **0.455 V** drives **454.51 µA** through R5. Try **2 kΩ**, then **Lift R5**. Why does the voltage difference grow as the current falls?
 
-[Start with continuity](https://dmoliveira.github.io/CircuitBench/?lab=2) · [Teacher’s answer key](docs/teaching.md#bridge-practical) · [Independent ngspice check](tools/bridge.ts)
+[Teacher’s answer key](docs/teaching.md#bridge-practical) · [Seven-state example](evidence/bridge-balance.json) · [Find the Thévenin equivalent in Python](docs/CircuitBench.ipynb) · [Independent ngspice check](evidence/#cycle-39--bridge-balance)
 
 ## 🌈 Three switches, eight colours
 

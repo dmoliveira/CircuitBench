@@ -404,13 +404,19 @@ The firmware sends the same commands within each pair. In 02 and 04, D5 is disco
 
 ## Bridge practical
 
-**[20 · Wheatstone bridge worksheet](https://dmoliveira.github.io/CircuitBench/?lab=20#notebook)** Ask for three predictions before measuring: the resistance between d15 and g15 with the supply removed, the open-switch voltage with power on, and the direction of current after closing S1. The amber jumper goes to A0, blue to A1. The meter spans R5, the vertical resistor across the centre trench.
+**[20 · Wheatstone bridge worksheet](https://dmoliveira.github.io/CircuitBench/?lab=20#notebook)** Ask for three predictions: the resistance between d15 and g15 with the supply removed, the voltage between them with power on and S1 open, and the direction of current after closing S1. The amber jumper goes to A0, blue to A1. The meter spans R5, the vertical resistor across the centre trench.
+
+1. **Find the parallel paths.** With S1 open, tap **Power off · A0 ↔ A1**, then **Log reading**. Trace a path from d15 to g15 through R1 and R3. Find another through R2 and R4. Why does the meter read half the value marked on R5?
+2. **Compare reference points.** In Lab guide choose **A0 higher**, **Equal** or **A1 higher** to step once. Tap each coloured bar. Check where the red and black tips landed. Tap **A0 − A1**. What changed when the black lead moved from GND to g15? Choose **Log bridge**.
+3. **Change one thing.** In **Notebook → One-page result**, capture **Bridge · A0 − A1** as A. Return to the lab, close S1 and capture B. Both readings have the same tick and circuit ID. Compare the switch positions, voltages and R5 currents.
+4. **Reverse the reference.** Tap **R5 · A0 → A1**, then **Reverse current direction** on the meter. Compare **Log reading** with **Log bridge**. The meter records your chosen arrow; the guide always reports A0 → A1.
+5. **Unload the bridge.** Leave S1 closed. Compare **1 kΩ**, **2 kΩ** and **Lift R5** under **Explain balance**. Tap **A0 − A1** again. Export trace JSON before resetting. **Undo** restores the previous load. **Reset and power off** keeps the switch closed for another resistance check.
 
 ![Bench and three measured states of the bridge](images/meter.webp)
 
-With S1 open, R5 is in parallel with R1 + R3 through the upper rail and R2 + R4 through the lower rail. The meter sees `1 kΩ ∥ 2 kΩ ∥ 2 kΩ = 500 Ω`. Applying 5 V balances the two dividers at 2.5 V each. Both ends of R5 have a definite voltage even though its current is zero.
+**Answer key.** With S1 open the meter sees `1 kΩ ∥ 2 kΩ ∥ 2 kΩ = 500 Ω`. Applying 5 V balances the two dividers at 2.500 V each. Both ends of R5 are above ground, but there is no voltage across it and its current is zero. Lift R5 at balance and the voltage stays zero. Now **No branch** means there is no resistor current to measure.
 
-Close S1. Pause to log the voltage and current, reverse the arrow, then use the crosshair to inspect R5. Try 2 kΩ and remove it entirely. Switch back to **Voltage** to measure the unloaded difference. **Reset and power off** lets students check resistance without disturbing S1. Undo restores the previous load.
+**Catch the old sample.** Closing S1 changes the electrical network immediately. The bridge shows **2.273 V** at A0 while the ADC still holds **2.500 V → 512** from tick **3,260**. The [sketch](../fixtures/firmware/ReadA0/ReadA0.ino) samples A0 only. Run long enough to see a fresh complete line in Serial for each load before comparing with the last column.
 
 | S1 closed | Power off, d15 ↔ g15 | A0 | A1 | A0 − A1 | R5 current, d15 → g15 | A0 serial code |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -418,7 +424,9 @@ Close S1. Pause to log the voltage and current, reverse the arrow, then use the 
 | R5 = 2 kΩ | 600.00 Ω | 2.353 V | 1.765 V | 0.588 V | 294.10 µA | 481 |
 | R5 removed | 857.15 Ω | 2.500 V | 1.667 V | 0.833 V | No branch | 512 |
 
-**Derive it.** Set `r = R4 ∥ (R6 + 0.1 Ω)` for the closed switch. The open-circuit difference is `Voc = 2.5 V − 5 V × r / (R3 + r)`. With the ideal 5 V source replaced by a short, the Thévenin resistance is `(R1 ∥ R2) + (R3 ∥ r)`. Then `I5 = Voc / (Rth + R5)`. Compare that source substitution with the unpowered meter, which **disconnects** the source. The worksheet's [Python calculation](CircuitBench.ipynb) and [ngspice comparison](../tools/bridge.ts) cover both cases. The `ReadA0` firmware samples A0 only; the A1 reading comes from the solver.
+**Derive it.** Set `r = R4 ∥ (R6 + 0.1 Ω)` for the closed switch. The open-circuit difference is `Voc = 2.5 V − 5 V × r / (R3 + r)`. With the ideal 5 V source replaced by a short, `Rth = (R1 ∥ R2) + (R3 ∥ r) = 833.34 Ω`. Then `I5 = Voc / (Rth + R5)`. The unpowered meter **disconnects** the supply, giving **857.15 Ω** with R5 removed. [Compare both with ngspice](../tools/bridge.ts).
+
+**Recover the source from two measurements.** Save your export or the [seven-state example](../evidence/bridge-balance.json) as `bridge-balance.json` beside the [workbook](CircuitBench.ipynb). Each loaded point obeys `A0 − A1 = Voc − I5 × Rth`. Use the slope and intercept to estimate Rth and Voc before looking at the lifted reading. The cell checks both current sums, keeps same-tick changes in order and uses unrounded measurements. Why can't you recover the value of R5 from the balanced readings alone?
 
 ## From a gesture to an ADC code
 

@@ -203,6 +203,14 @@ The [CB8](../packages/electrical/cb8.ts) is a CircuitBench teaching IC. In [lab 
 * **Running or paused.** DC voltage is the instantaneous red potential minus black. An unreferenced terminal reads **Floating**. The ideal current probe reads an existing branch with positive current in the indicated direction, including individual RGB dies, switch contacts and GPIO drivers. Reversing the arrow negates the reading. No series resistance or burden voltage is inserted. Removed branches are labelled separately from zero current.
 * **Recording.** The worksheet logs displayed values with units, direction and simulation time, or a power-off label. Cursor observations include A/B times and the interval for two cursors. `Not recorded` is outside available samples; `Z` and `X` are observations. Display rounding and automatic prefixes do not imply physical precision. Use the JSON trace for unrounded values.
 
+### Wheatstone bridge
+
+The [Lab 20 guide](https://dmoliveira.github.io/CircuitBench/?lab=20) reads the latest acknowledged electrical solution. A0 and A1 are measured against GND; the differential is `V(A0) − V(A1)`. Positive R5 current points from A0 to A1. Reversing the part reverses its raw trace convention, so the guide also reverses the selected meter arrow. An absent R5 has no current entry. At balance a fitted R5 has a measured zero. The power-off button uses the same passive calculation as the meter.
+
+The [bridge model](../packages/lessons/bridge.ts) requires both divider paths, the R6 and S1 shunt and independent, high-impedance sense pins. It matches electrical nets, allowing equivalent sockets and reversed passive leads. The separate Thévenin prediction includes the closed contact resistance and the current arm values. **Lift R5** removes the branch; the preset buttons can refit it only if d15 and g15 are available and still connected to A0 and A1 respectively.
+
+S1 changes the network directly, even when the processor is paused. **Log bridge** and the one-page result use the observation tick. The [example trace](../evidence/bridge-balance.json) has six successive changes at tick 16,000 and only one earlier ADC hold. The Python cell uses the starter wiring, checks the arm currents and derives the Thévenin line from two different loaded states with S1 closed. At balance, `0 V / 0 A` cannot identify a resistance.
+
 ## GPIO output resistance
 
 [Lab 19](https://dmoliveira.github.io/CircuitBench/?lab=19) measures two signed drops in the same held scope state. The original CH1 is `V(D8) − V(load)` across R1 and CH2 is `V(5V) − V(D8)`. With D8 driving high and the same current in both elements, `Rout = R1 × CH2 / CH1`. The [estimate](../packages/lessons/driver.ts) uses the actual resistance and voltages. It checks terminal order against the compiled nets, correcting the sign when exactly one pair is reversed. The marked leads, scope, notes and results retain the learner's polarity.
