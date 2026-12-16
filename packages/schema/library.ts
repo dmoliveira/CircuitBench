@@ -4,7 +4,7 @@ import { unpack, validateCircuit, validateProject, type Project } from './projec
 
 // The local document is a structured clone: adjacent revisions share parts,
 // unlike 500 compressed copies of the project. Shared files omit edit history.
-export type Work = Pick<Timeline, 'undo' | 'redo'> & { project: Project }
+export type Work = Pick<Timeline, 'undo' | 'redo'> & { project: Project; walkthrough?: boolean }
 export type Entry = {
   id: string
   name: string

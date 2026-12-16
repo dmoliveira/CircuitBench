@@ -3,6 +3,8 @@ import { ChevronDown, PanelLeftClose, Search, X } from 'lucide-react'
 import { catalogue, type Kind } from '../../packages/topology'
 import PartArt from './PartArt'
 import { ClipDiagram } from './Continuity'
+import { FirstKit } from './FirstBuild'
+import type { BuildPlan } from '../../packages/lessons/firstBuild'
 import { partTerms } from './partTerms'
 export type Choice = Kind | 'wire'
 const groups: { label: string; items: Choice[] }[] = [
@@ -18,11 +20,15 @@ const shortName: Partial<Record<Choice, string>> = {
   encoder: 'Encoder',
 }
 export default function Parts({
+  firstGuide,
+  plan,
   onPick,
   take,
   chosen,
   close,
 }: {
+  firstGuide: boolean
+  plan?: BuildPlan
   onPick: (id: Choice) => void
   take?: (kind: Kind, id: number, x: number, y: number, touch: boolean) => void
   chosen?: Choice
@@ -32,6 +38,8 @@ export default function Parts({
     [hidden, set] = useState<string[]>([])
   const origin = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const term = query.trim().toLowerCase()
+  const [all, reveal] = useState(false)
+  const kit = firstGuide && !all && !term
   const board =
     term.length >= 3 &&
     'breadboard bread board protoboard spring clip split rail continuity'.includes(term)
@@ -74,7 +82,12 @@ export default function Parts({
           </a>
         </section>
       )}
-      {groups.map(
+      {firstGuide && !term && all && (
+        <button className="allParts" aria-expanded="true" onClick={() => reveal(false)}>
+          Show lab kit <ChevronDown />
+        </button>
+      )}
+      {(kit ? [{ label: 'Lab 01 kit', items: groups[0].items.slice(0, 4) }] : groups).map(
         ({ label, items }) =>
           items.some(filter) && (
             <section key={label}>
@@ -122,6 +135,14 @@ export default function Parts({
               )}
             </section>
           ),
+      )}
+      {kit && (
+        <>
+          <button className="allParts" aria-expanded="false" onClick={() => reveal(true)}>
+            All components <ChevronDown />
+          </button>
+          <FirstKit plan={plan} />
+        </>
       )}
       {!board && !groups.some((g) => g.items.some(filter)) && <p>No matching components.</p>}
     </aside>

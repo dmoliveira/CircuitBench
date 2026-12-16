@@ -2,10 +2,42 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { observeButton, restartSteps } from '../packages/lessons/button'
 import { checkLamp } from '../packages/lessons/checkLamp'
+import { firstBuild } from '../packages/lessons/firstBuild'
 import { Lab } from '../packages/runtime'
+import { compile, component } from '../packages/topology'
 import { example } from '../packages/topology/examples'
 
 const hex = readFileSync('fixtures/firmware/ButtonLamp.hex', 'utf8')
+
+test('a partially assembled circuit with alternate sockets and a reversed resistor can pass both patterns', () => {
+  const c = example('empty')
+  c.parts.push({ ...component(c, 'resistor'), pins: ['d12', 'd6'] })
+  c.wires.push({ id: 'W1', pins: ['i25', 'GND'], colour: '#111111' })
+  // Neither the example anode socket nor the preferred ground pin is free.
+  for (let i = 0; i < 5; i++) {
+    const { next } = firstBuild(c, compile(c))
+    if (!next) throw Error(`Missing suggestion for piece ${i + 3}`)
+    const { kind, pins, colour } = next
+    if (kind === 'wire') c.wires.push({ id: `W${i + 2}`, pins, colour: colour! })
+    else c.parts.push({ ...component(c, kind), pins })
+  }
+  const result = checkLamp(c, hex)
+  if ('unavailable' in result) throw Error(result.unavailable)
+  expect(result.attempts.map((a) => a.issue)).toEqual([undefined, undefined])
+  expect(result.attempts[0].changes[0].amps).toBeCloseTo(3 / 1035, 10)
+})
+
+test('a wrong LED polarity, unrelated jumper or changed value stops automatic suggestions', () => {
+  const supply = example('open')
+  supply.wires.push({ id: 'W5', pins: ['5V', 'a14'], colour: '#cc3333' })
+  const resistance = example('open')
+  resistance.parts[0].value = 2200
+  for (const [id, c] of Object.entries({ LED1: example('reverse'), W5: supply, R1: resistance })) {
+    const plan = firstBuild(c, compile(c))
+    expect(plan.next).toBeUndefined()
+    expect(plan.conflict?.id).toBe(id)
+  }
+})
 
 test('only a measured light during contact counts, even when both edges arrive in one worker frame', () => {
   for (const key of ['button', 'open', 'reverse'] as const) {

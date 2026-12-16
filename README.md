@@ -21,10 +21,12 @@
 
 ## 💡 Your first minute
 
-1. [Open the prewired bench](https://dmoliveira.github.io/CircuitBench/?lab=1), click **Run** and hold **Space** or the black pushbutton.
+1. [Open the prewired bench](https://dmoliveira.github.io/CircuitBench/?lab=1), click **Run** and hold **SW1**, **Space** or the black pushbutton. On a phone, **Hold SW1** is just above the instruments.
 2. Watch D2 fall, then D8 rise. The red LED draws about **2.899 mA**. Release the button and check the serial monitor.
 3. Pause, select the upper dark ground lead **W2** and choose **Disconnect wire**. Resume and press again. D8 still goes high, but the LED current is **0 mA**. Where can the current return?
 4. Choose **Lab guide → Check my circuit**. Undo the edit and check again. The single and double press tests run your compiled sketch on copies of your wiring. Compare the delay and current for each press.
+
+🔧 **[Build it yourself in seven steps](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1).** Start with a bare breadboard. Gold markers point to each lead. Preview the sockets by name, fit the resistor, LED and pushbutton, then connect four jumpers. [Check your work](docs/teaching.md#build-the-button-lamp) against the prewired circuit. In Guided mode use **All components** or **More** for the full selection, or save **Explore** as your default in Lab settings.
 
 [![CircuitBench running the ButtonLamp firmware, with live D2 and D8 scope traces](docs/images/bench.webp)](https://dmoliveira.github.io/CircuitBench/)
 

@@ -24,6 +24,24 @@ Before class, check each device under [**Lab settings → Check files**](project
 * **[05 · Voltage divider](https://dmoliveira.github.io/CircuitBench/?lab=5).** Step once and select A0 in Live readings. **High impedance** describes the pin: it listens without driving the net. The resistors set a definite **2.500 V**. The digital level is **Unknown (X)** between the low and high thresholds. The ADC can still measure it. **Floating (Z)** means the model has no defined net voltage. Neither state means zero volts. **Power off** means there is no live sample.
 * **[10 · Time without delay](https://dmoliveira.github.io/CircuitBench/?lab=10).** Compare D8 with the LED current. Why is there no period after one step? Run for two simulated seconds, pause and choose **T**. Measure from one rising edge to the next, with a falling edge between them. The live period uses the observed edges in the visible window. Change the time per division and see when there is too little evidence.
 
+### Build the button lamp
+
+Ask students to predict which way D2 will change when SW1 closes. Run the [prewired circuit](https://dmoliveira.github.io/CircuitBench/?lab=1), hold **SW1** and release. Compare the live current with **Last light** in the guide. Then choose [**Build it yourself**](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1) to keep the reference in its own tab. Both benches use the same Uno sketch and share the Lab 01 notebook page.
+
+With power off, use **Place by name** for the three parts and **Wire by name** for the four jumpers. Check the lead preview before accepting each step. On narrow screens, **Build** sits beside the instruments. The guide follows Undo and Redo. If students start the board early, choose **Power off to build**.
+
+| Piece | Starter sockets | Question to ask |
+|---|---|---|
+| 1 kΩ resistor | `b6` → `b12` | Why can the resistor face either way? |
+| Red LED | `d12` → `d14` | Which leg shares a clip with `b12`? Put the anode (+) there. |
+| Pushbutton | `e22`, `f22`, `e25`, `f25` | Which two pairs are connected even before pressing? |
+| Output | `D8` → `a6` | Where does current enter the resistor? |
+| LED return | `GND` → `a14` | What happens to current if the cathode has no return? |
+| Input | `D2` → `g22` | What holds the open input high? |
+| Switch return | `GND2` → `g25` | Why does pressing the switch produce a low input? |
+
+The markers move to free neighbours if a hole on the same clip is taken. For example, start R1 at `d6`. The guide moves the LED to `a12` → `a14` and offers `b14` for the return. A different layout can still work. **All 7 pieces in place** describes the layout; **Steps observed** requires running it. **Check my circuit** tests the loaded application on this wiring. Expect **2/2** for both layouts, with D2 low, D8 at **4.928 V** and LED current **2.899 mA** during a sustained press.
+
 ### Find the metal inside a breadboard
 
 In [02 · Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) choose **Guided**. Ask for a prediction before each comparison. The named pairs move both probes and bring the whole strip into view. On a phone the pairs sit beside the meter or just below it.
@@ -84,7 +102,7 @@ At **100 ms from reset**, SW1 conducts about 166.67 µA and D2 falls. D8 rises *
 
 Use **Lab guide → Check my circuit** in [01 · Button & LED](https://dmoliveira.github.io/CircuitBench/?lab=1) or **Diagnostics → Check repair** in [04 · Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4). During a mystery, first choose a diagnosis. You can also start on the [blank bench](https://dmoliveira.github.io/CircuitBench/?lab=2) and add a pushbutton, an LED and resistors. Use D2 for the active-low input and D8 for the output. The check uses the loaded Uno application even when the bench is off. Save source edits by compiling or importing the matching application HEX before checking.
 
-**What counts as evidence?** Run lab 01 and hold **Space** or **Hold button**. After release, the live current returns to zero. The guide keeps the simulated press duration and the recorded on-state: D2 low, D8 high, LED1 **2.899 mA**. A tap too short for the sketch to respond can count as a press without counting as light. **Steps observed** tracks this run; **Completed earlier** preserves the distinction after a reset or wiring edit. **This version** reports the separate functional test. Rewiring, Undo, Redo, changing a part value or changing the sketch requires a fresh check.
+**What counts as evidence?** Run lab 01 and hold **Space** or **Hold SW1**. After release, the live current returns to zero. The guide keeps the simulated press duration and the recorded on-state: D2 low, D8 high, LED1 **2.899 mA**. A tap too short for the sketch to respond can count as a press without counting as light. **Steps observed** tracks this run; **Completed earlier** preserves the distinction after a reset or wiring edit. **This version** reports the separate functional test. Rewiring, Undo, Redo, changing a part value or changing the sketch requires a fresh check.
 
 **Try the same press without W2.** The output now reaches **5.000 V**, but LED1 carries **0.000 mA**. On release the instantaneous warning can clear while the return still floats. **Needs repair** identifies the failed condition; **Skipped** means that event never ran. Choose **Locate LED1 cathode on bench** to see the probes. Ask the class for a repair before opening **Show repair hint**. CircuitBench only suggests a jumper or a lead reversal after verifying that edit against both patterns on a copy. **Wire by name** fills the sockets; **Connect** makes the edit.
 

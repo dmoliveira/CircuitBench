@@ -66,6 +66,7 @@ type Props = {
   moving: string
   selected: string
   probes?: string[]
+  goals?: string[]
   stripFor?: string
   pending: string
   kind?: Kind
@@ -100,6 +101,85 @@ const distance = (a: Point2, b: Point2) => Math.hypot(a.x - b.x, a.y - b.y)
 function partView(p: Part, holes: Pose['holes'], view: Projection) {
   const ends = p.pins.map((id) => view.xy(position(holes[id])))
   return { p, view, ...view.xy(centre(p, holes)), ends }
+}
+
+// Point at the same projected holes in either renderer. If the view is too
+// tight for every label, leave the markers and the names in the instruction.
+function BuildTargets({
+  pins,
+  t,
+  projection,
+  w,
+  h,
+  camera,
+}: {
+  pins: string[]
+  t: Topology
+  projection: Projection
+  w: number
+  h: number
+  camera: Camera
+}) {
+  const r = Math.max(3, projection.scale)
+  const points = pins.map((id, i) => {
+    const { x, y } = projection.xy(position(t.holes[id]))
+    const above = id !== 'GND2' && !/^[f-j]/.test(id)
+    const dx = i < pins.length / 2 ? -23 : 23
+    const dy = (above ? -1 : 1) * Math.max(34, 11 * projection.scale)
+    return { id, x, y, labelX: x + dx, labelY: y + dy }
+  })
+  const labels =
+    camera.turn === 0 &&
+    camera.tilt <= 10 &&
+    points.every(
+      ({ x, y, labelX, labelY }, i) =>
+        x > r &&
+        x < w - r &&
+        y > r &&
+        y < h - r &&
+        labelX >= 25 &&
+        labelX <= w - 25 &&
+        labelY > 73 &&
+        labelY < h - (w <= 560 ? 117 : 80) &&
+        !points
+          .slice(0, i)
+          .some((p) => Math.abs(p.labelX - labelX) < 46 && Math.abs(p.labelY - labelY) < 24),
+    )
+  return (
+    <g pointerEvents="none" aria-hidden="true">
+      {points.map(({ id, x, y, labelX, labelY }) => (
+        <g key={id} data-target-pin={id}>
+          {labels && (
+            <>
+              <path d={`M${x} ${y} L${labelX} ${labelY}`} stroke="#503610" strokeWidth="3" />
+              <path d={`M${x} ${y} L${labelX} ${labelY}`} stroke="#ffbf51" strokeWidth="1.5" />
+              <rect
+                x={labelX - 21}
+                y={labelY - 10}
+                width="42"
+                height="20"
+                rx="5"
+                fill="#332712"
+                stroke="#ffbf51"
+              />
+              <text
+                x={labelX}
+                y={labelY + 4}
+                fill="#ffda91"
+                fontFamily="var(--mono)"
+                fontSize="12"
+                textAnchor="middle"
+              >
+                {id}
+              </text>
+            </>
+          )}
+          <circle cx={x} cy={y} r={r + 1} fill="#ffbd41" stroke="#573309" strokeWidth="1.5" />
+          <circle cx={x} cy={y} r={r * 0.58} fill="#352913" />
+        </g>
+      ))}
+    </g>
+  )
 }
 
 export default function Bench(props: Props) {
@@ -866,6 +946,9 @@ export default function Bench(props: Props) {
               pointerEvents="none"
             />
           ))}
+        {props.goals && !drag && selectMode && (
+          <BuildTargets pins={props.goals} {...{ t, projection, w, h, camera }} />
+        )}
         {!drag &&
           props.probes?.map((id, i) => {
             const pin = pose.holes[id]

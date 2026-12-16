@@ -45,7 +45,8 @@ export const lessons: Lesson[] = [
     name: 'Button & LED',
     level: 'Beginner',
     question: 'Can you make the LED follow the button?',
-    test: 'Hold the pushbutton. Compare D2, D8 and the LED current, then release it.',
+    predict: 'Will pressing the switch pull D2 up to 5 V or down to ground?',
+    test: 'Choose Run. Hold SW1 on the board, use the Hold control or press Space. Compare D2, D8 and the LED current, then release. In the Lab guide, compare the last light reading with the live current.',
     why: 'The input is active low: the internal pull-up holds D2 high until the closed button connects it to ground. The sketch then drives D8 high.',
     change:
       'Choose Check my circuit in the Lab guide. Disconnect W2 and repeat. Can the D8 timing stay the same while the LED goes dark? Undo and check again.',

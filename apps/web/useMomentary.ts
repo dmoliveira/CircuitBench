@@ -23,7 +23,13 @@ export function useMomentary(set: (id: string, value: number) => void) {
     for (const source of held.current.keys()) release(source)
   })
   const keyup = useEffectEvent((event: KeyboardEvent) => {
-    if (event.code === 'Space') release('Space')
+    // A focused transport button can still receive a native click on keyup,
+    // particularly after touch. Consume both halves of a bench shortcut, but
+    // leave Space alone when it belongs to the editor or another control.
+    if (event.code === 'Space' && held.current.has('Space')) {
+      event.preventDefault()
+      release('Space')
+    }
     if (event.key === 'Enter') release('Enter')
   })
   useEffect(() => {

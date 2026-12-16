@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   Binary,
@@ -65,6 +65,7 @@ const tabs = [
   ['Debounce', Waves],
   ['Greenhouse dashboard', Sprout],
 ] as const
+export const buildTab = tabs.length
 const Serial = panel(tabs[1][0], () => import('./Serial'))
 const Meter = panel(tabs[3][0], () => import('./Meter'))
 const Adc = panel(tabs[5][0], () => import('./Adc'))
@@ -76,6 +77,9 @@ const Debounce = panel(tabs[10][0], () => import('./Debounce'))
 const Greenhouse = panel(tabs[11][0], () => import('./Greenhouse'))
 
 type Props = {
+  firstGuide: boolean
+  quickHold?: ReactNode
+  quickBuild?: ReactNode
   f: Frame
   starting: boolean
   stale: boolean
@@ -109,6 +113,9 @@ type Props = {
 }
 
 export function Instruments({
+  firstGuide,
+  quickHold,
+  quickBuild,
   f,
   starting,
   stale,
@@ -154,8 +161,8 @@ export function Instruments({
   const [defaults] = useState(
     () =>
       preset?.probes ?? [
-        [analogue ? 'A0' : !t.used.size ? '5V' : profile.input, 'GND'],
-        [analogue ? '5V' : !t.used.size ? '3V3' : profile.output, 'GND'],
+        [analogue ? 'A0' : !t.used.size && !lampLesson ? '5V' : profile.input, 'GND'],
+        [analogue ? '5V' : !t.used.size && !lampLesson ? '3V3' : profile.output, 'GND'],
       ],
   )
   // Only suggestions follow components. Setting either terminal explicitly
@@ -435,6 +442,7 @@ export function Instruments({
     setLogged((n) => n + 1)
   }
   const tabStrip = useRef<HTMLDivElement>(null)
+  const [allTools, revealAll] = useState(false)
   useEffect(() => {
     // Keep the active instrument visible on narrow touch displays, including
     // when a lesson opens the rightmost tab or a decoder jumps back to Logic.
@@ -452,12 +460,23 @@ export function Instruments({
     observer.observe(active)
     reveal()
     return () => observer.disconnect()
-  }, [tab, loggable, groups.length])
+  }, [tab, loggable, groups.length, allTools, firstGuide])
   return (
     <section className="tray">
       <div className="trayNav">
+        {quickHold && <div className="lampBar">{quickHold}</div>}
         <div className="trayTabs" ref={tabStrip}>
+          {quickBuild && (
+            <button
+              className={`buildTab${tab === buildTab ? ' active' : ''}`}
+              aria-pressed={tab === buildTab}
+              onClick={() => show(buildTab)}
+            >
+              Build
+            </button>
+          )}
           {tabs.map(([name, Icon], i) =>
+            (firstGuide && !allTools && i !== tab && (i === 2 || i >= 5)) ||
             (i >= 5 && i <= 7 && c.board !== 'uno') ||
             (i === 9 && !interruptReplays) ||
             (i === 10 && !contacts) ||
@@ -475,6 +494,16 @@ export function Instruments({
                 {i === 4 && groups.length > 0 && <em>{groups.length}</em>}
               </button>
             ),
+          )}
+          {firstGuide && (
+            <button
+              className="moreTools"
+              aria-label={allTools ? 'Show lesson instruments' : 'Show all instruments'}
+              aria-expanded={allTools}
+              onClick={() => revealAll(!allTools)}
+            >
+              {allTools ? 'Less' : 'More'}
+            </button>
           )}
         </div>
         <div className="trayTools">
@@ -533,6 +562,7 @@ export function Instruments({
       </div>
       {tab >= 0 && (
         <div className="trayBody">
+          {tab === buildTab && quickBuild}
           {(tab === 0 || digital) && (
             <div className="scope">
               <div

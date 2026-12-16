@@ -7,14 +7,14 @@ import { projectProgram, type Program } from './firmware'
 
 export type Recording = Pick<Project, 'end' | 'events'> & { initial: Circuit }
 
-export async function prepare({ project: p, undo, redo }: Work, entry?: Entry) {
+export async function prepare({ project: p, undo, redo, walkthrough }: Work, entry?: Entry) {
   const program = await projectProgram(p)
   const settings = Object.fromEntries(p.events.map((e) => [e.id, e.value]))
   const timeline = withSettings({ current: p.circuit, undo, redo }, settings)
   const recording: Recording | undefined = p.end
     ? { end: p.end, events: p.events, initial: p.circuit }
     : undefined
-  return { entry, project: p, program, recording, timeline }
+  return { entry, project: p, program, recording, timeline, walkthrough: walkthrough === true }
 }
 export type Opened = Awaited<ReturnType<typeof prepare>>
 

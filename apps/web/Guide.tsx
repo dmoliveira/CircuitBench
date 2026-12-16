@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   BookOpen,
   Check,
@@ -6,7 +6,6 @@ import {
   FlaskConical,
   Lightbulb,
   ListChecks,
-  MousePointerClick,
   PanelRightClose,
   RotateCw,
   SlidersHorizontal,
@@ -24,6 +23,10 @@ import type { ButtonSteps } from '../../packages/lessons/button'
 import PartArt from './PartArt'
 import { PartValue } from './PartValue'
 import { ClipDiagram, Continuity, type ContinuityTools } from './Continuity'
+import { Hold, type PressButton } from './Hold'
+import { LampPath } from './LampPath'
+import { BuildInstruction, BuildLink } from './FirstBuild'
+import type { BuildPlan, BuildStep } from '../../packages/lessons/firstBuild'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
@@ -49,7 +52,12 @@ type Props = {
   tab: (v: boolean) => void
   open: () => void
   close: () => void
-  press: (id: string, on: boolean, source: 'guide' | 'Enter') => void
+  press: PressButton
+  firstGuide: boolean
+  plan?: BuildPlan
+  powered: boolean
+  powerOff: () => void
+  build: (step: BuildStep) => void
   steps: ButtonSteps
   lastCheck?: CheckSummary
   running: boolean
@@ -77,44 +85,6 @@ function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) 
     </button>
   )
 }
-function Hold({
-  id,
-  press,
-  running,
-  down,
-}: Pick<Props, 'press' | 'running'> & { id: string; down: boolean }) {
-  const release = () => press(id, false, 'guide')
-  useEffect(
-    () => () => {
-      release()
-      press(id, false, 'Enter')
-    },
-    [id],
-  )
-  return (
-    <button
-      className={'hold ' + (down ? 'down' : '')}
-      disabled={!running}
-      aria-pressed={down}
-      onPointerDown={(e) => {
-        if (!e.isPrimary || e.button !== 0) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        press(id, true, 'guide')
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.repeat) press(id, true, 'Enter')
-      }}
-      onBlur={() => press(id, false, 'Enter')}
-    >
-      <MousePointerClick />
-      Hold button<kbd>Space</kbd>
-    </button>
-  )
-}
-
 export default function Guide(props: Props) {
   const { lesson: l, num, inspect, tab, open, close, press, f, running, c, advanced, lastCheck } = props
   const [hint, H] = useState(false)
@@ -144,12 +114,14 @@ export default function Guide(props: Props) {
       ]
     : first
       ? [
-          ['Run the simulation', 'Power up the board with Run.'],
+          ['Run the simulation', 'Choose Run above the board.'],
           [
             'Press the button',
-            button ? `Hold ${button.id} or the space bar.` : 'Fit a pushbutton to continue.',
+            button
+              ? `Hold ${button.id} or press Space. Watch ${profile.input}.`
+              : 'Fit a pushbutton to continue.',
           ],
-          ['Watch the LED', `Look for current when ${profile.output} goes high.`],
+          ['Watch the LED', `Does current flow when ${profile.output} goes high?`],
         ]
       : [
           ['Predict', l.predict ?? 'What will the instrument show?'],
@@ -157,6 +129,18 @@ export default function Guide(props: Props) {
           ['Modify', l.change],
         ]
   const fault = !mystery && f.reading.diagnostics[0]
+  const building = !!props.plan?.next
+  const check = props.checkCircuit && (
+    <>
+      <button className="action checkCircuit" onClick={props.checkCircuit}>
+        <FlaskConical /> Check my circuit
+        <ChevronRight />
+      </button>
+      <p className="versionCheck" role="status">
+        This version · {lastCheck ? checkStatus(lastCheck) : 'Not checked'}
+      </p>
+    </>
+  )
   return (
     <aside className="guide pane">
       <div className="panelTabs">
@@ -175,7 +159,7 @@ export default function Guide(props: Props) {
       {inspect ? (
         <Inspector {...props} />
       ) : (
-        <div className="guideBody">
+        <div className={'guideBody' + (props.firstGuide ? ' lampIntro' : '')}>
           <button className="paper" onClick={open} title="Open lesson in notebook">
             <div className="paperMeta">
               LAB {String(num + 1).padStart(2, '0')} <i /> {l.level}
@@ -183,6 +167,8 @@ export default function Guide(props: Props) {
             <h2>{l.question}</h2>
             {props.continuity ? (
               <ClipDiagram active={props.continuity.active} />
+            ) : props.firstGuide ? (
+              <LampPath c={c} t={props.t} f={f} />
             ) : (
               <div className="doodle">
                 <PartArt
@@ -224,6 +210,15 @@ export default function Guide(props: Props) {
             )}
           </button>
           {props.continuity && <Continuity t={props.t} tools={props.continuity} />}
+          {props.plan && (
+            <BuildInstruction
+              plan={props.plan}
+              powered={props.powered}
+              powerOff={props.powerOff}
+              place={props.build}
+              select={props.select}
+            />
+          )}
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
           {l.key === 'greenhouse' && (
             <button className="kv" onClick={open} title="Open greenhouse replay challenge">
@@ -306,8 +301,14 @@ export default function Guide(props: Props) {
               <strong>{mix(lamp, f.reading).name}</strong>
             </button>
           )}
-          {first && button && !trial && (
-            <Hold id={button.id} press={press} running={running} down={!!f.inputs[button.id]} />
+          {first && button && !trial && (!building || props.powered) && (
+            <Hold
+              id={button.id}
+              press={press}
+              running={running}
+              f={f}
+              lamp={props.firstGuide ? c : undefined}
+            />
           )}
           {first && (attempt || (earlier && !light)) && (
             <div className="pressEvidence" role="status">
@@ -345,23 +346,14 @@ export default function Guide(props: Props) {
               )}
             </div>
           )}
-          {props.checkCircuit && (
-            <>
-              <button className="action checkCircuit" onClick={props.checkCircuit}>
-                <FlaskConical /> Check my circuit
-                <ChevronRight />
-              </button>
-              <p className="versionCheck" role="status">
-                This version · {lastCheck ? checkStatus(lastCheck) : 'Not checked'}
-              </p>
-            </>
-          )}
-          {!props.continuity && (
+          {!props.firstGuide && check}
+          {!props.continuity && (!building || props.powered) && (
             <div className="stepsLabel">
               {first ? 'Steps observed' : 'Lab steps'} {first && <span>{progress} / 3</span>}
             </div>
           )}
           {!props.continuity &&
+            !building &&
             steps.map(([title, sub], i) => (
               <div
                 key={title}
@@ -370,14 +362,14 @@ export default function Guide(props: Props) {
                 <span>{first && i < progress ? <Check /> : i + 1}</span>
                 <div>
                   <b>{title}</b>
-                  <p>{sub}</p>
+                  {(!props.firstGuide || i === progress) && <p>{sub}</p>}
                 </div>
               </div>
             ))}
-          {!first && button && !trial && (
-            <Hold id={button.id} press={press} running={running} down={!!f.inputs[button.id]} />
-          )}
+          {!first && button && !trial && <Hold id={button.id} press={press} running={running} f={f} />}
           {fault && <Warning item={fault} open={props.investigate} />}
+          {props.firstGuide && (!building || (button && lamp)) && check}
+          {props.firstGuide && !props.plan && <BuildLink />}
           {mystery && (
             <button className="action" onClick={() => props.investigate('')}>
               <Lightbulb /> Diagnose LED1
@@ -387,24 +379,26 @@ export default function Guide(props: Props) {
             <p className="why">{l.why}</p>
           )}
           {first && hint && <p className="why">{l.change}</p>}
-          <div className="hintLinks">
-            {(first || !advanced || mystery) && (
-              <button onClick={() => H(!hint)} aria-expanded={hint}>
-                <Lightbulb />
-                {first
-                  ? hint
-                    ? 'Hide challenge'
-                    : 'Try a challenge'
-                  : hint
-                    ? 'Hide explanation'
-                    : 'Explain the result'}
+          {!building && (
+            <div className="hintLinks">
+              {(first || !advanced || mystery) && (
+                <button onClick={() => H(!hint)} aria-expanded={hint}>
+                  <Lightbulb />
+                  {first
+                    ? hint
+                      ? 'Hide challenge'
+                      : 'Try a challenge'
+                    : hint
+                      ? 'Hide explanation'
+                      : 'Explain the result'}
+                </button>
+              )}
+              <button title="Next lesson" onClick={props.changeLab}>
+                Next
+                <ChevronRight />
               </button>
-            )}
-            <button title="Next lesson" onClick={props.changeLab}>
-              Next
-              <ChevronRight />
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       )}
     </aside>

@@ -9,6 +9,8 @@
 
 The library uses IndexedDB on the current site. It retains 12 recent automatic drafts. Named snapshots are kept separately until removed or browser storage is cleared. Editing a snapshot starts a new draft. If two tabs edit the same revision, the second writer gets a separate draft. The browser can deny storage, evict site data or erase private sessions. Use **Export .cbench** for a copy you control. Offline application assets are a separate cache.
 
+In [Build it yourself](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1), the next step comes from the actual parts, lead positions and free sockets. Browser drafts and snapshots remember that you opened the walkthrough. In **Guided** mode it resumes when you reopen that copy. A portable `.cbench` carries the circuit and program; the walkthrough and edit history stay local.
+
 ### Prepare for an offline session
 
 On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab settings → Check files**. Wait for **Ready offline** before disconnecting. The check reads the local copies of the lessons, simulator, source sketches, compiled applications, illustrations and workbook. If any are missing or damaged, reconnect and choose **Restore files**. This repairs the application files on this device. For your own work, use the project library or a `.cbench` backup.

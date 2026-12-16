@@ -95,6 +95,11 @@ export default function Notebook({
         </p>
         <h3>Build & measure</h3>
         <p>{lesson.test}</p>
+        {page === 0 && (
+          <a className="buildFromNotebook" href="?lab=1&build=1" target="_blank" rel="noopener">
+            Build from a blank board · 7 steps in a new tab ↗
+          </a>
+        )}
         {pack && (
           <section className="challenge" aria-label="Replay challenge">
             <h3>Replay challenge</h3>

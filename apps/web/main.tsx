@@ -63,6 +63,7 @@ import { lessons } from '../../packages/lessons'
 import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { CheckSummary, LampTrial } from '../../packages/lessons/lamp'
 import { observeButton, restartSteps, type ButtonSteps } from '../../packages/lessons/button'
+import { firstBuild, type BuildStep } from '../../packages/lessons/firstBuild'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import { parseHex } from '../../packages/board-uno/hex'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
@@ -71,7 +72,8 @@ import type { Sweep } from './Guide'
 import type { ContinuityTools } from './Continuity'
 import { Palette } from './Palette'
 import { setting } from './LiveControl'
-import { Instruments } from './Instruments'
+import { Instruments, buildTab } from './Instruments'
+import { BuildInstruction } from './FirstBuild'
 import type { ProbeAction } from './Diagnostics'
 import { followPart, initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
@@ -93,6 +95,7 @@ import { enableOffline, local } from './offline'
 import { OfflineFiles } from './OfflineFiles'
 import { useGraphics } from './useRenderer'
 import { useMomentary } from './useMomentary'
+import { Hold } from './Hold'
 import { useSimulation } from './useSimulation'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
@@ -176,6 +179,7 @@ const firstLab = Math.max(
   0,
   Math.min(lessons.length - 1, Math.floor(Number(initialUrl.searchParams.get('lab'))) - 1 || 0),
 )
+const manual = firstLab === 0 && initialUrl.searchParams.get('build') === '1'
 type Popup =
   | 'notebook'
   | 'check'
@@ -242,8 +246,11 @@ function Modal({
 function App({ initial, first, notice }: { initial?: Opened; first: Sketch; notice?: string }) {
   const [num, number] = useState(initial?.project.lesson ?? firstLab),
     [key, setKey] = useState<Example>(initial?.project.key ?? lessons[firstLab].key)
-  const [timeline, SetTimeline] = useState(() => initial?.timeline ?? begin(example(key)))
-  const [name, Name] = useState(initial?.project.name ?? examples[key])
+  const [walkthrough, setWalkthrough] = useState(initial?.walkthrough ?? manual)
+  const [timeline, SetTimeline] = useState(
+    () => initial?.timeline ?? begin(example(manual ? 'empty' : key)),
+  )
+  const [name, Name] = useState(initial?.project.name ?? (manual ? 'My button & LED' : examples[key]))
   const [slot, Slot] = useState(() => session(initial))
   const { current: c, undo, redo } = timeline
   const t = useMemo(() => compile(c), [c])
@@ -263,8 +270,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [focus, focusMeter] = useState<string[]>(),
     [view, View] = useState('Bench'),
     [tool, Tool] = useState<Tool>('select')
-  const [level, Level] = useState(savedLevel)
+  const [level, Level] = useState(() => (manual && !initial ? 'Guided' : savedLevel()))
   const hiddenMetal = level === 'Guided' && key === 'empty' && lessons[num].key === 'empty'
+  const firstGuide = level === 'Guided' && key === 'button' && num === 0 && c.board === 'uno'
+  const plan = useMemo(
+    () => (firstGuide && walkthrough ? firstBuild(c, t) : undefined),
+    [c, t, firstGuide, walkthrough],
+  )
   const [side, Side] = useState(!narrow()),
     [right, Right] = useState(!narrow() && level !== 'Explore'),
     [inspect, Inspect] = useState(level !== 'Guided')
@@ -291,13 +303,17 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [colour, Colour] = useState('#ffac24'),
     [bends, Bends] = useState<number[][]>([])
   const [hover, Hover] = useState(''),
-    [tab, Tab] = useState(lessonTab(key, c.board)),
+    [chosenTab, Tab] = useState(walkthrough ? buildTab : lessonTab(key, c.board)),
     [issue, chooseIssue] = useState(''),
     [big, Big] = useState(false),
     [meter, setMeter] = useState(() =>
       initialMeter(c, lessons[num].key === lessonKey(key) ? lessons[num].meter : undefined),
     ),
     [tip, setTip] = useState<Tip>('positive')
+  // When the guide would cover the bench, keep the next wiring step below it.
+  // Completing the layout restores the scope with its original channel choices.
+  const compactPlan = !right && view === 'Bench' && (plan?.next || plan?.conflict) ? plan : undefined
+  const tab = chosenTab === buildTab && !compactPlan ? 0 : chosenTab
   const paths = useMemo(() => meterPaths(c, t), [c, t])
   function move(next: typeof home) {
     focusMeter(undefined)
@@ -706,9 +722,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         recording: capture,
         entry: undefined,
         unsaved,
+        walkthrough,
       })
     }
     reset()
+    setWalkthrough(!!opened?.walkthrough)
     showHelp(false)
     keepDraft(undefined)
     updateSteps({ events: 0 })
@@ -726,14 +744,18 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     setMeter(initialMeter(next, lessons[i]?.key === lessonKey(k) ? lessons[i].meter : undefined))
     move(frameView(next))
     View('Bench')
-    Tab(lessonTab(k, next.board))
+    Tab(opened?.walkthrough ? buildTab : lessonTab(k, next.board))
     Bounce(k === 'bounce' || k === 'debounce')
     changeChatter(false)
     if (narrow()) {
       Side(false)
       Right(false)
     }
-    window.history.replaceState(null, '', `?lab=${Math.max(0, i) + 1}`)
+    window.history.replaceState(
+      null,
+      '',
+      `?lab=${Math.max(0, i) + 1}${opened?.walkthrough ? '&build=1' : ''}`,
+    )
   }
   // Resolve both files before replacing the bench. Closing the progress
   // dialog invalidates a late response, even if a new request has started.
@@ -846,6 +868,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     return {
       undo: saved.undo,
       redo: saved.redo,
+      walkthrough,
       project: {
         schema: 2,
         name: title,
@@ -984,7 +1007,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary,.continuity,.testOhms',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab',
           ))
       )
         return
@@ -1058,6 +1081,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   function wire([from, to]: [string, string]) {
     place('wire')
     byName(from, to)
+  }
+  function build(step: BuildStep) {
+    place(step.kind)
+    if (step.colour) Colour(step.colour)
+    byName(step.pins[0], step.kind === 'wire' ? step.pins[1] : '')
   }
   const powered = starting || !!f.cycle || running
   const continuity: ContinuityTools | undefined = hiddenMetal
@@ -1220,6 +1248,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       </header>
       {side && (
         <Parts
+          firstGuide={firstGuide}
+          plan={plan}
           chosen={tool === 'wire' ? 'wire' : kind}
           onPick={place}
           close={() => Side(false)}
@@ -1317,6 +1347,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               ref={bench}
               flat={flat}
               stripFor={popup === 'connect' ? lit : undefined}
+              goals={
+                !powered && !popup && (right ? !inspect : tab === buildTab) && tab !== 3
+                  ? plan?.next?.pins
+                  : undefined
+              }
               probes={tab === 3 && !kind && tool !== 'wire' ? meterTerminals(meter, paths) : undefined}
               {...{
                 c,
@@ -1463,6 +1498,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             press,
             steps,
             lastCheck,
+            firstGuide,
+            plan,
+            build,
+            powerOff,
+            powered,
             continuity,
             running,
             set,
@@ -1497,6 +1537,25 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
+        firstGuide={firstGuide}
+        quickBuild={
+          compactPlan && (
+            <BuildInstruction
+              plan={compactPlan}
+              powered={powered}
+              powerOff={powerOff}
+              place={build}
+              select={select}
+            />
+          )
+        }
+        quickHold={
+          firstGuide &&
+          !right &&
+          view === 'Bench' &&
+          (!compactPlan || (powered && tab !== buildTab)) &&
+          buttons[0] && <Hold id={buttons[0].id} press={press} running={running} f={f} lamp={c} />
+        }
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         starting={starting}
         stale={stale}
@@ -1517,8 +1576,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         show={(n) => {
           Tab(n)
           if (n !== 3 && tool === 'probe') mode('select')
-          if (n < 0) Big(false)
-          else if (innerHeight <= 600 && (n === 3 || n === 4)) Big(true)
+          if (n < 0 || n === buildTab) Big(false)
+          else if (innerHeight <= 600) Big(true)
         }}
         multimeter={{
           meter,
@@ -1920,7 +1979,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               Message('')
             }}
             submit={(start, end) => {
-              if (kind || tool === 'probe' ? socket(start) : connect(start, end)) close()
+              if (kind || tool === 'probe' ? socket(start) : connect(start, end)) {
+                close()
+                if (plan && tool !== 'probe') {
+                  select('')
+                  if (narrow() || !right) Tab(buildTab)
+                }
+              }
             }}
           />
         </Modal>

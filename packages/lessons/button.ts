@@ -20,6 +20,11 @@ export function restartSteps(previous: ButtonSteps, events = 0): ButtonSteps {
   return { events, earlier: previous.earlier || !!previous.light }
 }
 
+export function buttonLamp(c: Circuit) {
+  const lamps = c.parts.filter((p) => p.kind === 'led')
+  return lamps.length === 1 ? lamps[0] : lamps.find((p) => p.id === 'LED1')
+}
+
 // Observe the switch that the guide actually operates, not every part whose
 // name starts with SW or LED. Input times are applied CPU ticks, not key times.
 // The contact and firmware response can both fall between two display frames.
@@ -27,8 +32,7 @@ export function observeButton(previous: ButtonSteps, c: Circuit, f: Frame): Butt
   const button = c.parts.find((p) => p.kind === 'button')
   if (!button) return previous
   let { press, light } = previous
-  const lamps = c.parts.filter((p) => p.kind === 'led')
-  const led = lamps.length === 1 ? lamps[0] : lamps.find((p) => p.id === 'LED1')
+  const led = buttonLamp(c)
   const { input, output } = profiles[c.board]
   function observe(held: Press): Press {
     if (!led || (held.response && held.response === light)) return held

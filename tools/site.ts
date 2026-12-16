@@ -672,6 +672,7 @@ lessons.forEach((l, i) =>
   cells.push(
     md(
       `## ${index(i)} · ${l.name}\n\n**Predict:** ${l.question}${l.predict ? ' ' + l.predict : ''}\n\n**Build and measure:** [Launch the circuit](${site}?lab=${i + 1}). ${l.test}` +
+        (i === 0 ? `\n\n[Build from a blank board in seven steps](${site}?lab=1&build=1).` : '') +
         (l.classroom
           ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook)` +
             (l.classroom.zip && l.classroom.pdf
