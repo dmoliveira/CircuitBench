@@ -28,7 +28,7 @@
 
 🔧 **[Build it yourself in seven steps](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1).** Start with a bare breadboard. Gold markers point to each lead. Preview the sockets by name, fit the resistor, LED and pushbutton, then connect four jumpers. [Check your work](docs/teaching.md#build-the-button-lamp) against the prewired circuit. In Guided mode use **All components** or **More** for the full selection, or save **Explore** as your default in Lab settings.
 
-[![CircuitBench running the ButtonLamp firmware, with live D2 and D8 scope traces](docs/images/bench.webp)](https://dmoliveira.github.io/CircuitBench/)
+[![The guided Arduino Uno bench. SW1 pulls D2 low, D8 rises and LED1 draws 2.899 mA.](docs/images/button-lab.webp)](https://dmoliveira.github.io/CircuitBench/?lab=1)
 
 ## 🧪 Choose a starting point
 
@@ -49,6 +49,8 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 🔎 **First breadboard?** Open [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) in **Guided** mode. Compare **One clip**, **Centre gap** and **Split rail** with the power off. Bridge the break by name, then undo the jumper. [Read the meter and try a resistor](docs/teaching.md#find-the-metal-inside-a-breadboard) with `470 Ω`, `2k` or `2,2 kΩ`. Expand the colour bands to see how to read the value.
 
 **Lab settings → Learning mode** remembers your choice on this device when browser storage is available. **Explore** opens with the guide tucked away; **Advanced** exposes instruction stepping. All modes use the same circuit equations.
+
+**Using a classroom laptop or phone?** Try **Lab settings → Lightweight 2D bench**. You can switch views during a run and keep probing the same circuit. [See the phone walkthrough](docs/teaching.md#build-the-button-lamp) · [Compare download sizes](evidence/#cycle-27--graphics-and-instruments).
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
 
@@ -225,6 +227,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset.
 - **Go offline:** on [GitHub Pages](https://dmoliveira.github.io/CircuitBench/), stay connected for the first load. Choose **Lab settings → Check files** to verify the simulator, lessons, sketches and workbook on this device. **Restore files** downloads only missing or damaged files. Keep a separate `.cbench` copy of your circuit.
+- **Identify a build:** the version beside **GitHub** links to the exact commit running on your device. Include its seven-character code when sharing results.
 
 <details>
 <summary>🎬 Watch a switch move with its jumpers, then power the LED</summary>

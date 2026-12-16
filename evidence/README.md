@@ -492,6 +492,34 @@ node --import tsx tools/startup.mjs > build/startup.json
 CB_PREVIOUS=build/previous-dist npm run e2e -- offline.pw.ts --reporter=line
 ```
 
+## Cycle 27 · Graphics and instruments
+
+[Reproduce startup](../tools/startup.mjs) · [Renderer checks](../e2e/graphics.pw.ts) · [Instrument checks](../e2e/instruments.pw.ts) · [Switch views](../docs/projects.md#choose-the-graphics-and-check-the-installed-build)
+
+Use the Cycle 26 procedure, once normally and once with `node --import tsx tools/startup.mjs --2d`. Each new 390 × 844 touch profile loads either Lab 01 or Lab 29, steps 1 ms, opens the initial instrument and saves a trace. The two 2D profiles inherit only the graphics preference. The figures count gzip bytes for scripts, workers and sketch files. They exclude background offline installation.
+
+| Build | View | Lab 01 requests | Lab 01 bytes | Lab 29 requests | Lab 29 bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `811bd14` | 3D | 9 | 353,756 | 11 | 357,999 |
+| `6478d9a` | 3D | 10 | 340,788 | 16 | 350,405 |
+| `6478d9a` | 2D | 8 | 200,728 | 14 | 210,345 |
+
+Compared with the previous 3D build, the new 2D view used **43.26%** fewer gzip bytes in Lab 01 and **41.24%** fewer in Lab 29. The new 3D view saved **3.67%** and **2.12%** with more requests. All 29 offline trace digests matched in both views (614,470 bytes). The renderer checks switch views during a delayed download, compare paused trace bytes and projected targets, and sample both board surfaces after restoring a lost WebGL context.
+
+## Cycle 28 · Guided first build
+
+[Try the walkthrough](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1) · [Touch and offline checks](../e2e/firstBuild.pw.ts) · [Circuit checks](../tests/button.test.ts) · [Teaching notes](../docs/teaching.md#build-the-button-lamp)
+
+At 1440 × 900 with power off, Guided Lab 01 went from 12 visible component buttons to four and from nine instrument tabs to four plus **More**. Counting visible buttons, inputs and selects with their centres reachable gives 65 before and 55 after. The extra parts and instruments remain accessible through **All components**, search and **More**.
+
+In a local Chromium layout sweep, the Hold control was fully on screen and reachable at its centre in **10/36** cases on `0a4096f` and **36/36** on the guided layout. The same 18 lightweight viewports, from 320 × 568 to 1587 × 1126, were checked with power off and with the lamp lit. Both width overflows at 320 × 568 were resolved. A separate 92-observation sweep across the build found no hidden next-step buttons or markers overlapping the toolbars. These are geometry checks, not a student study.
+
+The offline test loads the prewired Uno, disconnects the network and opens the blank board. After placing three parts it reloads the tab and finishes all four wires. Both the loaded HEX fingerprint and the single- and double-press observations match the prewired circuit. On a touch page, a different first socket (`d6`) moves the suggested LED to `a12` → `a14` and the ground return to `b14`. Reopening a named snapshot after four edits resumes the correct step. The finished alternative draws **2.899 mA** at 1 kΩ and **1.474 mA** at 2 kΩ.
+
+Running the same startup benchmark on `7eae6e1` gave **210,143 / 219,763 gzip bytes** in 2D and **350,591 / 360,211** in 3D for Labs 01 / 29. The 2D transfers grew 2.00% / 1.90% since `219bc7d`, and were 40.06% / 38.99% smaller than the matching 3D transfers. All 29 offline trace hashes still matched `219bc7d` in both views (614,474 bytes).
+
+The [desktop](../docs/images/button-lab.webp) and [phone](../docs/images/button-build.webp) images are lossless screenshots of `7eae6e1`. Run `node tools/review.mjs` against the production preview on port 4197. It operates the switch using Space, then enters lightweight mode and places the first two parts. The exact timestamps vary with browser scheduling.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

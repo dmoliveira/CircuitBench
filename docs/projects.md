@@ -17,6 +17,12 @@ On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab se
 
 When opening another lesson, the bench checks its sketch and application against the release fingerprints before switching circuits. If the transfer fails, or you close **Opening project**, your current experiment stays open. After repairing the files, try the lesson again.
 
+### Choose the graphics and check the installed build
+
+Select **Lab settings → Lightweight 2D bench** for an interactive SVG view without WebGL. The choice is saved on this device when the browser permits it. Clear the checkbox to try 3D again. If WebGL is unavailable, the bench switches to 2D automatically. Both views use the same socket positions, camera controls and simulation. Switching graphics keeps the current time, wiring, undo history and readings.
+
+The footer beside **GitHub** shows the version and the first seven characters of the build commit, including when offline. Tap it when online to open the full commit. If two computers disagree, compare this code as well as the sketch fingerprints in **Code**. A tab already in use can still be running an earlier build.
+
 ### Run an edited sketch
 
 **Code** shows the loaded program and the editor text separately. Each short fingerprint is the first 12 characters of a SHA-256 digest. On Uno the HEX and the source are different files, so different fingerprints are expected. On C3 the interpreter reads the applied text itself. [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) starts with empty wiring and ButtonLamp firmware for a future D2 button and D8 LED. Leave the power off for continuity.

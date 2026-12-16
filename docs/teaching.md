@@ -30,6 +30,13 @@ Ask students to predict which way D2 will change when SW1 closes. Run the [prewi
 
 With power off, use **Place by name** for the three parts and **Wire by name** for the four jumpers. Check the lead preview before accepting each step. On narrow screens, **Build** sits beside the instruments. The guide follows Undo and Redo. If students start the board early, choose **Power off to build**.
 
+<details>
+<summary>Phone example · placing the switch across the centre gap</summary>
+
+<img width="320" src="images/button-build.webp" alt="Lab 01 on a phone in lightweight 2D mode. Gold markers show switch pins at e22, f22, e25 and f25, with the Place by name control below the breadboard."/>
+
+</details>
+
 | Piece | Starter sockets | Question to ask |
 |---|---|---|
 | 1 kΩ resistor | `b6` → `b12` | Why can the resistor face either way? |
@@ -41,6 +48,8 @@ With power off, use **Place by name** for the three parts and **Wire by name** f
 | Switch return | `GND2` → `g25` | Why does pressing the switch produce a low input? |
 
 The markers move to free neighbours if a hole on the same clip is taken. For example, start R1 at `d6`. The guide moves the LED to `a12` → `a14` and offers `b14` for the return. A different layout can still work. **All 7 pieces in place** describes the layout; **Steps observed** requires running it. **Check my circuit** tests the loaded application on this wiring. Expect **2/2** for both layouts, with D2 low, D8 at **4.928 V** and LED current **2.899 mA** during a sustained press.
+
+**Extend the build.** Double R1 to `2k` in the inspector and hold the switch again. Predict the new current before reading **1.474 mA**. Why isn't it exactly half? The model adds 25 Ω at the output and a 10 Ω LED slope. Compare `3 V / 1035 Ω` with `3 V / 2035 Ω`. The [Lab 01 notebook cell](CircuitBench.ipynb) calculates both.
 
 ### Find the metal inside a breadboard
 
