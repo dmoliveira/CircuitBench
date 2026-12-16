@@ -1,4 +1,5 @@
 import { enableOffline } from '../apps/web/offline'
+import { lessonFilter, words } from '../packages/lessons/search'
 
 const form = document.querySelector('form')!
 const search = form.querySelector<HTMLInputElement>('[name=q]')!
@@ -13,19 +14,6 @@ level.value = query.get('level') ?? ''
 if (!level.value) level.selectedIndex = 0
 replays.checked = query.has('replays')
 
-// Keep part names like CB-T together. Also index each side of "low-pass"
-// so that a search for "low pass" works. NFKD makes "I2C" match I²C.
-function words(text: string, indexing = false) {
-  const terms =
-    text
-      .normalize('NFKD')
-      .toLowerCase()
-      .match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) ?? []
-  return terms.flatMap((term) => {
-    if (!term.includes('-')) return [term]
-    return [term.replaceAll('-', ''), ...(indexing ? term.split('-') : [])]
-  })
-}
 const cards = Array.from(document.querySelectorAll('article'), (el) => ({
   el,
   mark: el.querySelector<HTMLElement>('small span')!,
@@ -40,8 +28,7 @@ const cards = Array.from(document.querySelectorAll('article'), (el) => ({
 }))
 
 function filter() {
-  const terms = words(search.value)
-  const lab = search.value.trim().match(/^(?:lab\s*)?(\d+)$/i)
+  const matches = lessonFilter(search.value)
   let count = 0
   let read = 0
   for (const [i, { el, mark, tokens }] of cards.entries()) {
@@ -50,11 +37,7 @@ function filter() {
       (!!level.value && el.dataset.level !== level.value) ||
       (replays.checked && !el.dataset.replays) ||
       (pending.checked && !mark.hidden) ||
-      (lab
-        ? Number(lab[1]) !== i + 1
-        : !terms.every((term) =>
-            /^\d+$/.test(term) ? tokens.includes(term) : tokens.some((word) => word.startsWith(term)),
-          ))
+      !matches(i, tokens)
     if (!el.hidden) count++
   }
   output.textContent = count

@@ -250,7 +250,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 
 ## 💾 Pick up where you left off
 
-The [workbench](https://dmoliveira.github.io/CircuitBench/) resumes your latest local project with the power off. The folder menu lists **12 recent autosaves** and your named snapshots. Direct lesson links open clean experiments.
+The [workbench](https://dmoliveira.github.io/CircuitBench/) resumes your latest local project with the power off. The folder shows **12 recent autosaves** and your named snapshots with their board and wiring preview. Search for a fresh example by lab number, notebook title or starter name. Try `04` to compare a broken return with a reversed LED.
 
 | Action | Keyboard | Result |
 | --- | --- | --- |
@@ -264,7 +264,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 **Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Fourteen sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. **Code → Source** downloads your `.ino`. Build it in Arduino IDE or CLI, then import the application `.hex` without a bootloader. While you edit, **Review** replaces **Run** and opens [instructions for your board](docs/projects.md#run-an-edited-sketch).
 
-**ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. Try changing `delay(1)` to `delay(250)` in **Code**, then **Apply teaching sketch** and run. The hosted interpreter checks a small set of GPIO, timing and print statements. Switch boards again to return to your Uno draft. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
+**ESP32-C3:** [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16) opens the editable teaching circuit directly. From an Uno bench, select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. Try changing `delay(1)` to `delay(250)` in **Code**, then **Apply teaching sketch** and run. The hosted interpreter checks a small set of GPIO, timing and print statements. Switch boards again to return to your Uno draft. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 
 **Measurement limits:** ideal regulated supplies, generic parts, finite GPIO resistance and simplified diode curves. The [reference report](evidence/) records a 9.159 mV maximum numerical error for one RC fixture, identical Uno serial bytes and a real difference in emulator timing. Treat unverified peripheral, damage, thermal and high-frequency behaviour as outside the model.
 

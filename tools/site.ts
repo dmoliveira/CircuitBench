@@ -233,7 +233,11 @@ else:
     print("Optional: export serial.csv in the Serial monitor and place it beside this notebook.")`,
   'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
   'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
-  'for supply in [5,3.3]: print(supply,(supply-2)*1000/1035,"mA")',
+  `# Predictions for the two simulated boards. Include the output and LED slopes.
+for voltage, resistance in [(5, 1000), (3.3, 1000), (3.3, 470)]:
+    ideal = (voltage - 2) / resistance
+    amps = (voltage - 2) / (resistance + 25 + 10)
+    print(f"{voltage} V · {resistance} Ω: ideal {ideal*1000:.3f} mA, model {amps*1000:.3f} mA, loaded pin {voltage - 25*amps:.3f} V")`,
   `# One resistor per die, common cathode. Driver 25 Ω, diode slope 10 Ω.
 for switches in range(8):
     currents = [1000*(5-knee)/1035 if switches & (1<<i) else 0

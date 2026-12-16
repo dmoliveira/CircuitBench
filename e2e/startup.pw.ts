@@ -80,7 +80,7 @@ test('power off cancels a queued boot and retry runs only the newly selected pro
   await p.getByTitle('Reset and power off').click()
   await expect(p.locator('.power')).toHaveText('Power off')
   await p.getByTitle('Projects and examples').click()
-  await p.getByRole('button', { name: 'First light', exact: true }).click()
+  await p.getByRole('button', { name: '03 First light', exact: true }).click()
   await expect(p.locator('.footCode')).toHaveText('ButtonLamp.hex')
   const next = p.waitForRequest('**/worker-*.js')
   await run(p).click()

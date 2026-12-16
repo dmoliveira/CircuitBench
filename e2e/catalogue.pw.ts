@@ -14,6 +14,10 @@ test.describe('lesson discovery', () => {
     await expect(cards.getByRole('heading')).toHaveText('I²C thermometer')
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
     await context.setOffline(true)
+    await page.getByLabel('Search lessons').fill('reversed LED')
+    await expect(cards.getByRole('heading')).toHaveText('Find the fault')
+    await page.getByLabel('Search lessons').fill('analogue dial')
+    await expect(cards.getByRole('heading')).toHaveText('Analogue input')
     await page.getByLabel('Search lessons').fill('7-segment')
     await expect(cards.getByRole('heading')).toHaveText([
       'Seven-segment display',

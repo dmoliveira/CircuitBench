@@ -43,7 +43,7 @@ test.describe('on-demand lesson files', () => {
     const baseline = await trace()
     const open = async () => {
       await projects(p)
-      await p.getByRole('button', { name: 'Voltage divider', exact: true }).click()
+      await p.getByRole('button', { name: '05 Voltage divider', exact: true }).click()
     }
     const hex = '**/ReadA0-*.hex'
     // A complete but unrelated application must fail even though the HTTP

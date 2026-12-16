@@ -1,4 +1,5 @@
-import { type Example } from '../topology/examples'
+import type { Board } from '../topology'
+import type { Example } from '../topology/examples'
 import {
   type Classroom,
   busyClass,
@@ -7,8 +8,11 @@ import {
   greenhouseClass,
   lampClass,
 } from './classroom'
+export const labNumber = (i: number) => String(i + 1).padStart(2, '0')
 export type Lesson = {
   key: Example
+  alternatives?: Example[]
+  board?: Board
   name: string
   hardware?: string
   level: 'Beginner' | 'Intermediate' | 'Advanced'
@@ -84,6 +88,7 @@ export const lessons: Lesson[] = [
   },
   {
     key: 'open',
+    alternatives: ['reverse'],
     name: 'Find the fault',
     classroom: lampClass,
     figure: {
@@ -256,13 +261,16 @@ export const lessons: Lesson[] = [
   {
     key: 'button',
     name: 'Board migration',
-    hardware: 'Uno R3 → ESP32-C3',
+    board: 'c3',
+    hardware: 'ESP32-C3 · Teaching',
     level: 'Advanced',
     question: 'What changes at 3.3 volts?',
-    test: 'Record a clean Uno press, then choose ESP32-C3 from the board selector. Review the new pin roles and repeat.',
-    why: 'The C3 teaching interpreter uses IO5 and IO4. The lower high level reduces forward current. This demonstrates a concept, not native GPIO timing.',
+    predict:
+      'The Uno example draws 2.899 mA with a 1 kΩ resistor and a 2 V LED. Will the same parts draw more or less current at 3.3 V?',
+    test: 'This opens a fresh ESP32-C3 teaching circuit. Run and hold SW1 or Space. Watch IO5 fall and IO4 rise. Compare the LED current with the Uno example, then release.',
+    why: 'IO5 replaces D2 and IO4 replaces D8. With the same LED and resistor, less voltage remains to drive current at 3.3 V. The model includes 25 Ω at the output and a 10 Ω LED slope. It models event order, not native C3 timing.',
     change:
-      'Calculate the resistance needed to restore the old LED current. Compare with the measured teaching result.',
+      'Try R1 = 470 Ω in the simulator. Does the lamp now match the Uno example? Compare your measurement with (3.3 − 2) / (470 + 25 + 10) A.',
   },
   {
     key: 'mixer',

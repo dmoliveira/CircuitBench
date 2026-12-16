@@ -83,7 +83,7 @@ test('the alternate reversed starter opens Lab 04 and the hint follows the actua
 }) => {
   await p.goto('./?lab=1')
   await p.getByTitle('Projects and examples').click()
-  await button(p, 'Reversed LED').click()
+  await button(p, '04 Find the fault Reversed LED').click()
   await expect(p.locator('.paperMeta')).toContainText('LAB 04')
   await button(p, 'Check my circuit').click()
   await expect(dialog(p)).toContainText('Reverse bias')

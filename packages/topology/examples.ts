@@ -1,4 +1,4 @@
-import { buttonCircuit, type Circuit, type Kind, type Part, type Wire } from '.'
+import { buttonCircuit, profiles, type Board, type Circuit, type Kind, type Part, type Wire } from '.'
 
 export const examples = {
   button: 'Button & LED',
@@ -55,7 +55,19 @@ export function displayCommon(anode: boolean): Wire {
         ],
   }
 }
-export function example(key: Example): Circuit {
+export function example(key: Example, board: Board = 'uno'): Circuit {
+  // Only the fresh button starter has a C3 counterpart. Never reinterpret a
+  // saved circuit, the user's wiring or another Uno peripheral on this board.
+  if (board === 'c3') {
+    if (key !== 'button') throw Error('No C3 starter for this circuit')
+    const c = structuredClone(buttonCircuit)
+    c.board = board
+    for (const wire of c.wires) {
+      if (wire.pins[0] === profiles.uno.input) wire.pins[0] = profiles.c3.input
+      if (wire.pins[0] === profiles.uno.output) wire.pins[0] = profiles.c3.output
+    }
+    return c
+  }
   if (key === 'sample') return example('rc')
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>

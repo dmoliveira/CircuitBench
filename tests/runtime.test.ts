@@ -211,16 +211,23 @@ test('F01: real Uno, two schedules, live break and restoration without CPU reset
     expect(text(lab)).toBe('READY\r\nUP\r\nDOWN\r\nUP\r\n')
   }
 })
-test('teaching C3: source controls pads, pull-up and current at 3.3 V', () => {
-  const c = example('button')
-  c.board = 'c3'
-  c.wires[0].pins[0] = 'IO4'
-  c.wires[2].pins[0] = 'IO5'
+test.each([1000, 470])('teaching C3: pull-up, loaded output and lamp at %i Ω', (resistance) => {
+  const c = example('button', 'c3')
+  c.parts.find((p) => p.id === 'R1')!.value = resistance
   const lab = new Lab(c, lessonSource)
   lab.advance(40000)
+  expect(lab.reading.volts.IO5).toBeCloseTo(3.3, 8)
+  expect(lab.reading.amps.LED1).toBe(0)
   lab.set('SW1', 1)
   lab.advance(90000)
-  expect(lab.reading.amps.LED1).toBeCloseTo(1.3 / 1035, 8)
+  const amps = 1.3 / (resistance + 25 + 10)
+  expect(lab.reading.logic.IO5).toBe(0)
+  expect(lab.reading.volts.IO4).toBeCloseTo(3.3 - 25 * amps, 8)
+  expect(lab.reading.amps.LED1).toBeCloseTo(amps, 10)
+  lab.set('SW1', 0)
+  lab.advance(130000)
+  expect(lab.reading.logic.IO5).toBe(1)
+  expect(lab.reading.amps.LED1).toBe(0)
   expect(() => new Lab(c, lessonSource.replace('delay(1)', 'WiFi.begin()'))).toThrow()
 })
 test('ADC ramp and PWM edges are supplied by the Dial sketch', () => {

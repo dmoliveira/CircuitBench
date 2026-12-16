@@ -59,7 +59,7 @@ import {
 import { centre } from '../../packages/scene/geometry'
 import { project } from '../../packages/scene/view'
 import { example, examples, type Example } from '../../packages/topology/examples'
-import { lessons } from '../../packages/lessons'
+import { lessons, type Lesson } from '../../packages/lessons'
 import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { CheckSummary, LampTrial } from '../../packages/lessons/lamp'
 import { observeButton, restartSteps, type ButtonSteps } from '../../packages/lessons/button'
@@ -109,6 +109,7 @@ const Code = panel('editor', () => import('./Code'))
 const Schematic = panel('schematic', () => import('./Schematic'))
 const Notebook = panel('lab notebook', () => import('./Notebook'))
 const LocalBenches = panel('saved benches', () => import('./LocalBenches'))
+const Examples = panel('lab examples', () => import('./Examples'))
 const LampCheck = panel('circuit check', () => import('./LampCheck'))
 const Sampling = panel('sensor timing', () => import('./Sampling'))
 const NativePads = panel('native C3 pad test', () => import('./Companion'))
@@ -163,9 +164,11 @@ function savedLevel() {
   }
   return 'Guided'
 }
-const lessonKey = (key: Example) => (key === 'reverse' ? 'open' : key)
-function lessonTab(key: Example, board: Circuit['board']) {
-  const lesson = lessons.find((l) => l.key === lessonKey(key))
+function matchesLesson(l: Lesson, key: Example, board: Circuit['board']) {
+  return (l.board ?? 'uno') === board && (l.key === key || l.alternatives?.includes(key))
+}
+function lessonTab(num: number, key: Example, board: Circuit['board']) {
+  const lesson = matchesLesson(lessons[num], key, board) ? lessons[num] : undefined
   if (key === 'greenhouse' && board === 'uno') return 11
   if (lesson?.contacts && board === 'uno') return 10
   if (lesson?.interrupts && board === 'uno') return 9
@@ -249,7 +252,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [key, setKey] = useState<Example>(initial?.project.key ?? lessons[firstLab].key)
   const [walkthrough, setWalkthrough] = useState(initial?.walkthrough ?? manual)
   const [timeline, SetTimeline] = useState(
-    () => initial?.timeline ?? begin(example(manual ? 'empty' : key)),
+    () => initial?.timeline ?? begin(example(manual ? 'empty' : key, lessons[firstLab].board)),
   )
   const [name, Name] = useState(initial?.project.name ?? (manual ? 'My button & LED' : examples[key]))
   const [slot, Slot] = useState(() => session(initial))
@@ -304,11 +307,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     [colour, Colour] = useState('#ffac24'),
     [bends, Bends] = useState<number[][]>([])
   const [hover, Hover] = useState(''),
-    [chosenTab, Tab] = useState(walkthrough ? buildTab : lessonTab(key, c.board)),
+    [chosenTab, Tab] = useState(walkthrough ? buildTab : lessonTab(num, key, c.board)),
     [issue, chooseIssue] = useState(''),
     [big, Big] = useState(false),
     [meter, setMeter] = useState(() =>
-      initialMeter(c, lessons[num].key === lessonKey(key) ? lessons[num].meter : undefined),
+      initialMeter(c, matchesLesson(lessons[num], key, c.board) ? lessons[num].meter : undefined),
     ),
     [tip, setTip] = useState<Tip>('positive')
   // When the guide would cover the bench, keep the next wiring step below it.
@@ -742,10 +745,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Record(opened?.recording)
     Program(prog)
     Draft(opened?.project.source ?? prog.source)
-    setMeter(initialMeter(next, lessons[i]?.key === lessonKey(k) ? lessons[i].meter : undefined))
+    setMeter(initialMeter(next, matchesLesson(lessons[i], k, next.board) ? lessons[i].meter : undefined))
     move(frameView(next))
     View('Bench')
-    Tab(opened?.walkthrough ? buildTab : lessonTab(k, next.board))
+    Tab(opened?.walkthrough ? buildTab : lessonTab(i, k, next.board))
     Bounce(k === 'bounce' || k === 'debounce')
     changeChatter(false)
     if (narrow()) {
@@ -782,14 +785,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     P(null)
     apply(ready)
   }
-  function startExample(
-    k: Example,
-    i = lessons.findIndex((l) => l.key === lessonKey(k)),
-    experiment?: Experiment,
-    mapped?: Circuit,
-  ) {
+  function startExample(i: number, k = lessons[i].key, experiment?: Experiment) {
     const run = experiment?.build()
-    const next = run?.circuit ?? mapped ?? example(k)
+    const next = run?.circuit ?? example(k, lessons[i].board)
     void whenReady(firmware(k, next.board), (prog) =>
       beforeOpening(next, () => {
         load(k, i, next, prog)
@@ -812,11 +810,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   function migrate() {
     const dest = c.board === 'uno' ? 'c3' : 'uno'
-    const next = example('button')
-    next.board = dest
-    next.wires[0].pins[0] = profiles[dest].output
-    next.wires[2].pins[0] = profiles[dest].input
-    startExample('button', dest === 'c3' ? 15 : 0, undefined, next)
+    startExample(lessons.findIndex((l) => matchesLesson(l, 'button', dest)))
   }
   function editSource(text: string) {
     if (started.current) {
@@ -1050,6 +1044,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     Object.entries(cameras).find(([, x]) => x.tilt === camera.tilt && x.turn === camera.turn)?.[0] ??
     'Orbit'
   const lesson = lessons[num]
+  const onLesson = matchesLesson(lesson, key, c.board)
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
   const checkingContacts = key === 'bounce' || key === 'debounce'
   const checkCircuit =
@@ -1530,10 +1525,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             place(p.kind)
             Moving(id)
           }}
-          changeLab={() => {
-            const i = (num + 1) % lessons.length
-            startExample(lessons[i].key, i)
-          }}
+          changeLab={() => startExample((num + 1) % lessons.length)}
         />
       )}
       <Instruments
@@ -1609,7 +1601,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           Arm(request)
           post({ type: 'trigger', request })
         }}
-        preset={lesson.key === key ? lesson.scope : undefined}
+        preset={onLesson ? lesson.scope : undefined}
         interruptReplays={
           lesson.key === key && lesson.interrupts && c.board === 'uno' ? () => P('notebook') : undefined
         }
@@ -1706,8 +1698,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         <Modal wide close={close} title="Lab notebook">
           <Notebook
             num={num}
-            resume={lesson.key === key ? close : undefined}
-            start={(i, experiment) => startExample(lessons[i].key, i, experiment)}
+            resume={onLesson ? close : undefined}
+            start={(i, experiment) => startExample(i, lessons[i].key, experiment)}
             contactTest={
               lesson.contacts && c.board === 'uno'
                 ? {
@@ -1848,79 +1840,82 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         </Modal>
       )}
       {popup === 'project' && (
-        <Modal title="Projects & examples" close={close}>
-          <div className="modalBody">
-            <label>
-              Project name
-              <input
-                value={name}
-                maxLength={80}
-                placeholder={examples[key]}
-                onChange={(e) => Name(e.target.value)}
-              />
-            </label>
-            <p className="saveInfo">
-              {status || 'Autosave starts on your first edit'} · {undo.length} undo · {redo.length} redo
-            </p>
-            <div className="examples">
-              <button onClick={() => save(true)}>Save in browser</button>
-              <button onClick={() => openProject()}>Open saved bench</button>
-              <button onClick={() => save(false)}>Export .cbench</button>
-              <button onClick={() => projectFile.current?.click()}>Import .cbench</button>
-            </div>
-            {capture && (
-              <button className="action" disabled={stale} onClick={replay}>
-                Replay from reset · {capture.events.length}{' '}
-                {capture.events.length === 1 ? 'event' : 'events'} · {(capture.end / 16e6).toFixed(3)} s
+        <Modal wide title="Projects & examples" close={close}>
+          <div className="projectLibrary">
+            <div className="modalBody projectForm">
+              <button
+                className="jumpToExamples"
+                onClick={() => {
+                  const search = document.getElementById('starterSearch')
+                  search?.focus({ preventScroll: true })
+                  search?.scrollIntoView({ block: 'start' })
+                }}
+              >
+                Find a lab ↓
               </button>
-            )}
-            {stale && (
-              <>
-                <p>
-                  Edited source ·{' '}
-                  {c.board === 'c3'
-                    ? 'Apply your sketch'
-                    : services.uno
-                      ? 'Compile or import a HEX'
-                      : 'Import a rebuilt Uno HEX'}{' '}
-                  before replay.
-                </p>
-                <button className="action" onClick={() => openCode(true)}>
-                  How to run my changes
-                </button>
-                <button className="action" onClick={() => replaceSource(program, true)}>
-                  Use saved {c.board === 'uno' ? 'HEX' : 'teaching sketch'}
-                </button>
-              </>
-            )}
-            {!f.replayable && (
-              <p>
-                Replay needs a fresh run without rewiring or serial input. The circuit and source can
-                still be saved.
+              <label>
+                Project name
+                <input
+                  value={name}
+                  maxLength={80}
+                  placeholder={examples[key]}
+                  onChange={(e) => Name(e.target.value)}
+                />
+              </label>
+              <p className="saveInfo">
+                {status || 'Autosave starts on your first edit'} · {undo.length} undo · {redo.length}{' '}
+                redo
               </p>
-            )}
-            <LocalBenches
-              saving={status === 'Saving…'}
-              open={(entry) => openProject(undefined, entry)}
-              removed={(id) => {
-                if (window.history.state?.circuitbench === id) {
-                  window.history.replaceState(null, '')
-                  Slot(session())
-                }
-              }}
-            />
-            <div className="eyebrow">Load a circuit</div>
-            <div className="examples">
-              {Object.entries(examples).map(([k, name]) => (
-                <button key={k} onClick={() => startExample(k as Example)}>
-                  {name}
-                  {key === k && <Check />}
+              <div className="examples">
+                <button onClick={() => save(true)}>Save in browser</button>
+                <button onClick={() => openProject()}>Open saved bench</button>
+                <button onClick={() => save(false)}>Export .cbench</button>
+                <button onClick={() => projectFile.current?.click()}>Import .cbench</button>
+              </div>
+              {capture && (
+                <button className="action" disabled={stale} onClick={replay}>
+                  Replay from reset · {capture.events.length}{' '}
+                  {capture.events.length === 1 ? 'event' : 'events'} · {(capture.end / 16e6).toFixed(3)}{' '}
+                  s
                 </button>
-              ))}
+              )}
+              {stale && (
+                <>
+                  <p>
+                    Edited source ·{' '}
+                    {c.board === 'c3'
+                      ? 'Apply your sketch'
+                      : services.uno
+                        ? 'Compile or import a HEX'
+                        : 'Import a rebuilt Uno HEX'}{' '}
+                    before replay.
+                  </p>
+                  <button className="action" onClick={() => openCode(true)}>
+                    How to run my changes
+                  </button>
+                  <button className="action" onClick={() => replaceSource(program, true)}>
+                    Use saved {c.board === 'uno' ? 'HEX' : 'teaching sketch'}
+                  </button>
+                </>
+              )}
+              {!f.replayable && (
+                <p>
+                  Replay needs a fresh run without rewiring or serial input. The circuit and source can
+                  still be saved.
+                </p>
+              )}
+              <LocalBenches
+                saving={status === 'Saving…'}
+                open={(entry) => openProject(undefined, entry)}
+                removed={(id) => {
+                  if (window.history.state?.circuitbench === id) {
+                    window.history.replaceState(null, '')
+                    Slot(session())
+                  }
+                }}
+              />
             </div>
-            <button className="action" onClick={() => startExample('empty')}>
-              Build it yourself · blank bench
-            </button>
+            <Examples num={num} current={onLesson ? key : undefined} start={startExample} />
           </div>
         </Modal>
       )}
@@ -2106,7 +2101,8 @@ async function start() {
     return undefined
   })
   try {
-    const first = initial?.program ?? (await firmware(lessons[firstLab].key, 'uno'))
+    const lesson = lessons[firstLab]
+    const first = initial?.program ?? (await firmware(lesson.key, lesson.board ?? 'uno'))
     root.render(<App initial={initial} first={first} notice={notice} />)
   } catch {
     // Never put another circuit under the requested worksheet's address.

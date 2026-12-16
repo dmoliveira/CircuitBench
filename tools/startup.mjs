@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { unzipSync } from 'fflate'
 import { lessons } from '../packages/lessons/index.ts'
+import { lessonSource } from '../packages/board-c3/index.ts'
 
 const flat = process.argv.includes('--2d')
 const site = process.argv.slice(2).find((arg) => arg !== '--2d') ?? 'http://127.0.0.1:4197/'
@@ -76,14 +77,25 @@ try {
     const data = await step(page, lab)
     const trace = JSON.parse(data)
     const program = (await page.locator('.footCode').innerText()).replace(/\.hex$/, '')
-    assert.equal(trace.hash, manifest[program].hex)
+    const board = lessons[lab - 1].board ?? 'uno'
+    assert.equal(trace.board, board)
     await page.getByTitle('Projects and examples').tap()
     const archive = unzipSync(await save(page, button(page, 'Export .cbench')))
     const project = JSON.parse(new TextDecoder().decode(archive['project.json']))
     assert.equal(project.lesson, lab - 1)
     assert.equal(project.key, lessons[lab - 1].key)
-    assert.equal(sha(archive['Sketch.ino']), manifest[program].source)
-    assert.equal(sha(archive['application.hex']), trace.hash)
+    assert.equal(project.circuit.board, board)
+    if (board === 'c3') {
+      assert.equal(trace.engine, 'C3 teaching')
+      assert.equal(trace.hash, 'interpreted')
+      assert.equal(sha(archive['Sketch.ino']), sha(lessonSource))
+      assert.equal(sha(archive['teaching.txt']), sha(lessonSource))
+      assert.ok(!archive['application.hex'])
+    } else {
+      assert.equal(trace.hash, manifest[program].hex)
+      assert.equal(sha(archive['Sketch.ino']), manifest[program].source)
+      assert.equal(sha(archive['application.hex']), trace.hash)
+    }
     offline.push({ lab, program, trace: sha(data), bytes: data.length })
   }
   for (const { lab, trace } of startup) assert.equal(offline[lab - 1].trace, trace)

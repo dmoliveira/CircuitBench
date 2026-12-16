@@ -9,6 +9,8 @@
 
 If several copies have the same name, check the board, part and wire counts, and wiring thumbnail. For example, the two **Button & LED** starters use different boards. A missing return on the Uno reduces its wire count from four to three. The thumbnail uses standard board positions and automatic wire routes so you can compare connections. Opening a copy restores its actual layout and bends.
 
+**Open a fresh circuit** uses the notebook’s lab numbers and titles. Search by number (`07`), lesson (`Analogue input`) or starter (`Analogue dial`). `04` offers two different faults: **Broken return** and **Reversed LED**. `02` opens **Hidden metal** with a blank Uno breadboard. `16` opens **Board migration** on the ESP32-C3 teaching model. The check mark highlights the current starter; opening it again starts fresh.
+
 The library uses IndexedDB on the current site. It retains 12 recent automatic drafts. Named snapshots are kept separately until removed or browser storage is cleared. Editing a snapshot starts a new draft. If two tabs edit the same revision, the second writer gets a separate draft. The browser can deny storage, evict site data or erase private sessions. Use **Export .cbench** for a copy you control. Offline application assets are a separate cache.
 
 In [Build it yourself](https://dmoliveira.github.io/CircuitBench/?lab=1&build=1), the next step comes from the actual parts, lead positions and free sockets. Browser drafts and snapshots remember that you opened the walkthrough. In **Guided** mode it resumes when you reopen that copy. A portable `.cbench` carries the circuit and program; the walkthrough and edit history stay local.

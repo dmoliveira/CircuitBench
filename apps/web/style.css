@@ -1209,6 +1209,52 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .examples{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .examples button,.notebook nav button{justify-content:space-between;background:var(--raised);color:#cbd7d7;white-space:normal;text-align:left}
 .examples svg,.notebook nav svg{color:var(--mint);width:14px}
+.projectLibrary{display:grid;grid-template-columns:minmax(305px,42%) minmax(0,1fr);height:min(660px,92dvh - 62px)}
+.projectForm{overflow:auto;padding:18px;position:relative}
+.jumpToExamples{display:none}
+.projectForm .examples button{min-height:36px}
+.projectForm .action{white-space:normal}
+.projectForm .recent{margin-bottom:0}
+.examplePicker{padding:18px 14px;display:flex;flex-direction:column;gap:10px;background:#1b2225;min-height:0}
+.exampleHeader{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.exampleHeader span{font:500 11px var(--mono);color:#bac8c9}
+.examplePicker .search{flex:none}
+.examplePicker .search button{height:32px;width:32px;margin-right:-7px}
+.exampleGrid{align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto;scroll-padding:6px;padding:5px;margin:-5px;gap:7px}
+.exampleGrid>p{grid-column:1/-1;padding:10px 0}
+.exampleGrid button{gap:8px;justify-content:flex-start;line-height:1.3;min-height:54px;border:1px solid transparent}
+.exampleGrid button[aria-current]{border-color:#497869;background:#233933;color:var(--mint)}
+.exampleGrid button>span:first-child{font:500 12px var(--mono);color:var(--gold)}
+.exampleGrid small{display:block;color:#aebec2;font-size:11px;margin-top:3px;font-weight:500}
+.exampleGrid svg{margin-left:auto}
+.exampleGrid button:hover{border-color:#6a8981}
+@media(min-width:760px) and (min-height:610px){
+  .projectLibrary .localList{max-height:min(334px,92dvh - 368px)}
+  @media(max-width:850px){
+    .projectForm{padding-inline:13px}
+    .openLocal svg.benchThumb{width:60px}
+  }
+}
+@media(max-width:759px),(max-height:609px){
+  dialog:has(.projectLibrary) .dialogTitle{position:sticky;top:0;z-index:1;background:#20272a;height:48px}
+  .projectLibrary{display:block;height:auto}
+  .projectForm{overflow:visible}
+  .jumpToExamples{display:block;position:absolute;right:12px;top:6px;font-size:12px;color:var(--mint)}
+  #starterSearch{scroll-margin-top:76px}
+  .examplePicker{min-height:calc(92dvh - 50px)}
+  .exampleGrid{overflow:visible}
+  .examplePicker .search{position:sticky;top:53px;box-shadow:0 0 0 6px #1b2225}
+  .exampleGrid button{scroll-margin-top:98px}
+}
+@media(max-width:455px){
+  .exampleGrid button{padding:7px;gap:6px}
+  .exampleGrid button>span:first-child{font-size:11px}
+  .exampleGrid button[aria-current] svg{display:none}
+}
+@media(max-width:360px){
+  .exampleGrid{grid-template-columns:1fr}
+  .exampleGrid button{min-height:42px}
+}
 .saveInfo{font-size:12px;margin-top:-5px}
 .localList{margin-top:7px;max-height:211px;overflow:auto}
 .localList>div{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}

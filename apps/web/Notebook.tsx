@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Download, Play, Printer } from 'lucide-react'
-import { lessons } from '../../packages/lessons'
+import { labNumber, lessons } from '../../packages/lessons'
 import type { Experiment } from '../../packages/lessons/classroom'
 import { download } from './firmware'
 import { readNotebook, saveNote } from './notes'
 import { ReadingFigure } from './ReadingFigure'
-
-const number = (i: number) => String(i + 1).padStart(2, '0')
 
 export default function Notebook({
   num,
@@ -54,7 +52,7 @@ export default function Notebook({
     const entries = pages.flatMap(({ text, readByMe }, i) =>
       text || readByMe
         ? [
-            `Lab ${number(i)} · ${lessons[i].name}${readByMe ? ' · Read by me' : ''}\n${lessons[i].question}\n\n${text}`,
+            `Lab ${labNumber(i)} · ${lessons[i].name}${readByMe ? ' · Read by me' : ''}\n${lessons[i].question}\n\n${text}`,
           ]
         : [],
     )
@@ -77,7 +75,7 @@ export default function Notebook({
             className={page === i ? 'active' : ''}
             onClick={() => setPage(i)}
           >
-            <small>{number(i)}</small>
+            <small>{labNumber(i)}</small>
             {l.name}
             {pages[i].readByMe && <Check aria-label="Read by me" />}
           </button>
@@ -85,7 +83,7 @@ export default function Notebook({
       </nav>
       <article key={page}>
         <div className="eyebrow">
-          Lab {number(page)} · {lesson.level} · {lesson.hardware ?? 'Uno R3'}
+          Lab {labNumber(page)} · {lesson.name} · {lesson.level} · {lesson.hardware ?? 'Uno R3'}
         </div>
         <h2>{lesson.question}</h2>
         <h3>Predict</h3>

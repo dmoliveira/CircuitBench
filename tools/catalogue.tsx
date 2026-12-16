@@ -4,7 +4,7 @@ import { markKey } from '../apps/web/notes'
 import { partTerms } from '../apps/web/partTerms'
 import { lessons } from '../packages/lessons'
 import { catalogue as parts } from '../packages/topology'
-import { example } from '../packages/topology/examples'
+import { example, examples } from '../packages/topology/examples'
 
 // Serve all lessons as HTML, even with JavaScript turned off. Search and
 // reading marks are local enhancements; the index never starts a simulation.
@@ -37,7 +37,7 @@ export function catalogue(html: string) {
     const { name, level, figure, classroom } = lesson
     const number = String(i + 1).padStart(2, '0')
     const url = `../?lab=${i + 1}`
-    const circuit = example(lesson.key)
+    const circuit = example(lesson.key, lesson.board)
     const kinds = [...new Set(circuit.parts.map((p) => p.kind))]
     const kit = kinds.map((kind) => {
       const n = circuit.parts.filter((p) => p.kind === kind).length
@@ -45,6 +45,8 @@ export function catalogue(html: string) {
     })
     const topics = [
       lesson.key,
+      examples[lesson.key],
+      ...(lesson.alternatives ?? []).map((key) => examples[key]),
       ...kinds.flatMap((kind) => [kind, partTerms[kind]]),
       ...circuit.parts.map((p) => p.id),
       lesson.hardware ?? 'Uno R3',

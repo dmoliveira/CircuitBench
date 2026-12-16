@@ -520,6 +520,18 @@ Running the same startup benchmark on `7eae6e1` gave **210,143 / 219,763 gzip by
 
 The [desktop](../docs/images/button-lab.webp) and [phone](../docs/images/button-build.webp) images are lossless screenshots of `7eae6e1`. Run `node tools/review.mjs` against the production preview on port 4197. It operates the switch using Space, then enters lightweight mode and places the first two parts. The exact timestamps vary with browser scheduling.
 
+## Cycle 29 · Reading evidence and lab discovery
+
+[ADC and history](../e2e/instruments.pw.ts) · [Project recovery](../e2e/projects.pw.ts) · [Lesson navigation](../e2e/starters.pw.ts) · [Teaching circuit](../tests/runtime.test.ts)
+
+On `654a4b8` the 29 lightweight offline exports matched `7eae6e1` byte for byte (614,474 bytes). A run with an existing **Read by me** mark went from 0 to 3 steps observed, then back to 1 when the lamp return was removed. The independent functional checks passed 2 → 0 → 2 patterns after disconnect and Undo. The reading mark persisted throughout.
+
+The Lab 07 dial at 0, 25, 50, 75 and 100% gave **0.000500, 1.250000, 2.500000, 3.750000 and 4.999500 V**, codes **0, 256, 512, 768 and 1023**. The instrument and trace agreed at each point. The endpoints include the model's minimum segment resistance. With the full ten-bit sum at 1023, the first layout cut off content in 6 of 28 matched viewports and instrument sizes; all 28 fit after adjusting the spacing. In a separate Lab 29 run, 128 ADC results and 1,024 serial bytes had left their histories while the electrical trace still had no gap.
+
+Three identically named **Button & LED** copies from `654a4b8` shared the same displayed date and time. The updated picker identified the C3 snapshot, C3 autosave and three-wire Uno autosave across 14 sizes (320–1440 px). Browsing left the IndexedDB index unchanged. Reopening the Uno and undoing a disconnected return updated just its own draft. The two C3 index entries were byte-for-byte unchanged.
+
+Previously only the board selector opened the C3 circuit. The Lab 16 link, notebook and Next control opened the Uno with D2/D8, and the project list omitted 16. All five routes now give the same IO5/IO4 readings in the teaching model: **3.30 / 0.00 V** released, **0.00 / 3.27 V** pressed, **1.256 mA** through LED1 during the press and **0.000 mA** after release. This is a teaching-model check, independent of native compatibility below.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
