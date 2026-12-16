@@ -1,6 +1,7 @@
 import type { Frame } from '../runtime/frame'
 import { component, type Circuit, type Part, type Topology } from '../topology'
 import { footprint } from '../topology/placement'
+import { midpoint } from './midpoint'
 
 // Keep the electrical observation before a load change, not a second CPU
 // or a copy of the trace. Two DC states can have the very same clock tick.
@@ -14,15 +15,8 @@ export type DividerState = { before?: DividerSnapshot; prediction?: string }
 // The labels in this exercise refer to three specific branches. Equivalent
 // clips and either lead order work. An extra path could take some current.
 export function dividerPath(c: Circuit, t: Topology) {
-  if (c.board !== 'uno' || c.wires.length !== 3 || ![2, 3].includes(c.parts.length)) return
-  if (new Set(['5V', 'A0', 'GND'].map(t.net)).size !== 3) return
-  function branch(id: string, from: string, to: string) {
-    const part = c.parts.find((p) => p.id === id && p.kind === 'resistor')
-    if (!part) return
-    const [a, b] = part.pins.map(t.net)
-    if (a === t.net(from) && b === t.net(to)) return { part, reversed: false }
-    if (b === t.net(from) && a === t.net(to)) return { part, reversed: true }
-  }
+  const branch = midpoint(c, t)
+  if (!branch || ![2, 3].includes(c.parts.length)) return
   const top = branch('R1', '5V', 'A0')
   const bottom = branch('R2', 'A0', 'GND')
   const load = branch('R3', 'A0', 'GND')

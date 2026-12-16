@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import {
   Activity,
   Binary,
@@ -77,7 +85,9 @@ const Interrupts = panel(tabs[9][0], () => import('./Interrupts'))
 const Debounce = panel(tabs[10][0], () => import('./Debounce'))
 const Greenhouse = panel(tabs[11][0], () => import('./Greenhouse'))
 
+export type ScopeHandle = { markVoltage: (pin: string, tick: number) => boolean }
 type Props = {
+  scopeRef?: Ref<ScopeHandle>
   firstGuide: boolean
   quickHold?: ReactNode
   quickBuild?: ReactNode
@@ -118,6 +128,7 @@ type Props = {
 }
 
 export function Instruments({
+  scopeRef,
   firstGuide,
   quickHold,
   quickBuild,
@@ -242,6 +253,18 @@ export function Instruments({
     setMarks(offsets.map((n) => n + shift))
     if (!offsets.length) setDetail(undefined)
   }
+  useImperativeHandle(scopeRef, () => ({
+    markVoltage(pin, tick) {
+      const event = f.paused && locateEvent(f.trace, f.cycle, tick, scale, preset?.anchored)
+      if (!event) return false
+      if (pin !== a || refA !== 'GND') setProbe(0, pin, 'GND')
+      if (event.scale !== scale) configure({ scale: event.scale })
+      setDetail(undefined)
+      setMarks([event.offset])
+      show(0)
+      return true
+    },
+  }))
   const traces = [a, b, ...additional]
   const probes: Probe[] = digital
     ? traces.map((pin) => ({ pin }))

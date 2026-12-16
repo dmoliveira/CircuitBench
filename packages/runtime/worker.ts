@@ -11,6 +11,7 @@ export type Command =
   | { type: 'speed'; speed: number }
   | { type: 'trigger'; request?: Trigger }
   | { type: 'step'; cycles: number }
+  | { type: 'stepTo'; until: number }
   | { type: 'replay'; events: Stimulus[]; end: number }
   | { type: 'play' | 'pause' | 'powerOff' }
 
@@ -137,8 +138,12 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         trigger = undefined
         return publish({ poweredOff: true })
       case 'step':
+      case 'stepTo':
         run = false
-        if (lab.advance(lab.cpu.cycles + cmd.cycles, trigger)) return stopOnEdge()
+        // An absolute lesson target is idempotent, including two quick taps
+        // before the first paused frame has reached the browser.
+        if (lab.advance(cmd.type === 'stepTo' ? cmd.until : lab.cpu.cycles + cmd.cycles, trigger))
+          return stopOnEdge()
         break
       case 'turn': {
         const end = lab.turn(cmd.id, cmd.quarters, cmd.bounce)

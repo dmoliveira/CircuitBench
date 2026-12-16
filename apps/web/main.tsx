@@ -80,7 +80,7 @@ import type { Sweep } from './Guide'
 import type { ContinuityTools } from './Continuity'
 import { Palette } from './Palette'
 import { setting } from './LiveControl'
-import { Instruments, buildTab } from './Instruments'
+import { Instruments, buildTab, type ScopeHandle } from './Instruments'
 import { BuildInstruction } from './FirstBuild'
 import type { ProbeAction } from './Diagnostics'
 import { followPart, initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
@@ -91,6 +91,7 @@ import {
   executable,
   firmware,
   importedSource,
+  readA0Hash,
   sha,
   teachingProgram,
   type Program as Sketch,
@@ -405,6 +406,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [names, prefill] = useState<[string, string]>(['', ''])
   const [lit, highlight] = useState('')
   const bench = useRef<BenchHandle>(null)
+  const scopeRef = useRef<ScopeHandle>(null)
   const [bounce, Bounce] = useState(key === 'bounce' || key === 'debounce')
   const [chatter, changeChatter] = useState(false)
   const [follow, Follow] = useState(false)
@@ -532,7 +534,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       Tab(-1)
     }
   }
-  function run(step = false) {
+  function run(step?: 'step' | { until: number }) {
     if (stale) return openCode(true)
     if (starting) return
     if (running && !step) {
@@ -550,7 +552,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       if (!boot(c, program.image, speed, armed)) return
       origin.current = c
     }
-    if (step) post({ type: 'step', cycles: advanced ? 1 : 16000 })
+    if (step === 'step') post({ type: 'step', cycles: advanced ? 1 : 16000 })
+    else if (step) post({ type: 'stepTo', until: step.until })
     else post({ type: 'play' })
   }
   function set(id: string, value: number, sweep?: Sweep) {
@@ -1140,6 +1143,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const lesson = lessons[num]
   const onLesson = matchesLesson(lesson, key, c.board)
   const dividing = onLesson && (key === 'divider' || key === 'loaded')
+  const charging = onLesson && key === 'rc'
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
@@ -1288,7 +1292,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             disabled={stale || starting}
             aria-description={stale ? 'Review source changes first' : undefined}
             title={advanced ? 'Step one instruction' : 'Step 1 ms'}
-            onClick={() => run(true)}
+            onClick={() => run('step')}
           >
             <StepForward />
           </button>
@@ -1620,6 +1624,20 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          charging={
+            charging
+              ? {
+                  ...readingTools,
+                  standard: imageHash === readA0Hash,
+                  stepTo: (until) => run({ until }),
+                  mark: (tick) => {
+                    if (!scopeRef.current?.markVoltage('A0', tick))
+                      return Message('Outside the scope window. Reset and repeat the charge.')
+                    if (narrow()) Right(false)
+                  },
+                }
+              : undefined
+          }
           divider={
             dividing
               ? {
@@ -1627,7 +1645,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   ...divider,
                   predict: (prediction) => {
                     setDivider({ prediction })
-                    run(true)
+                    run('step')
                   },
                   measure: (branch) =>
                     branch
@@ -1684,6 +1702,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
+        scopeRef={charging ? scopeRef : undefined}
         firstGuide={firstGuide}
         quickBuild={
           compactPlan && (
@@ -1897,6 +1916,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <ResultSheet
             {...{ num, c, t, f, meter, paths, stale, imageHash }}
             pending={starting || updating}
+            charging={charging && imageHash === readA0Hash}
             divider={dividing ? (divider ?? {}) : undefined}
             press={steps.press?.response ?? steps.light}
             earlier={!steps.press?.response}

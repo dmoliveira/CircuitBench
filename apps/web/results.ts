@@ -1,10 +1,12 @@
 import { freshConversion } from '../../packages/instruments/adc'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
 import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
+import { chargePath, chargePoint } from '../../packages/lessons/charging'
 import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
 import { current, voltage } from './branches'
+import { chargeResult } from './charging'
 import { condition } from './conditions'
 import { dividerResult, loadEffect } from './divider'
 import { ranges } from './LiveControl'
@@ -21,6 +23,7 @@ export type Bench = {
   earlier: boolean
   reference?: LampReference
   divider?: DividerState
+  charging?: boolean
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -102,8 +105,16 @@ export function pairedReadings({ c, t, f, press, reference, earlier, divider }: 
   }
 }
 
-export function measurements({ c, t, f, press, earlier, meter, paths, divider }: Bench) {
+export function measurements({ c, t, f, press, earlier, meter, paths, divider, charging }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string }[] = []
+  const path = charging && chargePath(c, t)
+  if (path) {
+    const point = chargePoint(path, f)
+    if (point) {
+      const reading = chargeResult(path, point)
+      options.push({ source: reading.source, reading })
+    }
+  }
   const sample = divider && dividerReading({ c, t, f })
   if (sample) {
     const reading = dividerResult(sample)

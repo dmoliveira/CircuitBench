@@ -6,6 +6,10 @@ import type { ShiftStatus } from '../electrical/cb8'
 import type { ThermometerStatus } from '../electrical/cbt'
 import type { Part } from '../topology'
 
+// Uno ticks between scheduled capacitor solves (10 µs at 16 MHz). ADC
+// observations can add trace points, but do not advance this grid.
+export const capacitorStep = 160
+
 export type Sample = {
   cycle: number
   values: Record<string, number | null>

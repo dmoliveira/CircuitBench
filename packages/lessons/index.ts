@@ -240,10 +240,11 @@ export const lessons: Lesson[] = [
     name: 'RC time constant',
     level: 'Advanced',
     question: 'When will A0 reach 63.2%?',
-    test: 'Step 1 ms on the 1 kΩ / 1 µF network. Tap the end of the amber trace, or focus the grid and press End. Record A0. Run to see the rest of the curve.',
-    why: 'V(t) = 5(1 − exp(−t/RC)). At τ = RC = 1 ms, the closed form is 3.160603 V. Backward Euler with a 10 µs step underestimates it.',
+    predict: 'If C1 doubles, what changes at one time constant: the time, the voltage or both?',
+    test: 'Choose Step to τ, then Log point. Mark A0 on the scope. Step another 10 µs to find the first sample above the continuous prediction at τ.',
+    why: 'At τ = RC the continuous curve V(t) = 5(1 − exp(−t/RC)) reaches 3.160603 V. The 10 µs backward-Euler steps use the current at the end of each interval, so the simulated capacitor charges slightly more slowly.',
     change:
-      'Double C1, reset, then measure again. Compare V(τ) with the analytic solution and export your trace.',
+      'Set C1 to 2 µF. Step to τ again and compare the errors. Why does doubling the number of steps per time constant nearly halve the gap?',
     scope: { msPerDiv: 0.5, anchored: true },
   },
   {

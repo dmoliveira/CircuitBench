@@ -16,7 +16,15 @@ import {
   type Inputs,
   type Level,
 } from '../electrical'
-import type { Byte, Frame, Sample, SerialFormat, Stimulus, Trigger } from './frame'
+import {
+  capacitorStep,
+  type Byte,
+  type Frame,
+  type Sample,
+  type SerialFormat,
+  type Stimulus,
+  type Trigger,
+} from './frame'
 export * from './frame'
 
 export function crossed(edge: Trigger['edge'], before: Level, after: Level) {
@@ -96,7 +104,7 @@ export class Lab {
       ...this.sensors,
     ]
     this.outputs = {}
-    this.deadline = this.cap ? this.cpu.cycles + 160 : Infinity
+    this.deadline = this.cap ? this.cpu.cycles + capacitorStep : Infinity
     // A topology change discharges stored energy; editing never rewinds the CPU.
     this.history = {}
     // Moving a dial or a latched switch does not change its physical setting.
@@ -280,7 +288,7 @@ export class Lab {
           cpu.dirty = false
           if (at >= this.deadline) {
             this.resolve(this.deadline)
-            this.deadline += 160
+            this.deadline += capacitorStep
           }
           if ((dirty || at >= edge) && at > this.chargeAt) this.resolve()
           cpu.dirty = dirty

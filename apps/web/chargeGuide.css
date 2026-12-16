@@ -1,0 +1,54 @@
+.chargeGuide,.chargeSetup,.chargeData{display:grid;gap:8px;min-width:0}
+.chargeGuide{margin-top:10px;font-size:12px;color:#c7d3d6;overflow-wrap:anywhere}
+.chargeGuide p,.chargeIssue{font-size:12px;line-height:1.45;color:#bacbcf}
+.chargeGuide .chargeCrossing,.chargeIssue{color:#ffd193}
+.chargeCrossing span{display:block;color:var(--mint);margin-top:4px}
+.chargeIssue{margin-top:10px}
+.chargeTime{display:flex;gap:5px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.chargeTime strong{color:#ffe4ad}
+.chargeCaps,.chargeActions{display:flex;gap:5px}
+.chargeGuide button{flex:1 1 auto;background:#283439;border:1px solid #405055;padding:6px 3px;min-height:36px;font-size:12px;gap:4px;white-space:normal}
+.chargeGuide button:hover:not(:disabled,[aria-disabled=true]){background:#34454a;border-color:var(--gold)}
+.chargeGuide button[aria-pressed=true],.chargeActions button:last-child{color:var(--mint);background:#203d37;border-color:#477369}
+.chargeGuide button[aria-disabled=true]{cursor:default}
+.chargeActions button:first-child:not(:last-child){color:var(--gold)}
+.chargeGuide button:disabled{opacity:.62}
+.chargeReadout{background:#141f22;border-radius:8px;overflow:hidden}
+.chargeReadout>div{display:flex;justify-content:space-between;gap:3px;align-items:center;padding:5px 9px}
+.chargeReadout .chargeStamp{background:#273437;color:#dce7e9;font-weight:600;flex-wrap:wrap}
+.chargeStamp span{font:11px var(--mono);color:#b5cbce}
+.chargeReadout p{padding:9px 10px}
+.chargeReadout strong,.convergence td:last-child{font:500 13px var(--mono);color:#edf5f6}
+.chargeReadout>div:nth-child(2) strong{color:var(--mint)}
+.chargeReadout>div:nth-child(4) strong{color:#ffd193}
+.convergence summary{color:var(--mint);font-weight:600;padding:6px 0}
+.convergence table{width:100%;text-align:left;border-spacing:0 5px;margin:8px 0}
+.convergence caption{text-align:left;color:#e9eeee;font-weight:600}
+.convergence th{font-weight:500}
+.convergence :is(td,th):last-child{text-align:right}
+.convergence i{display:block;height:8px;border-radius:0 3px 3px 0;background:#ffc376}
+.convergence tbody tr:nth-child(2) i{background:var(--mint)}
+.contrast .chargeGuide,.contrast .chargeGuide :is(button,p,strong){font-size:13px}
+@media(max-height:800px) and (min-width:1000px),(max-height:620px) and (max-width:560px){
+  .guideBody:has(.chargeGuide){padding-block:9px}
+  .guideBody:has(.chargeGuide) .paper{padding-block:8px}
+  .guideBody:has(.chargeGuide) .paper h2{margin:4px 0 0}
+  .chargeGuide,.chargeData,.chargeSetup{gap:5px}
+  .chargeReadout>div{padding-block:4px}
+}
+@media(min-width:561px) and (max-width:999px) and (max-height:530px){
+  .guideBody:has(.chargeGuide) .paper{grid-row:1;z-index:1}
+  .guideBody:has(.chargeGuide) .chargeGuide{grid-column:1/-1;grid-row:1;grid-template-columns:subgrid;column-gap:12px}
+  .chargeGuide>*{grid-column:1/-1}
+  .chargeSetup{grid-column:1;grid-row:1;padding-top:76px;gap:5px;align-self:start}
+  .chargeData{grid-column:2;grid-row:1;align-self:start}
+  .chargeTime{display:grid}
+  .chargeReadout>div{padding-block:4px}
+  .chargeGuide button{min-height:32px}
+  @media(max-height:350px){
+    .chargeReadout>div{padding-block:3px}
+    .chargeActions button{padding-block:3px}
+    .guideBody:has(.chargeGuide) .chargeGuide{row-gap:3px}
+    .chargeGuide .chargeCrossing{line-height:1.3}
+  }
+}

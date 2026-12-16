@@ -75,7 +75,15 @@ export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeC
     interpolation: 'hold',
     gap: frame.gap || frame.serialDropped > 0 || frame.adcDropped > 0,
     signalGap: frame.gap,
-    signals: frame.trace.map(({ cycle, values, bits }, id) => ({ id, tPs: ps(cycle), values, bits })),
+    // Keep the instant of a discharge, even if the CPU was paused and both
+    // the old and the new circuit have samples at this exact same tick.
+    signals: frame.trace.map(({ cycle, values, bits, rewired }, id) => ({
+      id,
+      tPs: ps(cycle),
+      values,
+      bits,
+      rewired,
+    })),
     units,
     adc: profile.adc ? frame.adc : undefined,
     adcMeta: profile.adc
