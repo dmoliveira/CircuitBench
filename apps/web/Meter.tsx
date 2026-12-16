@@ -12,7 +12,7 @@ export type MeterProps = {
   tip?: Tip
   select: (id: string) => void
 }
-export function Meter({
+export default function Meter({
   c,
   t,
   f,

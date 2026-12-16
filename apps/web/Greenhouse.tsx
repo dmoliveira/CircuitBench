@@ -1,14 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Activity, BookOpen, ChevronRight, FileDown, Sun, Thermometer, Timer } from 'lucide-react'
 import { holdTrace } from '../../packages/instruments/adc'
-import {
-  greenhouse,
-  glyph,
-  nominalBin,
-  scanCsv,
-  scanNote,
-  type Scan,
-} from '../../packages/instruments/greenhouse'
+import { glyph, nominalBin, scanCsv, type Scan } from '../../packages/instruments/greenhouse'
 import type { Frame } from '../../packages/runtime'
 import type { Circuit } from '../../packages/topology'
 import { isDigit, segments7 } from '../../packages/topology/digit'
@@ -17,15 +10,7 @@ import { setting } from './LiveControl'
 import { download } from './firmware'
 import { tones } from './Scope'
 import { contactName, type Contact } from './Switches'
-
-export function useGreenhouse(f: Frame, enabled: boolean, initialScan?: number) {
-  const [tick, choose] = useState<number | undefined>(initialScan)
-  const result = useMemo(() => (enabled ? greenhouse(f) : undefined), [enabled, f])
-  const scans = result?.scans ?? []
-  const index = tick == null ? scans.length - 1 : scans.findIndex((s) => s.tick === tick)
-  const scan = scans[index]
-  return { tick, choose, index, result, scan, note: scan && scanNote(scan) }
-}
+import type { useGreenhouse } from './useDecoders'
 
 export type EnvironmentControls = {
   set: (id: string, value: number) => void
@@ -199,7 +184,7 @@ function Calibration({ scan }: { scan: Scan }) {
   )
 }
 
-export function Greenhouse({
+export default function Greenhouse({
   c,
   f,
   set,

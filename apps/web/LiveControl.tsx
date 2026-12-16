@@ -1,5 +1,5 @@
 import { potential } from '../../packages/electrical'
-import { inputSetting, type Frame } from '../../packages/runtime'
+import { inputSetting, type Frame } from '../../packages/runtime/frame'
 import { centre } from '../../packages/scene/geometry'
 import type { Projection } from '../../packages/scene/view'
 import type { Kind, Part, Topology } from '../../packages/topology'

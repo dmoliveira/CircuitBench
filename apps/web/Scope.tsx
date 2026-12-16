@@ -11,7 +11,7 @@ import {
   type Probe,
   type Window,
 } from '../../packages/instruments'
-import { voltage } from './Guide'
+import { voltage } from './branches'
 
 export const tones = [
   '#ffc05e',

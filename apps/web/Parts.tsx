@@ -16,7 +16,7 @@ const shortName: Partial<Record<Choice, string>> = {
   digit: '7-segment',
   encoder: 'Encoder',
 }
-export function Parts({
+export default function Parts({
   onPick,
   take,
   chosen,

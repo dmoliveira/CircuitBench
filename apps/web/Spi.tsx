@@ -1,32 +1,11 @@
-import { useMemo, useState } from 'react'
 import { Binary } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import { BusWave, TransferPicker, useTransfer } from './Bus'
-import {
-  decodeSpi,
-  spiCsv,
-  spiEdge,
-  spiHex,
-  spiNote,
-  spiPins,
-  unoSpi,
-  type SpiConfig,
-} from '../../packages/instruments/spi'
+import { BusWave, TransferPicker } from './Bus'
+import type { useSpi } from './useDecoders'
+import { spiCsv, spiEdge, spiHex, spiPins, type SpiConfig } from '../../packages/instruments/spi'
 import { tones } from './Scope'
 
 const wires = Object.keys(spiPins) as (keyof typeof spiPins)[]
-
-export function useSpi(f: Frame, enabled: boolean) {
-  const [config, configure] = useState(unoSpi)
-  const capture = useMemo(
-    () => (enabled ? decodeSpi(f.trace, config) : { transfers: [] }),
-    [f.trace, enabled, config],
-  )
-  const { pick, choose, transfer, index, bit } = useTransfer(capture.transfers, 0)
-  const word = transfer?.words[index]
-  const note = transfer && word ? spiNote(config, transfer, index, bit) : undefined
-  return { config, configure, pick, choose, capture, transfer, index, bit, word, note }
-}
 
 type Props = {
   f: Frame
@@ -35,7 +14,7 @@ type Props = {
   mark?: () => void
 }
 
-export function Spi({ f, pins, state, mark }: Props) {
+export default function Spi({ f, pins, state, mark }: Props) {
   const { config, configure, capture, transfer, pick, choose, index, bit, word } = state
   const { mode, lsb, activeHigh } = config
   const { transfers, notice } = capture

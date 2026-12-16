@@ -1,9 +1,6 @@
-import { useMemo, useState } from 'react'
 import { Binary, BookOpen, ChevronLeft, ChevronRight, FileDown } from 'lucide-react'
 import {
   interruptCsv,
-  interruptNote,
-  interruptTiming,
   markers,
   methodNames,
   methods,
@@ -16,25 +13,12 @@ import type { Frame } from '../../packages/runtime'
 import { TraceWave } from './Bus'
 import { download } from './firmware'
 import { tones } from './Scope'
+import type { useInterrupts } from './useDecoders'
 
 const pins = ['D2', 'D3', 'D11', 'D10', 'D12']
 const labels = ['A', 'B', 'ISR', 'Poll', 'Read']
 
-export function useInterrupts(f: Frame, enabled: boolean) {
-  const [tick, choose] = useState<number>()
-  const [zoom, magnify] = useState(false)
-  const result = useMemo(
-    () => interruptTiming(enabled ? f.trace : [], f.cycle),
-    [enabled, f.trace, f.cycle],
-  )
-  const { intervals } = result
-  const index = tick === undefined ? intervals.length - 1 : intervals.findIndex((e) => e.cycle === tick)
-  const edge = intervals[index]
-  const note = edge && interruptNote(result, edge, f.gap)
-  return { result, tick, choose, zoom, magnify, index, edge, note }
-}
-
-export function Interrupts({
+export default function Interrupts({
   f,
   state,
   replays,

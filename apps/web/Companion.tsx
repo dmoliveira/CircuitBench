@@ -2,19 +2,11 @@ import {useEffect,useState} from 'react'
 import {solve} from '../../packages/electrical'
 import {compile} from '../../packages/topology'
 import {example} from '../../packages/topology/examples'
-import {current,voltage} from './Guide'
-import {local} from './offline'
+import {current,voltage} from './branches'
+import {request} from './companionApi'
 
-export async function request<T>(path:string,payload?:object):Promise<T>{
-  if(!local)throw Error('Start the companion to use this tool')
-  const response=await fetch('/api/'+path,{method:payload?'POST':'GET',body:payload&&JSON.stringify(payload),
-    headers:{'Content-Type':'application/json','X-CircuitBench':'1'},signal:AbortSignal.timeout(45000)})
-  const data=await response.json()
-  if(!response.ok)throw Error(data.error??'Companion unavailable')
-  return data
-}
 type Pads={in:number;out:number;enable:number;low:number;'input-ns':number;'output-ns':number}
-export function NativePads(){
+export default function NativePads(){
   const [pads,Pads]=useState<Pads>(),[open,Open]=useState(false),[error,ErrorText]=useState(''),[busy,Busy]=useState(false)
   const [history,History]=useState<Pads[]>([])
   const c=example(open?'open':'button')

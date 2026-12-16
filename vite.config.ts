@@ -50,6 +50,14 @@ export default defineConfig({
             { name: 'projection', test: /node_modules[\\/]three[\\/]/, tags: ['$initial'] },
             { name: 'webgl', test: /node_modules[\\/]three[\\/]/ },
             { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
+            // Share one initial chunk across the bench and instrument panels.
+            // Keep the offline installer independent for the lesson catalogue.
+            {
+              name: 'lab',
+              test: /[\\/](?:packages|fixtures|apps[\\/]web)[\\/](?!offline\.ts)/,
+              tags: ['$initial'],
+              minShareCount: 2,
+            },
             {
               name: 'editor',
               test: /node_modules\/(@codemirror|codemirror|@lezer|@marijn|style-mod|crelt|w3c-keyname)\//,

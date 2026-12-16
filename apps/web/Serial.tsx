@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Activity, ArrowDownToLine, FileDown, Send } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import { rxLimit } from '../../packages/board-uno'
+import { rxLimit } from '../../packages/board-uno/serial'
 import {
   completeLines,
   hexByte,
@@ -19,7 +19,6 @@ export type Monitor = {
   line: string
   ending: string
 }
-export const initialMonitor: Monitor = { view: 'Text', line: '', ending: '\n' }
 
 type Props = {
   f: Frame
@@ -31,7 +30,19 @@ type Props = {
   expanded: boolean
 }
 
-export function Serial({ f, uno, state, change, send, mark, expanded }: Props) {
+export default function Serial({
+  details,
+  ...props
+}: Props & { details?: { index: number; expand?: () => void } }) {
+  return (
+    <>
+      <Terminal {...props} />
+      {details && <SerialDetails f={props.f} {...details} />}
+    </>
+  )
+}
+
+function Terminal({ f, uno, state, change, send, mark, expanded }: Props) {
   const { view, selected, line, ending } = state
   const { serial, serialDropped, serialPort: port } = f
   const count = serial.length
@@ -247,7 +258,7 @@ function Output({ f, inspect }: { f: Frame; inspect: (index: number) => void }) 
   )
 }
 
-export function SerialDetails({ f, index, expand }: { f: Frame; index: number; expand?: () => void }) {
+function SerialDetails({ f, index, expand }: { f: Frame; index: number; expand?: () => void }) {
   const port = f.serialPort
   const byte = f.serial[index]
   const e = byte && serialEvent(f.serial, index)

@@ -11,7 +11,7 @@ import {
   type Comparison,
   type Pulse,
   type Trial,
-} from '../../packages/lessons/sampling'
+} from '../../packages/lessons/pulses'
 import { pack } from '../../packages/schema/project'
 import type { Circuit } from '../../packages/topology'
 import { download, type Program } from './firmware'

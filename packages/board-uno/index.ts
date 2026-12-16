@@ -14,10 +14,11 @@ import {
 } from 'avr8js'
 import { parseHex } from './hex'
 import { UnoADC } from './adc'
+import { rxLimit } from './serial'
 import type { Reading, Driver } from '../electrical'
+export { rxLimit }
 
 const modes: Driver[] = [0, 1, 'Z', 'pull']
-export const rxLimit = 4096
 export class Uno {
   cpu: CPU
   adc: UnoADC

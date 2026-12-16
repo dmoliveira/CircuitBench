@@ -29,6 +29,12 @@ async function step(page, lab) {
   if (flat || (await bench.getAttribute('data-graphics'))) {
     await page.locator(`[data-graphics="${flat ? '2d' : '3d'}"]`).waitFor()
   }
+  // Include the initial instrument even if a slow download outlasts the step.
+  await page
+    .locator(
+      '.trayBody > :is(.scope,.terminal,.meter,.diagnostics,.adcInstrument,.spiInstrument,.climateInstrument)',
+    )
+    .waitFor()
   assert.equal(new URL(page.url()).searchParams.get('lab'), String(lab))
   return save(page, page.getByTitle('Export trace JSON'))
 }

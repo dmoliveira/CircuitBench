@@ -1,51 +1,12 @@
-import { useMemo, useState } from 'react'
 import { Binary, ChevronLeft, ChevronRight, FileDown } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import {
-  quadrature,
-  phaseCsv,
-  phaseNote,
-  signed,
-  unoPhases,
-} from '../../packages/instruments/quadrature'
+import { phaseCsv, signed } from '../../packages/instruments/quadrature'
 import { TraceWave } from './Bus'
 import { download } from './firmware'
 import { tones } from './Scope'
+import { stableTicks, type useQuadrature } from './useDecoders'
 
-const stableTicks = 16000
-export function useQuadrature(f: Frame, enabled: boolean, uno: boolean) {
-  const [config, configure] = useState(uno ? unoPhases : { a: 'IO5', b: 'IO4' })
-  const [hold, setHold] = useState(0)
-  const [tick, choose] = useState<number>()
-  const [detail, zoom] = useState(false)
-  const [raw, stable] = useMemo(() => {
-    const trace = enabled ? f.trace : []
-    return [quadrature(trace, f.cycle, config), quadrature(trace, f.cycle, config, stableTicks)]
-  }, [enabled, f.trace, f.cycle, config])
-  const capture = hold ? stable : raw
-  const { edges } = capture
-  const index = tick === undefined ? edges.length - 1 : edges.findIndex((e) => e.cycle === tick)
-  const edge = edges[index]
-  const note = edge && phaseNote(config, edge, hold, f.gap)
-  return {
-    config,
-    configure,
-    raw,
-    stable,
-    capture,
-    hold,
-    setHold,
-    detail,
-    zoom,
-    tick,
-    choose,
-    index,
-    edge,
-    note,
-  }
-}
-
-export function Quadrature({
+export default function Quadrature({
   f,
   pins,
   state,

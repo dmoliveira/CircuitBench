@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { breadX, unoX, sockets, type Board, type Circuit, type Wire, type Part } from '../topology'
 import { centre, curve, route, switchDeck, terminals, type Pose } from './geometry'
 import { breadSkin, pcbSkin, label, glowTexture } from './textures'
-import { inputSetting, type Frame } from '../runtime'
+import { inputSetting, type Frame } from '../runtime/frame'
 import { displayPaths, isDigit } from '../topology/digit'
 import { positions } from '../topology/encoder'
 import { lens as digitLens } from './digit'

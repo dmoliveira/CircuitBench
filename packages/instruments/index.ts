@@ -1,5 +1,4 @@
-import type { Frame, Sample } from '../runtime'
-import { ps } from '../runtime'
+import { ps, type Frame, type Sample } from '../runtime/frame'
 import type { Topology } from '../topology'
 import { intervalStats, series, type Probe, type Window } from './measurement'
 export * from './measurement'

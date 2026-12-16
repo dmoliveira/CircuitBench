@@ -30,7 +30,8 @@ import type { LampTrial } from '../../packages/lessons/lamp'
 import PartArt from './PartArt'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
-import { branches, mix } from './branches'
+import { branches, current, mix, voltage } from './branches'
+import { Palette } from './Palette'
 import { isDigit } from '../../packages/topology/digit'
 import { displayReading } from '../../packages/electrical/display'
 import { DisplayFace, DisplayGuide, SegmentMap, segmentRoute, commonMove } from './Display'
@@ -38,30 +39,6 @@ import { EncoderPad, swapPhases, type EncoderControls } from './Encoder'
 import { workMs, workSetting } from '../../packages/instruments/interrupts'
 import { findingKey, groupFindings, type Finding } from '../../packages/instruments/diagnostics'
 
-export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
-export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
-export const colours = ['#ffac24', '#ec4b3b', '#54bdec', '#4dd99c', '#965ed9', '#37404b', '#f3f1dd']
-export function Palette({ value, pick }: { value: string; pick: (v: string) => void }) {
-  return (
-    <div className="palette">
-      {colours.map((c) => (
-        <button
-          aria-label={`Use ${c}`}
-          key={c}
-          className={value === c ? 'chosen' : ''}
-          onClick={() => pick(c)}
-          style={{ background: c }}
-        />
-      ))}
-      <input
-        aria-label="Custom colour"
-        type="color"
-        value={value}
-        onChange={(e) => pick(e.target.value)}
-      />
-    </div>
-  )
-}
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -101,7 +78,7 @@ function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) 
     </button>
   )
 }
-export function Guide(props: Props) {
+export default function Guide(props: Props) {
   const { lesson: l, num, inspect, tab, open, close, press, f, progress, running, c, advanced } = props
   const [hint, H] = useState(false)
   const button = c.parts.find((p) => p.kind === 'button')

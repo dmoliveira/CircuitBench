@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 async function download(page: Page, title: string) {
@@ -6,6 +6,42 @@ async function download(page: Page, title: string) {
   await page.getByTitle(title).click()
   return readFileSync(await (await file).path(), 'utf8')
 }
+
+test.describe('on-demand tools', () => {
+  test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('a slow or missing panel cannot replace a newer selection or change the recording', async ({
+    page,
+  }) => {
+    const pending = Promise.withResolvers<Route>()
+    await page.route('**/Serial-*.js', (route) => pending.resolve(route), { times: 1 })
+    await page.route('**/Adc-*.js', (route) => route.abort())
+    await page.route('**/Guide-*.js', (route) => route.abort())
+    await page.goto('./?lab=24')
+    await page.getByTitle('Step 1 ms').tap()
+    const spi = page.getByTitle('SPI decoder')
+    await page.getByRole('button', { name: 'SPI byte 2: MOSI 3D, MISO A6' }).tap()
+    await page.getByRole('button', { name: 'SPI bit 5: MOSI 1, MISO 1' }).tap()
+    const trace = await download(page, 'Export trace JSON')
+    await page.getByTitle('Serial monitor').tap()
+    await expect(page.locator('.trayBody')).toContainText('Opening Serial monitor')
+    await spi.tap()
+    const ready = page.waitForResponse('**/Serial-*.js')
+    await (await pending.promise).continue()
+    await (await ready).finished()
+    await expect(page.locator('.spiStamp')).toContainText('Tick 7347')
+    await page.getByTitle('ADC samples').tap()
+    await expect(page.getByRole('alert')).toContainText('Could not open ADC samples')
+    await page.getByTitle('Lab guide and inspector').tap()
+    await expect(page.locator('.guide [role="alert"]')).toContainText('Could not open lab guide')
+    await page.getByRole('button', { name: 'Close lab guide' }).tap()
+    await page.getByTitle('Serial monitor').tap()
+    await expect(page.locator('.terminal')).toBeVisible()
+    await spi.tap()
+    await expect(page.locator('.spiStamp')).toContainText('Tick 7347')
+    expect(await download(page, 'Export trace JSON')).toBe(trace)
+  })
+})
 
 test('a firmware print points to the simultaneous GPIO levels at the exact callback tick', async ({
   page,

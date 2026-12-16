@@ -1,14 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeftRight,
@@ -72,13 +62,14 @@ import { example, examples, type Example } from '../../packages/topology/example
 import { lessons } from '../../packages/lessons'
 import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { LampTrial } from '../../packages/lessons/lamp'
-import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime'
+import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import type { Command, WorkerFrame } from '../../packages/runtime/worker'
 import { parseHex } from '../../packages/board-uno/hex'
 import { TeachingC3 } from '../../packages/board-c3'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
-import { Parts, type Choice } from './Parts'
-import { Guide, Palette, type Sweep } from './Guide'
+import type { Choice } from './Parts'
+import type { Sweep } from './Guide'
+import { Palette } from './Palette'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
@@ -88,31 +79,23 @@ import { archiveLimit, pack, unpack, validateProject } from '../../packages/sche
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { LocalBenches } from './LocalBenches'
 import { prepare, restore, session, useRecovery, type Opened, type Recording } from './workspace'
-import { NativePads, request } from './Companion'
+import { request } from './companionApi'
 import { enableOffline, local } from './offline'
 import { OfflineFiles } from './OfflineFiles'
 import { useGraphics } from './useRenderer'
+import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 
-// A failed optional download must not unmount a running circuit or its draft.
-function panel<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
-  return lazy(() =>
-    load().catch(() => ({
-      default: () => (
-        <p className="panelError" role="alert">
-          This tool could not load. Check offline files in Lab settings, then reload the lab.
-        </p>
-      ),
-    })),
-  )
-}
-const Code = panel(() => import('./Code'))
-const Schematic = panel(() => import('./Schematic'))
-const Notebook = panel(() => import('./Notebook'))
-const LampCheck = panel(() => import('./LampCheck'))
-const Sampling = panel(() => import('./Sampling'))
+const Parts = drawer('parts', 'components', () => import('./Parts'))
+const Guide = drawer('guide', 'lab guide', () => import('./Guide'))
+const Code = panel('editor', () => import('./Code'))
+const Schematic = panel('schematic', () => import('./Schematic'))
+const Notebook = panel('lab notebook', () => import('./Notebook'))
+const LampCheck = panel('circuit check', () => import('./LampCheck'))
+const Sampling = panel('sensor timing', () => import('./Sampling'))
+const NativePads = panel('native C3 pad test', () => import('./Companion'))
 const tools = [
   ['select', 'Select', MousePointer2],
   ['pan', 'Pan', Hand],
@@ -226,15 +209,7 @@ function Modal({
             <X />
           </button>
         </div>
-        <Suspense
-          fallback={
-            <p className="modalBody" role="status">
-              Opening {title}…
-            </p>
-          }
-        >
-          {children}
-        </Suspense>
+        {children}
       </div>
     </dialog>
   )
@@ -1234,62 +1209,46 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             </div>
           </>
         ) : view === 'Schematic' ? (
-          <Suspense
-            fallback={
-              <p className="schematic" role="status">
-                Opening schematic…
-              </p>
-            }
-          >
-            <Schematic c={c} t={t} f={f} pick={select} />
-          </Suspense>
+          <Schematic c={c} t={t} f={f} pick={select} />
         ) : (
-          <Suspense
-            fallback={
-              <p className="schematic" role="status">
-                Opening editor…
-              </p>
-            }
-          >
-            <Code
-              program={program}
-              draft={draft}
-              compiler={services.uno}
-              compiled={(prog) => {
+          <Code
+            program={program}
+            draft={draft}
+            compiler={services.uno}
+            compiled={(prog) => {
+              reset()
+              Record(undefined)
+              Program(prog)
+              Draft(prog.source)
+              Message(`Compiled · ${prog.hash.slice(0, 12)}`)
+            }}
+            write={(s) => {
+              if (started.current) reset()
+              Draft(s)
+            }}
+            c3={c.board === 'c3'}
+            load={() => input.current?.click()}
+            reset={() => {
+              void whenReady(firmware(key, c.board), (starter) => {
                 reset()
                 Record(undefined)
-                Program(prog)
-                Draft(prog.source)
-                Message(`Compiled · ${prog.hash.slice(0, 12)}`)
-              }}
-              write={(s) => {
-                if (started.current) reset()
-                Draft(s)
-              }}
-              c3={c.board === 'c3'}
-              load={() => input.current?.click()}
-              reset={() => {
-                void whenReady(firmware(key, c.board), (starter) => {
-                  reset()
-                  Record(undefined)
-                  // Recreate the editor even if the current HEX is the cached default.
-                  Program({ ...starter })
-                  Draft(starter.source)
-                })
-              }}
-              apply={() => {
-                try {
-                  new TeachingC3(draft, () => {})
-                  reset()
-                  Record(undefined)
-                  Program({ ...program, image: draft, source: draft })
-                  Message('Teaching sketch applied.')
-                } catch (e) {
-                  Message(String(e))
-                }
-              }}
-            />
-          </Suspense>
+                // Recreate the editor even if the current HEX is the cached default.
+                Program({ ...starter })
+                Draft(starter.source)
+              })
+            }}
+            apply={() => {
+              try {
+                new TeachingC3(draft, () => {})
+                reset()
+                Record(undefined)
+                Program({ ...program, image: draft, source: draft })
+                Message('Teaching sketch applied.')
+              } catch (e) {
+                Message(String(e))
+              }
+            }}
+          />
         )}
       </section>
       {right && (

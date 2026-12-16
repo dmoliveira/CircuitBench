@@ -1,42 +1,13 @@
-import { useMemo, useState } from 'react'
 import { Binary } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import {
-  busHex,
-  cbtReply,
-  decodeI2c,
-  i2cAck,
-  i2cCsv,
-  i2cLabel,
-  i2cMeaning,
-  i2cNote,
-  unoI2c,
-} from '../../packages/instruments/i2c'
-import { BusWave, TransferPicker, useTransfer } from './Bus'
+import { busHex, i2cAck, i2cCsv, i2cLabel, i2cMeaning } from '../../packages/instruments/i2c'
+import { BusWave, TransferPicker } from './Bus'
+import type { useI2c } from './useDecoders'
 import { tones } from './Scope'
 
 const wires = ['scl', 'sda'] as const
-export function useI2c(f: Frame, enabled: boolean, thermometer: boolean) {
-  const [config, configure] = useState(unoI2c)
-  const [interpret, setInterpret] = useState(thermometer)
-  const capture = useMemo(
-    () => (enabled ? decodeI2c(f.trace, config) : { transfers: [] }),
-    [enabled, f.trace, config],
-  )
-  // Select the acknowledgement by default so an address NACK and the
-  // controller's final NACK can be compared directly on the same scale.
-  const selection = useTransfer(capture.transfers, 8)
-  const { transfer, index, bit } = selection
-  const word = transfer?.words[index]
-  const reply = interpret && transfer ? cbtReply(transfer) : undefined
-  const note =
-    transfer && word
-      ? i2cNote(config, transfer, index, bit) + (reply ? `\nCB-T · ${reply}` : '')
-      : undefined
-  return { ...selection, config, configure, capture, word, note, interpret, setInterpret, reply }
-}
 
-export function I2c({
+export default function I2c({
   f,
   pins,
   state,

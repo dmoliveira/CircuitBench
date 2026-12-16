@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react'
 import {
   Binary,
   BookOpen,
@@ -9,17 +8,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import {
-  contactCsv,
-  contactNote,
-  debounce,
-  holdTimes,
-  type ContactEdge,
-} from '../../packages/instruments/debounce'
+import { contactCsv, holdTimes, type ContactEdge } from '../../packages/instruments/debounce'
 import type { Frame } from '../../packages/runtime'
 import { TraceWave } from './Bus'
 import { download } from './firmware'
 import { tones } from './Scope'
+import type { useDebounce } from './useDecoders'
 
 const pins = ['D2', 'D8', 'ideal']
 const decision = {
@@ -39,21 +33,6 @@ const missing = {
 }
 function duration(ticks: number) {
   return ticks < 16000 ? `${ticks / 16} µs` : `${Number((ticks / 16000).toFixed(4))} ms`
-}
-
-export function useDebounce(f: Frame, enabled: boolean) {
-  const [tick, choose] = useState<number>()
-  const [hold, setHold] = useState(20)
-  const [zoom, magnify] = useState(false)
-  const result = useMemo(
-    () => debounce(enabled ? f.trace : [], f.cycle, hold),
-    [f.trace, f.cycle, hold, enabled],
-  )
-  const { intervals } = result
-  const index = tick == null ? intervals.length - 1 : intervals.findIndex((e) => e.cycle === tick)
-  const edge = intervals[index]
-  const note = edge && contactNote(result, edge, f.gap)
-  return { tick, choose, hold, setHold, zoom, magnify, result, index, edge, note }
 }
 
 function Timing({ edge, mark }: { edge: ContactEdge; mark?: () => void }) {
@@ -96,7 +75,7 @@ function Timing({ edge, mark }: { edge: ContactEdge; mark?: () => void }) {
   )
 }
 
-export function Debounce({
+export default function Debounce({
   f,
   state,
   mark,

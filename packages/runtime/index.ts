@@ -1,8 +1,7 @@
 import { Uno } from '../board-uno'
-import type { Conversion } from '../board-uno/adc'
 import { TeachingC3 } from '../board-c3'
-import { CB8, type ShiftStatus } from '../electrical/cb8'
-import { CBT, type ThermometerStatus } from '../electrical/cbt'
+import { CB8 } from '../electrical/cb8'
+import { CBT } from '../electrical/cbt'
 import { type Circuit, type Part, compile, profiles, switchSetting } from '../topology'
 import { brush, chatterUs, phaseTicks, positions } from '../topology/encoder'
 import { bounceUs } from '../topology/button'
@@ -15,77 +14,14 @@ import {
   type Diagnostic,
   type Driver,
   type Inputs,
-  type Reading,
   type Level,
 } from '../electrical'
+import type { Byte, Frame, Sample, SerialFormat, Stimulus, Trigger } from './frame'
+export * from './frame'
 
-export type Sample = {
-  cycle: number
-  values: Record<string, number | null>
-  bits: Record<string, 0 | 1 | 'X' | 'Z'>
-  // A circuit edit can move a lead without advancing the clock. A timestamp
-  // alone cannot identify which side of that boundary a reading came from.
-  rewired?: true
-}
-export type Byte = { cycle: number; byte: number }
-// The first event number is one-based, matching the UI and CSV. Runs of
-// identically configured bytes share one entry in the worker message.
-export type SerialFormat = { firstEvent: number; format: string; frameCycles: number }
-export type Stimulus = { cycle: number; id: string; value: number }
-export type Trigger = { pin: string; edge: 'rising' | 'falling' }
 export function crossed(edge: Trigger['edge'], before: Level, after: Level) {
   return edge === 'rising' ? before === 0 && after === 1 : before === 1 && after === 0
 }
-export type Frame = {
-  cycle: number
-  reading: Reading
-  serial: Byte[]
-  serialDropped: number
-  serialFormats: SerialFormat[]
-  serialPort?: Uno['serialPort']
-  adc: Conversion[]
-  adcDropped: number
-  trace: Sample[]
-  drive: Record<string, Driver>
-  registers?: Record<string, ShiftStatus>
-  thermometers?: Record<string, ThermometerStatus>
-  inputs: Inputs
-  brightness: Inputs
-  baud: number
-  pc: number
-  rate: number
-  gap: boolean
-  error?: string
-  paused?: boolean
-  triggered?: Trigger
-  samples: Inputs
-  log: Stimulus[]
-  replayable: boolean
-}
-export const emptyFrame: Frame = {
-  cycle: 0,
-  reading: blank,
-  serial: [],
-  serialDropped: 0,
-  serialFormats: [],
-  adc: [],
-  adcDropped: 0,
-  trace: [],
-  drive: {},
-  inputs: {},
-  brightness: {},
-  baud: 0,
-  pc: 0,
-  rate: 0,
-  gap: false,
-  samples: {},
-  log: [],
-  replayable: true,
-}
-export const ps = (cycle: number) => String(BigInt(cycle) * 62500n)
-// During replay the recovered draft can already contain a control's final
-// setting. Only the worker knows its position at the displayed instant.
-export const inputSetting = (p: Part, f: Frame) => (f.cycle ? f.inputs[p.id] : p.setting)
 const intensity = (amps: number) => Math.sqrt(Math.max(0, Math.min(1, amps / 0.003)))
 export class Lab {
   cpu: Uno | TeachingC3

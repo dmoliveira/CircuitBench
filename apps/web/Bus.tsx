@@ -1,20 +1,9 @@
-import { useState } from 'react'
 import { FileDown } from 'lucide-react'
 import type { Frame, Sample } from '../../packages/runtime'
 import { series, signal, type Window } from '../../packages/instruments'
 import { download } from './firmware'
 import { tones } from './Scope'
-
-type Pick = { start: number; byte: number; bit: number }
-type Transfer = { start: number; end: number; words: { samples: { cycle: number }[] }[]; fault?: string }
-
-// Absolute ticks survive eviction of earlier transactions. Only Latest may
-// follow a new transaction when the trace ring advances.
-export function useTransfer<T extends Transfer>(transfers: T[], defaultBit: number) {
-  const [pick, choose] = useState<Pick>()
-  const transfer = pick ? transfers.find((t) => t.start === pick.start) : transfers.at(-1)
-  return { pick, choose, transfer, index: pick?.byte ?? 0, bit: pick?.bit ?? defaultBit }
-}
+import type { Transfer, TransferPick as Pick } from './useDecoders'
 
 export function TransferPicker({
   label,

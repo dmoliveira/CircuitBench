@@ -4,7 +4,7 @@ import {cpp} from '@codemirror/lang-cpp'
 import {oneDark} from '@codemirror/theme-one-dark'
 import {Download,Upload} from 'lucide-react'
 import {type Program,download} from './firmware'
-import {request} from './Companion'
+import {request} from './companionApi'
 import {parseHex} from '../../packages/board-uno/hex'
 import {sha} from '../../packages/schema/project'
 

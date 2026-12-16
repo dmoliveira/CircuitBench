@@ -43,20 +43,15 @@ import { potential } from '../../packages/electrical'
 import { isDigit } from '../../packages/topology/digit'
 import { displayReading } from '../../packages/electrical/display'
 import { download } from './firmware'
-import { current } from './Guide'
-import { Meter, type MeterProps } from './Meter'
+import type { MeterProps } from './Meter'
 import { Diagnostics, investigation, type ProbeAction } from './Diagnostics'
-import { initialMonitor, Serial, SerialDetails } from './Serial'
-import { Adc } from './Adc'
-import { Spi, useSpi } from './Spi'
-import { I2c, useI2c } from './I2c'
-import { Quadrature, useQuadrature } from './Quadrature'
-import { Interrupts, useInterrupts } from './Interrupts'
-import { Debounce, useDebounce } from './Debounce'
-import { Greenhouse, useGreenhouse, type EnvironmentControls } from './Greenhouse'
+import type { Monitor as MonitorState } from './Serial'
+import { panel } from './panel'
+import { useSpi, useI2c, useQuadrature, useInterrupts, useDebounce, useGreenhouse } from './useDecoders'
+import type { EnvironmentControls } from './Greenhouse'
 import { markers, type Method } from '../../packages/instruments/interrupts'
 import { readMeter } from './multimeter'
-import { mix } from './branches'
+import { current, mix } from './branches'
 import { Scope, tones, probeName, cursorNote } from './Scope'
 
 const tabs = [
@@ -73,6 +68,16 @@ const tabs = [
   ['Debounce', Waves],
   ['Greenhouse dashboard', Sprout],
 ] as const
+const Serial = panel(tabs[1][0], () => import('./Serial'))
+const Meter = panel(tabs[3][0], () => import('./Meter'))
+const Adc = panel(tabs[5][0], () => import('./Adc'))
+const Spi = panel(tabs[6][0], () => import('./Spi'))
+const I2c = panel(tabs[7][0], () => import('./I2c'))
+const Quadrature = panel(tabs[8][0], () => import('./Quadrature'))
+const Interrupts = panel(tabs[9][0], () => import('./Interrupts'))
+const Debounce = panel(tabs[10][0], () => import('./Debounce'))
+const Greenhouse = panel(tabs[11][0], () => import('./Greenhouse'))
+
 type Props = {
   f: Frame
   c: Circuit
@@ -137,7 +142,7 @@ export function Instruments({
   const [a, A] = useState(input),
     [b, B] = useState(output),
     [scale, S] = useState(preset?.msPerDiv ?? 100)
-  const [monitor, Monitor] = useState(initialMonitor)
+  const [monitor, Monitor] = useState<MonitorState>({ view: 'Text', line: '', ending: '\n' })
   const [adcIndex, chooseAdc] = useState<number>()
   const [edge, Edge] = useState<Trigger['edge']>('rising')
   const [marks, setMarks] = useState<number[]>([]),
@@ -350,6 +355,10 @@ export function Instruments({
     tab === 1 ? (monitor.view === 'Text' ? lineNote(f) : serialNote(f, monitor.selected)) : undefined
   const timing = tab === 1 && monitor.view === 'Timing'
   const byteIndex = monitor.selected == null ? f.serial.length - 1 : monitor.selected - f.serialDropped
+  const serialDetails =
+    timing || (tab === 1 && !c.parts.length)
+      ? { index: byteIndex, expand: timing && !big ? expand : undefined }
+      : undefined
   const marker =
     timing && f.paused && f.serial[byteIndex]
       ? locateEvent(f.trace, f.cycle, f.serial[byteIndex].cycle, scale, preset?.anchored)
@@ -589,27 +598,6 @@ export function Instruments({
               />
             </div>
           )}
-          {tab === 1 && (
-            <Serial
-              f={f}
-              uno={c.board === 'uno'}
-              state={monitor}
-              change={Monitor}
-              send={send}
-              expanded={big}
-              mark={
-                marker
-                  ? () => {
-                      S(marker.scale)
-                      setDetail(undefined)
-                      setMarks([marker.offset])
-                      show(0)
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {tab === 3 && <Meter {...multimeter} {...{ f, c, t }} />}
           {diagnosis && (
             <Diagnostics
               {...{ c, f, probe }}
@@ -641,7 +629,29 @@ export function Instruments({
               }
             />
           )}
-          {climateTab && environment ? (
+          {tab === 1 ? (
+            <Serial
+              f={f}
+              uno={c.board === 'uno'}
+              state={monitor}
+              change={Monitor}
+              send={send}
+              expanded={big}
+              details={serialDetails}
+              mark={
+                marker
+                  ? () => {
+                      S(marker.scale)
+                      setDetail(undefined)
+                      setMarks([marker.offset])
+                      show(0)
+                    }
+                  : undefined
+              }
+            />
+          ) : tab === 3 ? (
+            <Meter {...multimeter} {...{ f, c, t }} />
+          ) : climateTab && environment ? (
             <Greenhouse
               {...{ c, f, select, replays }}
               {...environment}
@@ -697,9 +707,8 @@ export function Instruments({
                   : undefined
               }
             />
-          ) : timing || (tab === 1 && !c.parts.length) ? (
-            <SerialDetails f={f} index={byteIndex} expand={timing && !big ? expand : undefined} />
-          ) : (
+          ) : null}
+          {tab < 5 && !serialDetails && (
             <div className="readouts">
               <div className="eyebrow">
                 Live readings {f.gap && <span title="Older events outside display ring">· clipped</span>}

@@ -13,7 +13,7 @@ type Props = {
   expanded: boolean
 }
 
-export function Adc({ f, selected, choose, mark, expanded }: Props) {
+export default function Adc({ f, selected, choose, mark, expanded }: Props) {
   const last = f.adcDropped + f.adc.length
   const first = f.adcDropped + 1
   const index = selected ?? last
