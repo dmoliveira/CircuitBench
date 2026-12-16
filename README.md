@@ -60,10 +60,13 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 1. Run [Lab 01](https://dmoliveira.github.io/CircuitBench/?lab=1), hold **SW1**, release and choose **Compare boards**. Leave **Use my Uno press** checked. The C3 opens with its own wiring and editable teaching sketch. **Return to Uno** brings your original circuit back.
 2. Run the C3, press and release. In the guide, compare D8 and IO4 under load. **Log comparison** records both readings in Lab 16. [Starting directly on the C3](https://dmoliveira.github.io/CircuitBench/?lab=16) gives you a labelled Uno example.
 3. Predict the effect of changing R1 to **470 Ω**, then try it. Why does IO4 fall slightly while the LED draws more current?
+4. With the 1 kΩ starter, choose **Check my circuit → What if the return jumper W2 were open?** IO4 stays high on both copies, but the LED current drops from **1.256 mA** to **0.000 mA**. Download **Check JSON** to estimate IO4’s output resistance in the workbook.
 
 [![Three simulated presses. At 1 kΩ the Uno and C3 draw 2.899 and 1.256 mA. At 470 Ω the C3 draws 2.574 mA and IO4 reads 3.236 V.](docs/images/boards.webp)](https://dmoliveira.github.io/CircuitBench/?lab=16#notebook)
 
-[Classroom exercise and calculations](docs/teaching.md#compare-uno-and-esp32-c3) · [Recover your Uno work](docs/projects.md#compare-boards-in-one-tab) · [Analyse your three traces in Python](docs/CircuitBench.ipynb) · [Measurement checks](evidence/#cycle-30--compare-boards)
+**Try three editable sketches.** In [Lab 16 → Code → Examples](https://dmoliveira.github.io/CircuitBench/?lab=16), preview **Constant output**, **Inverted button** or **Serial messages**. Which one keeps the lamp on while IO5 floats? Which one can miss a quick tap? Choose **Restore example** for the original button check.
+
+[Classroom exercise and calculations](docs/teaching.md#compare-uno-and-esp32-c3) · [Recover your Uno work](docs/projects.md#compare-boards-in-one-tab) · [Analyse the readings in Python](docs/CircuitBench.ipynb) · [Measurement checks](evidence/#cycle-31--esp32-c3-teaching-sketches)
 
 ## 🌿 Why does only one sensor report a fault?
 

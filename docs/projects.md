@@ -37,6 +37,8 @@ Editing stops the simulation. **Review → How to run my changes** explains the 
 - **Local Uno companion:** choose **Compile Uno**. A successful build loads its application. Editing again while the compiler works prevents that result from replacing the newer draft.
 - **ESP32-C3 teaching model:** edit the `setup()` and `loop()` statements and choose **Apply teaching sketch**. If a statement is unsupported, the editor selects its line. Correct it and apply again. Try `digitalWrite(4, HIGH);` with pin 4 configured as OUTPUT. At 1 ms the supplied lamp should draw 1.256 mA, even without a press.
 
+In [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16), **Code → Examples** previews three complete teaching sketches and a question for each. Press Escape to keep your current draft. **Apply example** powers off and replaces the sketch and recording, keeping the wiring, component values and edit history. To keep a recording, save a snapshot first. **Serial messages** prints one line at a time. Pause and select a line to see its UTF-8 bytes in **Timing**. Every byte in a single print has the same teaching timestamp.
+
 **Use loaded version** returns to the last loaded program and keeps an eligible replay. **Restore example** reloads the lesson originals. When asked to replace a draft, you can download its source, keep editing, or confirm and then **Recover previous draft** in Code. That one-step recovery is in memory; use a snapshot or `.cbench` file before changing projects or closing the tab.
 
 ### Compare boards in one tab

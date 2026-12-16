@@ -270,10 +270,10 @@ export const lessons: Lesson[] = [
     question: 'What changes at 3.3 volts?',
     predict:
       'The Uno example draws 2.899 mA with a 1 kΩ resistor and a 2 V LED. Will the same parts draw more or less current at 3.3 V?',
-    test: 'Run the ESP32-C3 teaching circuit. Hold SW1 or Space until IO5 falls and IO4 rises, then release. Open Lab guide → Log comparison. The Uno column uses an example unless you brought a measured press from Lab 01 → Compare boards.',
+    test: 'Run the ESP32-C3 teaching circuit. Hold SW1 or Space until IO5 falls and IO4 rises, then release. Open Lab guide → Log comparison. The Uno column uses an example unless you brought a measured press from Lab 01 → Compare boards. Choose Check my circuit. Predict how opening W2 changes IO4 and the current, then reveal the open-return result.',
     why: 'IO5 replaces D2 and IO4 replaces D8. With the same LED and resistor, less voltage remains to drive current at 3.3 V. The model includes 25 Ω at the output and a 10 Ω LED slope. It models event order, not native C3 timing.',
     change:
-      'Select 470 Ω in the guide. Predict the new current with (3.3 − 2) / (470 + 25 + 10) A. Run and press again. How close is the result to the 1 kΩ Uno example? Why is IO4 below 3.3 V?',
+      'Select 470 Ω in the guide. Predict the new current with (3.3 − 2) / (470 + 25 + 10) A. Run and press again. How close is the result to the 1 kΩ Uno example? Why is IO4 below 3.3 V? Next, try Code → Examples. Which sketch lights the LED on release?',
   },
   {
     key: 'mixer',

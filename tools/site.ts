@@ -35,8 +35,8 @@ for ohms in (1000, 2000):
 report = pathlib.Path("CircuitBench-lamp-check.json")
 if report.exists():
     check = json.loads(report.read_text())
-    if check.get("schema") != "circuitbench.lamp-check/1":
-        raise ValueError("Use the Check JSON download, not a scope trace.")
+    if check.get("schema") != "circuitbench.lamp-check/1" or check.get("board") != "uno":
+        raise ValueError("Use the Uno Check JSON download here. See Lab 16 for C3 checks.")
     ticks_per_us = check["clockHz"]/1e6
     print("HEX SHA-256:", check["hexSha256"])
     for run in check["attempts"]:
@@ -278,7 +278,38 @@ if readings.get("uno-lamp") is not None:
             difference = readings[name] - readings["uno-lamp"]
             print(f"{name} − Uno: {1000*difference:+.3f} mA")
 else:
-    print("Optional: put uno-lamp.json, c3-lamp.json and c3-470.json beside this notebook.")`,
+    print("Optional: put uno-lamp.json, c3-lamp.json and c3-470.json beside this notebook.")
+
+# Lab guide → Check my circuit → Check JSON. Use the two copies from the
+# same report: same teaching sketch, load and input, one jumper removed.
+report = pathlib.Path("CircuitBench-C3-lamp-check.json")
+if report.exists():
+    check = json.loads(report.read_text(encoding="utf-8"))
+    if check.get("schema") != "circuitbench.lamp-check/1" or check.get("board") != "c3":
+        raise ValueError("Use the C3 Check JSON download from Lab 16.")
+    print(check["target"], check["engine"], check["engineVersion"], check["timeBase"])
+    print("Applied source SHA-256:", check["sourceSha256"])
+    for run in check["attempts"]:
+        print(run["name"], "·", run.get("issue", "passed"))
+        for event in run["changes"]:
+            delay = "no qualifying edge"
+            if "response" in event:
+                delay = f'{event["response"]-event["applied"]} teaching ticks'
+            print(f'  {event["ms"]} ms: IO5 {event["input"]}, IO4 {event["output"]}, {delay}, {event["amps"]*1000:.3f} mA')
+    if "openReturn" in check:
+        loaded = check["attempts"][0]["changes"][0]
+        opened = check["openReturn"]["change"]
+        assert loaded["applied"] == opened["applied"] and loaded["down"] and opened["down"]
+        for label, edge in [("Loaded", loaded), ("Without " + check["openReturn"]["wire"], opened)]:
+            assert (edge["input"], edge["output"]) == (0, 1)
+            print(f'{label}: IO4 {edge["outputVolts"]:.6f} V, {check["led"]} {1000*edge["amps"]:.6f} mA')
+        delta_i = loaded["amps"] - opened["amps"]
+        if delta_i > 1e-9:
+            print(f'Inferred output resistance: {(opened["outputVolts"]-loaded["outputVolts"])/delta_i:.3f} Ω')
+    else:
+        print("No matched open-return pair. Check the sketch and the two starter paths.")
+else:
+    print("Optional: download CircuitBench-C3-lamp-check.json to infer IO4 output resistance.")`,
   `# One resistor per die, common cathode. Driver 25 Ω, diode slope 10 Ω.
 for switches in range(8):
     currents = [1000*(5-knee)/1035 if switches & (1<<i) else 0
@@ -745,19 +776,34 @@ if trace.exists():
     data = json.loads(trace.read_text())
     scope = data.get("scope", {})
     rows = data["signals"]
+    default = ["IO5", "IO4"] if data["board"] == "c3" else ["D2", "D8"]
+    probes = scope.get("probes") or [{"pin": pin, "reference": "GND"} for pin in default]
+    def reading(row, probe):
+        pos, neg = probe["pin"], probe.get("reference")
+        if not neg:
+            return f'{pos} logic {row["bits"].get(pos, "unavailable")}'
+        label = f"{pos} − {neg}"
+        v = row["values"]
+        if pos not in v or neg not in v:
+            return label + " unavailable"
+        if v[pos] is None or v[neg] is None:
+            return label + " floating"
+        return f"{label} = {v[pos]-v[neg]:.9f} V"
     if not scope.get("cursorPs"):
         for row in rows[:25]:
-            print(int(row["tPs"])/1e9, "ms", row["values"].get("D8"), "V", row["values"].get("LED1"), "A")
+            values = row["values"]
+            readings = [reading(row, probe) for probe in probes]
+            if data["units"].get("LED1") == "A" and values.get("LED1") is not None:
+                readings.append(f'LED1 {values["LED1"]*1000:.3f} mA')
+            print(int(row["tPs"])/1e9, "ms", " · ".join(readings))
     for stamp in map(int,scope.get("cursorPs",[])):
         row = next((r for r in reversed(rows) if int(r["tPs"])<=stamp),None)
         print("Cursor at",stamp/1e9,"ms")
         if row is None or stamp>int(scope["endPs"]):
             print("Outside recorded interval")
             continue
-        for probe in scope["probes"]:
-            pos, neg = probe["pin"], probe["reference"]
-            a, b = row["values"].get(pos), row["values"].get(neg)
-            print(pos,"−",neg,"=", "Z" if a is None or b is None else f"{a-b:.9f} V")
+        for probe in probes:
+            print(reading(row, probe))
 else:
     print("Save a scope export as circuitbench.json beside this notebook to inspect it.")`),
 )

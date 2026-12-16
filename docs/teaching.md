@@ -83,6 +83,29 @@ At 470 Ω the C3 is still **0.324 mA** below the 1 kΩ Uno. Subtract the unround
 
 **Python extension.** Keep the starter sockets and start each run with power off. After a press and release, pause and choose **Export trace JSON**. Save the Uno and C3 1 kΩ files as `uno-lamp.json` and `c3-lamp.json`. Power off the C3, change R1 to 470 Ω, repeat and save `c3-470.json`. Run Lab 16 in the [workbook](CircuitBench.ipynb) beside these files. It uses the last recorded low-input/high-output state to infer resistance and LED knee from the socket voltages and current. The guide additionally checks for a switch event.
 
+### Can a high output leave the LED dark?
+
+In [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16) start with the original 1 kΩ lamp. Open **Lab guide → Check my circuit**. The single and double presses start from reset on separate copies using the applied sketch. Ask learners to predict which readings will change if W2 is removed. Expand **What if the return jumper W2 were open?** The checker actually removes the cathode jumper on another copy and repeats the press. Compare:
+
+| At the IO4 response | IO5 | IO4 | Pin voltage | LED current |
+|---|---:|---:|---:|---:|
+| Complete path | 0 | 1 | 3.269 V | 1.256 mA |
+| Return open | 0 | 1 | 3.300 V | 0.000 mA |
+
+**Log check** records the results in Lab 16 notes. **Check JSON** saves `CircuitBench-C3-lamp-check.json`. Put it beside the [workbook](CircuitBench.ipynb) and run the Lab 16 cell. Use the unrounded readings to find `(Vopen − Vloaded) / (Iloaded − Iopen)`. Expect **25 Ω**, the simulated driver resistance. Repeat with 470 Ω. Does the estimate change? This pair requires a passing starter path with a removable return. An already-broken path gives a failed check instead.
+
+The teaching engine orders input changes and polls on a shared time base of 16,000 ticks per simulated millisecond. A delay of **0 ticks** means the input changed before a poll on the same tick. A dash means no qualifying response. Compare logic and current across boards; these ticks cannot benchmark a physical ESP32-C3.
+
+**Change only the program.** Save any recording first. In **Code → Examples** predict the behaviour, choose **Apply example**, then return to **Bench**. These are different tasks from the original lamp check, which expects an active-low input and an output response within 2 ms.
+
+| Sketch | Try this | Instructor observation |
+|---|---|---|
+| Constant output | Step 1 ms. Is floating the same as zero? | No pull-up: IO5 floats until pressed. IO4 stays high, so a press cannot create a rising edge. |
+| Inverted button | Run, press and release. Add `!` before `digitalRead(5)` and apply. | The original example copies IO5, so the light goes out during a press. Adding `!` reverses the logic. |
+| Serial messages | Open **Serial monitor**, Run, then try a long and a short press. Pause and select a printed `0`. | Each poll prints `1` for released or `0` for pressed. The 100 ms wait can hide taps. Byte `30` in hex is the character `0`. CR and LF end the line. These are print events, with no UART bit timing. |
+
+Choose **Restore example**, then check again. If a custom sketch changes the result, compare the applied `sourceSha256` in the check and the scope export. The C3 trace retains the older `hash: "interpreted"` marker. For Uno, compare the executable HEX hashes instead.
+
 ### Find the metal inside a breadboard
 
 In [02 · Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) choose **Guided**. Ask for a prediction before each comparison. The named pairs move both probes and bring the whole strip into view. On a phone the pairs sit beside the meter or just below it.

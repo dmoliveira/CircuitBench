@@ -548,6 +548,21 @@ The workbook recovered a 2.000000 V knee in all three traces. Subtracting unroun
 
 Across 18 matched screens from 320 × 568 to 1587 × 1126, the C3 Hold control was immediately reachable at 1 size before the change and all 18 afterwards. Opening the guide showed both columns at all 18 sizes, including 568 × 320 landscape. All five Guided Lab 01 instrument buttons were reachable in 36/36 powered and unpowered views, up from 34/36. The [delayed project-list test](../e2e/startup.pw.ts) also verifies that a learner can type `C3` before either project panel downloads.
 
+## Cycle 31 · ESP32-C3 teaching sketches
+
+In an offline 1366 × 768 browser, export the trace after one 1 ms step, then **Check my circuit → Check JSON** on each starter. The check and trace agreed on the executable SHA-256 for Uno and on the applied-source SHA-256 for C3. The 1 ms C3 trace from `6c2162b` was 4,269 bytes. Removing just `target`, `engineVersion`, `timeBase` and `sourceSha256` from the updated trace reproduced all 4,269 bytes. The schema 1 `clockHz` field converts ticks to simulated time, not native C3 instructions.
+
+| Applied contact → response | Single press, release | Double press, release, press, release |
+|---|---|---|
+| Uno · AVR8js ticks | 158, 92 | 93, 170, 141, 84 |
+| C3 · teaching ticks | 11360, 3200 | 0, 2240, 7520, 12800 |
+
+With the stock C3 sketch, the contact at tick 1,600,000 led to IO4 high at 1,611,360 on **both** copies. The loaded copy measured 3.268599 V, 1.256039 mA. The copy without W2 measured 3.300000 V, 0 mA. The [Lab 16 cell](../docs/CircuitBench.ipynb) recovered **25.000 Ω** from the unrounded pair. Removing W2 on the bench gave 0/2 and the same first response, while Undo and recheck gave 2/2. The [checker tests](../tests/checkLamp.test.ts) repeat this with a 470 Ω load and a renamed, relocated jumper.
+
+**Ordering.** On the double press the first contact coincided with a poll at tick 464,000. The trace contained IO5/IO4 = 0/0, then 0/1 on that tick. The [edge tests](../tests/button.test.ts) distinguish that response from a zero-duration tap, a release before the next poll, and IO6 toggling while IO4 was already high. The latter previously credited an unrelated change as a press. Splitting a capture across frames or reading it all at once now selects the same first light.
+
+**Sketches.** The [teaching tests](../tests/teaching.test.ts) replay all three [gallery programs](../packages/board-c3/examples.ts) from reset. A 10–172 ms press sampled at 4, 115 and 220 ms gave IO4 = **1/1/1** (constant), **1/0/1** (inverted) and **0/1/0** (serial). UTF-8, CRLF and print ticks survived repeat runs including a truncated history. Each print shares one timestamp; there are no reconstructed UART frames. In 42 previews across 14 matched sizes, **Apply example** was in view without scrolling 42 times, up from 31 in the first layout. Escape, Close and Apply returned focus to Examples, instead of the page body. [Offline editor and recovery checks](../e2e/code.pw.ts).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
