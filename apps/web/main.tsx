@@ -943,7 +943,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary',
           ))
       )
         return

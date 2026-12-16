@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { unzipSync } from 'fflate'
+
+const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const resistance = (p: Page) => p.getByLabel('Resistance · Ω', { exact: true })
+const select = (p: Page, id: string) => p.locator(`circle[data-id="${id}"]`).click()
+
+test('the meter across b6 and b12 only changes on an accepted resistor edit', async ({ page: p }) => {
+  await p.goto('./?lab=2')
+  await p.getByTitle('Place Resistor').click()
+  await btn(p, 'By name').click()
+  await p.getByLabel('Start socket').fill('b6')
+  await btn(p, 'Place').click()
+  await p.getByLabel('Positive probe').selectOption('b6')
+  await p.getByLabel('Negative probe').selectOption('b12')
+  const field = resistance(p)
+  const undo = btn(p, 'Undo')
+  const lcd = p.locator('.lcd')
+  const error = p.locator('.partValue [role=alert]')
+  const key = p.locator('.bandKey')
+  await expect(field).toHaveAccessibleDescription(/Allowed.*In circuit · 1000 Ω/)
+  await expect(lcd).toHaveText('1.000 kΩ')
+  for (const entry of ['-1', '0', '', '1e300', '1.2.3k', '2 kV']) {
+    await field.fill(entry)
+    await field.press('Tab')
+    await expect(error).toContainText('Not applied')
+    await expect(field).toHaveValue(entry)
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(lcd).toHaveText('1.000 kΩ')
+    await expect(undo).toHaveText('1')
+  }
+  await btn(p, 'Restore 1000 Ω').click()
+  await expect(error).toHaveCount(0)
+  await expect(field).toHaveValue('1000')
+  await key.locator('summary').click()
+  for (const [entry, value, expected, count, arithmetic] of [
+    ['2k', '2000', '2.000 kΩ', '2', '20 × 100 = 2000 Ω'],
+    ['470 Ω', '470', '470.00 Ω', '3', '47 × 10 = 470 Ω'],
+    ['2,2k', '2200', '2.200 kΩ', '4', '22 × 100 = 2200 Ω'],
+    ['2.2 kΩ', '2200', '2.200 kΩ', '4', '22 × 100 = 2200 Ω'],
+    ['12.7k', '12700', '12.700 kΩ', '5', '127 × 100 = 12700 Ω'],
+  ]) {
+    await field.fill(entry)
+    await expect(p.locator('.valueHint')).toContainText(`${value} Ω`)
+    await field.press('Enter')
+    await expect(field).toHaveValue(value)
+    await expect(lcd).toHaveText(expected)
+    await expect(undo).toHaveText(count)
+    await expect(key.locator('p')).toBeVisible()
+    await expect(key).toContainText(arithmetic)
+  }
+  await expect(key.locator('i')).toHaveCount(5)
+  await undo.click()
+  await expect(lcd).toHaveText('2.200 kΩ')
+  await select(p, 'R1')
+  await field.fill('0')
+  await field.press('Enter')
+  await expect(error).toContainText('Restore 2200 Ω')
+  await field.press('Escape')
+  await expect(field).toHaveValue('2200')
+  await expect(btn(p, 'Redo')).toHaveText('1')
+  await btn(p, 'Redo').click()
+  await expect(lcd).toHaveText('12.700 kΩ')
+})
+
+test('rejecting a resistance while running preserves time and the lamp; edits persist in ohms', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=3')
+  await btn(p, 'Run').click()
+  await expect(p.locator('.readouts')).toContainText('2.970 mA')
+  await select(p, 'R1')
+  const field = resistance(p)
+  await field.fill('invalid')
+  await field.press('Tab')
+  await expect(p.locator('.power')).toHaveText('Running')
+  await expect(btn(p, 'Undo')).toBeDisabled()
+  await expect(p.locator('.readouts')).toContainText('2.970 mA')
+  await field.fill('2k')
+  await field.press('Tab')
+  await expect(p.locator('.power')).toHaveText('Paused')
+  await expect(p.locator('.readouts')).toContainText('1.493 mA')
+  await field.fill('470 Ω')
+  await field.press('Enter')
+  await expect(p.locator('.readouts')).toContainText('6.250 mA')
+  await expect(p.locator('.saveState')).toHaveText('Saved locally')
+  await p.reload()
+  await select(p, 'R1')
+  await expect(field).toHaveValue('470')
+  await expect(btn(p, 'Undo')).toHaveText('2')
+  await field.fill('5V')
+  await field.press('Tab')
+  const file = p.waitForEvent('download')
+  await p.keyboard.press('ControlOrMeta+Shift+s')
+  const zip = unzipSync(readFileSync(await (await file).path()))
+  const { circuit } = JSON.parse(new TextDecoder().decode(zip['project.json']))
+  expect(circuit.parts.find((part: { id: string }) => part.id === 'R1').value).toBe(470)
+})
+
+test('phone capacitance entry uses microfarads and preserves a decimal comma', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 690 })
+  await p.goto('./?lab=12')
+  await select(p, 'C1')
+  const field = p.getByLabel('Capacitance · µF')
+  await field.fill('2,2 μF')
+  await field.press('Enter')
+  await expect(field).toHaveValue('2.2')
+  await expect(p.locator('.insArt')).toContainText('2.2')
+  await field.fill('470 Ω')
+  await field.press('Enter')
+  await expect(p.locator('.valueHint [role=alert]')).toBeInViewport({ ratio: 1 })
+  await btn(p, 'Restore 2.2 µF').click()
+  await p.getByTitle('Hide inspector').click()
+  await p.getByTitle('Step 1 ms').click()
+  await expect(p.locator('.readouts')).toContainText('1.82 V')
+  await expect(p.locator('.readouts')).toContainText('3.177 mA')
+})

@@ -7,6 +7,7 @@ import { inputSetting, type Frame } from '../runtime/frame'
 import { displayPaths, isDigit } from '../topology/digit'
 import { positions } from '../topology/encoder'
 import { lens as digitLens } from './digit'
+import { resistorCode } from './resistor'
 
 const silver = '#b7c2c3',
   black = '#1b2024',
@@ -392,25 +393,15 @@ function device(k: Kit, p: Part, board: Board, update: ((f: Frame) => void)[]) {
     const body = p.kind === 'diode' ? '#22242a' : '#e6be87'
     band(0, 1.17, 7, body)
     for (const side of [-1, 1]) band(side * 2.96, 1.4, 1.45, body)
-    const hues = [
-      '#191b1a',
-      '#80401b',
-      '#cf271a',
-      '#fb8429',
-      '#f5da29',
-      '#20884c',
-      '#2770ad',
-      '#8b559d',
-      '#81878a',
-      '#fafafa',
-    ]
-    const n = p.value.toExponential(1),
-      power = Number(n.split('e')[1]) - 1
-    if (p.kind === 'resistor')
-      [hues[+n[0]], hues[+n[2]], hues[power] ?? gold, gold].forEach((col, i) =>
-        band([-2.59, -1.24, 0.14, 2.5][i], i === 0 || i === 3 ? 1.43 : 1.21, 0.69, col),
-      )
-    else band(2, 1.2, 0.78, silver)
+    if (p.kind === 'resistor') {
+      const code = resistorCode(p.value)
+      const offsets =
+        code?.bands.length === 5 ? [-2.59, -1.47, -0.34, 0.79, 2.5] : [-2.59, -1.24, 0.14, 2.5]
+      code?.bands.forEach(({ ink }, i) => {
+        const end = i === 0 || i === offsets.length - 1
+        band(offsets[i], end ? 1.43 : 1.21, 0.69, ink)
+      })
+    } else band(2, 1.2, 0.78, silver)
   } else if (p.kind === 'button') {
     k.box(x, y, 7.25, 8.7, 8.7, 3.8, '#12191c', 0.6)
     k.box(x, y, 9.25, 8.42, 8.42, 0.65, silver, 0.35)

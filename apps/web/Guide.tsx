@@ -13,14 +13,7 @@ import {
   Trash2,
   Unplug,
 } from 'lucide-react'
-import {
-  catalogue,
-  profiles,
-  validValue,
-  type Circuit,
-  type Part,
-  type Topology,
-} from '../../packages/topology'
+import { catalogue, profiles, type Circuit, type Part, type Topology } from '../../packages/topology'
 import { leadNames } from '../../packages/topology/placement'
 import type { Timeline } from '../../packages/topology/history'
 import { potential } from '../../packages/electrical'
@@ -29,6 +22,7 @@ import type { Lesson } from '../../packages/lessons'
 import { checkStatus, type CheckSummary, type LampTrial } from '../../packages/lessons/lamp'
 import type { ButtonSteps } from '../../packages/lessons/button'
 import PartArt from './PartArt'
+import { PartValue } from './PartValue'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
@@ -516,7 +510,7 @@ function Inspector({
       ) : (
         p && (
           <div className="insArt">
-            <PartArt kind={p.kind} />
+            <PartArt kind={p.kind} value={p.value} />
           </div>
         )
       )}
@@ -562,38 +556,7 @@ function Inspector({
           {value ? 'Open contact' : 'Close contact'}
         </button>
       )}
-      {p && (
-        <label>
-          {thermometer
-            ? 'Base address (8–118)'
-            : chip
-              ? 'Preload (0–255)'
-              : p.kind === 'rgb'
-                ? 'Red forward knee'
-                : p.kind === 'capacitor'
-                  ? 'Capacitance'
-                  : p.kind === 'led' || p.kind === 'diode' || display
-                    ? 'Forward knee'
-                    : 'Resistance'}{' '}
-          · {catalogue[p.kind][3]}
-          <input
-            key={id + p.value}
-            type="number"
-            min={thermometer ? 8 : chip ? 0 : 0.001}
-            max={thermometer ? 118 : chip ? 255 : 100000000}
-            step={ic ? 1 : 'any'}
-            defaultValue={p.value}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur()
-            }}
-            onBlur={(e) => {
-              const v = Number(e.target.value)
-              if (e.target.value && v !== p.value && validValue(p.kind, v)) update({ value: v })
-              else e.target.value = String(p.value)
-            }}
-          />
-        </label>
-      )}
+      {p && <PartValue key={id} part={p} apply={(value) => update({ value })} />}
       {thermometer && (
         <>
           <p>

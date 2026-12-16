@@ -199,11 +199,15 @@ export function compile(c: Circuit) {
 }
 export type Topology = ReturnType<typeof compile>
 
+const analogue = { min: 0.001, max: 1e8, integer: false }
+const baseAddress = { min: 8, max: 0x76, integer: true }
+const preload = { min: 0, max: 255, integer: true }
+export function valueLimits(kind: Kind) {
+  return kind === 'cbt' ? baseAddress : kind === 'cb8' ? preload : analogue
+}
 export function validValue(kind: Kind, value: number) {
-  if (kind === 'cbt') return Number.isInteger(value) && value >= 8 && value <= 0x76
-  return kind === 'cb8'
-    ? Number.isInteger(value) && value >= 0 && value <= 255
-    : value >= 0.001 && value <= 1e8
+  const { min, max, integer } = valueLimits(kind)
+  return (!integer || Number.isInteger(value)) && value >= min && value <= max
 }
 
 export function switchSetting(value: number, bit: number, closed?: boolean) {

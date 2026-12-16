@@ -24,6 +24,16 @@ Before class, check each device under [**Lab settings → Check files**](project
 * **[05 · Voltage divider](https://dmoliveira.github.io/CircuitBench/?lab=5).** Step once and select A0 in Live readings. **High impedance** describes the pin: it listens without driving the net. The resistors set a definite **2.500 V**. The digital level is **Unknown (X)** between the low and high thresholds. The ADC can still measure it. **Floating (Z)** means the model has no defined net voltage. Neither state means zero volts. **Power off** means there is no live sample.
 * **[10 · Time without delay](https://dmoliveira.github.io/CircuitBench/?lab=10).** Compare D8 with the LED current. Why is there no period after one step? Run for two simulated seconds, pause and choose **T**. Measure from one rising edge to the next, with a falling edge between them. The live period uses the observed edges in the visible window. Change the time per division and see when there is too little evidence.
 
+### Change a component value
+
+1. In [02 · Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2), leave the power off. Choose **Resistor → By name** and enter `b6`. Set the two meter probes to `b6` and `b12`. The reading should be **1.000 kΩ**.
+2. Select R1. Type `2.2k` or `2,2 kΩ` under **Resistance**. Before pressing Enter, compare the preview with **In circuit**. The field accepts a decimal point or comma, without thousands separators. Press Enter or leave the field to apply it. Check **2.200 kΩ** on the meter.
+3. Open **Read the 4 colour bands**. Red, red and red mean 22 × 100 Ω. The last gold band represents a typical ±5% part. The simulator uses exactly 2200 Ω. Try `470 Ω` (yellow, violet, brown) or `12.7k` (five bands). A custom value such as `1001` keeps its exact resistance without a rounded band code.
+4. Enter `-1` and press Tab. The error stays beside the field, and both the meter and undo count should stay the same. Press **Restore** or return to the field and press Escape. Undo the last accepted change.
+5. In [03 · First light](https://dmoliveira.github.io/CircuitBench/?lab=3), compare the original **2.970 mA** with **1.493 mA** at `2k` and **6.250 mA** at `470 Ω`. Why does the ratio differ slightly from the ratio of resistor values?
+
+Other examples: `700 mV` sets a diode's forward knee to **0.7 V**. `100 nF`, `0.1 µF` and `0,1u` set the same capacitance. `mΩ` means milliohms; `MΩ` means megohms. For the CB8 preload or CB-T base address, enter a whole decimal number or a hexadecimal value like `0x48`.
+
 ## LED mysteries
 
 **[04 · Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4)** · [Run the four cases](https://dmoliveira.github.io/CircuitBench/?lab=4#notebook) · [Evidence and probe conventions](models.md#diagnostic-evidence)

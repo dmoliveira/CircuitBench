@@ -1,9 +1,16 @@
 import type { Kind } from '../../packages/topology'
 import { useId } from 'react'
 import { lens } from '../../packages/scene/digit'
+import { resistorCode } from '../../packages/scene/resistor'
 
 // Original cutaway catalogue illustrations. Namespaced gradients also work in exported worksheets.
-export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' | 'terminal' }) {
+export default function PartArt({
+  kind,
+  value,
+}: {
+  kind: Kind | 'wire' | 'uno' | 'c3' | 'terminal'
+  value?: number
+}) {
   const id = useId().replaceAll(':', '')
   const fill = (key: string) => `url(#${id}${key})`
   const metal = fill('metal')
@@ -64,14 +71,14 @@ export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' |
             fill={fill(kind === 'resistor' ? 'ceramic' : 'grey')}
           />
           {kind === 'resistor' &&
-            ['#682910', '#25201a', '#c5271b', '#b38a29'].map((c, i) => (
+            resistorCode(value ?? 1000)?.bands.map(({ ink }, i, bands) => (
               <rect
-                key={c}
-                x={[28, 36, 43, 56][i]}
-                y={i % 3 ? 22 : 20.5}
+                key={i}
+                x={(bands.length === 5 ? [27, 34, 40, 46, 56] : [28, 36, 43, 56])[i]}
+                y={i === 0 || i === bands.length - 1 ? 20.5 : 22}
                 width={4.1}
-                height={i % 3 ? 16 : 19}
-                fill={c}
+                height={i === 0 || i === bands.length - 1 ? 19 : 16}
+                fill={ink}
               />
             ))}
           {kind === 'diode' && <rect x="54" y="21" height="18" width="5" fill={metal} />}
@@ -190,8 +197,17 @@ export default function PartArt({ kind }: { kind: Kind | 'wire' | 'uno' | 'c3' |
               <path d="M51 12v30" stroke="#9fbbc7" strokeWidth="5" />
               <ellipse cx="44" cy="10" rx="14" ry="6" fill={metal} />
               <path d="m37 8 14 4m-4-6-6 8" stroke="#64747a" />
-              <text fontSize="6.7" x="33" y="30" fill="white">
-                1 µF
+              <text
+                fontSize={Math.min(6.7, 30 / String(value ?? 1).length)}
+                textAnchor="middle"
+                x="41"
+                y="27"
+                fill="white"
+              >
+                {value ?? 1}
+              </text>
+              <text fontSize="5" textAnchor="middle" x="41" y="33" fill="white">
+                µF
               </text>
             </>
           ) : (
