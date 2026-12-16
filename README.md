@@ -56,7 +56,7 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 2. Tap **112 µs · Scope**. The cursors mark the two instants the Uno sampled the wires. Which input had already been read when the switches opened?
 3. Try **07 Missing bar**. Compare **GPIO** (high pins) with **DIS1** (conducting segments). Inspect the display, measure the centre bar and repair the wire.
 
-**Try a timing experiment.** On a [fresh dashboard](https://dmoliveira.github.io/CircuitBench/?lab=29) choose **Timing → Late**. A 150 µs outage slips past the original sketch. [One extra line](fixtures/firmware/GreenhouseGap/GreenhouseGap.ino#L31) makes A5 catch it. Try **Middle** to reverse the result, or **Edge** to move the pulse one CPU tick at a time. Replay either copy, download its `.cbench` project or analyse both measurements in Jupyter.
+**Try a timing experiment.** On a [fresh dashboard](https://dmoliveira.github.io/CircuitBench/?lab=29) choose **Timing → Late**. A 150 µs outage slips past the original sketch. [One extra line](fixtures/firmware/GreenhouseGap/GreenhouseGap.ino#L31) makes A5 catch it. Try **Middle** to reverse the result, or **Edge** to move the pulse one CPU tick at a time. Replay either copy, download its `.cbench` project or analyse both measurements in Jupyter. [Compare the five pulses with simavr](evidence/#cycle-25--sensor-timing).
 
 [Worksheet and instructor key](docs/teaching.md#greenhouse-practical) · [Arduino sketch](fixtures/firmware/Greenhouse/Greenhouse.ino) · [Sensor equations](docs/models.md#greenhouse-dashboard) · [Analyse the CSV in Jupyter](docs/CircuitBench.ipynb) · [Why two emulators disagree](evidence/#cycle-24--greenhouse-dashboard)
 
@@ -252,7 +252,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 ## ⚙️ Firmware and physics
 
-**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Thirteen sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
+**Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Fourteen sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. In **Code**, save your `.ino`, build with Arduino CLI and import the application `.hex` without a bootloader. An edited draft cannot run stale firmware.
 
 **ESP32-C3:** select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. The hosted C3 editor runs a restricted teaching interpreter. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 

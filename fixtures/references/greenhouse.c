@@ -3,6 +3,7 @@
 // The ADC and GPIO observations come from the emulator, never the serial text.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "sim_avr.h"
 #include "sim_elf.h"
 #include "avr_adc.h"
@@ -34,6 +35,31 @@ static void marker(avr_irq_t *irq, uint32_t value, void *param) {
                     (c.port & 4) | ((c.port & 2) << 2) | ((c.port & 1) << 4) |
                     ((d.port & 0x30) << 1) | ((c.port & 8) << 4);
     printf("%llu D8 %u %u\n", (unsigned long long)avr->cycle, value, mask);
+}
+
+// Observe the unsent tail separately from UART callbacks. For these two pinned
+// Uno ELFs, avr-objdump -d -C HardwareSerial::_tx_udr_empty_irq shows head at
+// Serial+27, tail at +28 and ring at +93, with a six-bit index.
+static int serial_state(const elf_firmware_t *fw) {
+    unsigned base = 0;
+    for (unsigned i = 0; i < fw->symbolcount; ++i)
+        if (!strcmp(fw->symbol[i]->symbol, "Serial")) base = fw->symbol[i]->addr & 0xffff;
+    if (!base || base + 156 > avr->ramend) return 1;
+    unsigned head = avr->data[base + 27], tail = avr->data[base + 28];
+    if (head >= 64 || tail >= 64) return 1;
+    printf("%llu UCSR %u %u\n", (unsigned long long)avr->cycle, avr->data[0xc0], avr->data[0xc1]);
+    printf("%llu RING %u %u\n", (unsigned long long)avr->cycle, head, tail);
+    for (unsigned at = tail; at != head; at = (at + 1) & 63)
+        event(NULL, avr->data[base + 93 + at], "QUEUED");
+    for (unsigned i = 0; i < avr->interrupts.vector_count; ++i) {
+        const avr_int_vector_t *v = avr->interrupts.vector[i];
+        if (v->vector == 19) {
+            printf("%llu PENDING %u %u\n", (unsigned long long)avr->cycle,
+                   v->pending, avr_has_pending_interrupts(avr));
+            return 0;
+        }
+    }
+    return 1;
 }
 
 static int advance(unsigned until) {
@@ -68,6 +94,8 @@ int main(int argc, char **argv) {
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUTPUT), event, "UART");
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_OUT_TRIGGER), sample, NULL);
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_IOPORT_GETIRQ('B'), 0), marker, NULL);
+    avr_irq_register_notify(avr_get_interrupt_irq(avr, AVR_INT_ANY) + AVR_INT_IRQ_RUNNING, event, "ISR");
+    avr_irq_register_notify(avr_get_interrupt_irq(avr, 19) + AVR_INT_IRQ_PENDING, event, "UDRE");
     avr_irq_t *a4 = avr_io_getirq(avr, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC4);
     avr_irq_t *a5 = avr_io_getirq(avr, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC5);
     int fields, count = 0;
@@ -79,7 +107,7 @@ int main(int argc, char **argv) {
         avr_raise_irq(a5, heat);
         printf("%llu INPUT %u %u\n", (unsigned long long)avr->cycle, light, heat);
     }
-    if (!count || fields != EOF || ferror(stdin) || advance(end)) return 4;
+    if (!count || fields != EOF || ferror(stdin) || advance(end) || serial_state(&fw)) return 4;
     avr_terminate(avr);
     return 0;
 }

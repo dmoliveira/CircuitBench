@@ -430,6 +430,45 @@ node_modules/.bin/tsx tools/greenhouse.ts
 node --import tsx tools/greenhouse-chart.mjs
 ```
 
+## Cycle 25 · Sensor timing
+
+[Try the experiment](https://dmoliveira.github.io/CircuitBench/?lab=29) · [Five pulses and answer key](../docs/teaching.md#can-a-longer-delay-catch-a-shorter-outage) · [Ten records](sampling.jsonl) · [Comparison](../tools/sampling.ts)
+
+The two builds differ by [one line in the source](../fixtures/firmware/GreenhouseGap/GreenhouseGap.ino#L31). The 2,740 application bytes loaded from the delayed ELF matched the HEX, SHA-256 `479f6e8264187cae71f4c3b17e265ebf8fc99fe65c3b754868ebeaa2c40daf24`. Each trial starts at reset, 10 lx, 25 °C, with both switches closed. Both contacts open and close together at the requested deadlines, applied independently on each CPU's instruction boundaries. Stop at the first boundary at or after 130 ms.
+
+**Browser.** [An offline touch run](../tools/sampling-replays.mjs) at 390 × 844 exported all five reports and ten editable projects. Importing the projects and replaying the applied ticks reproduced **1,063,882 bytes** of trace JSON and scan CSV from fresh runs at the requested deadlines. All 120 ADC readings matched the expected divider voltage within 1 nV. All 480 segment currents at the 60 D8 scan edges matched the GPIO prediction within 1 pA. The workbook's 30 Python cells ran successfully with each set of exports.
+
+**Timing.** At 16 MHz the fourth pair has the following offsets in ticks from 80 ms. The first hold moves too: the extra wait was already executed on scans 1–3. A CircuitBench hold sees the open contacts when `appliedOpen < hold ≤ appliedClose`. The native columns use simavr mux triggers, which coincide with ADSC clearing in this revision (see cycle 24).
+
+| Firmware | Browser A4 → A5 | simavr, 2500 mV | simavr, 2503 mV | Browser gap | simavr gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Greenhouse | 2227 → 4019 | 2239 → 2521 | 2218 → 2500 | 112 µs | 17.625 µs |
+| GreenhouseGap | 2365 → 6717 | 2219 → 5041 | 2200 → 5022 | 272 µs | 176.375 µs |
+
+**Stock comparison.** The nearest millivolt to the closed-divider voltage, 2500 mV (`raw`), gives code 511 in simavr rather than 512. Across the ten runs **112/120 codes and 38/60 masks differ**. The separate 2503 mV control (`matched`) aligns the closed code and keeps all requested times and the 5000 mV open level. Only three conversions now differ:
+
+| Pulse and build | Channel | Browser → simavr | Consequence |
+| --- | --- | --- | --- |
+| Early, original | A5 | 512 → 1023 | Both already report an A4 error. Same display, different UART text. |
+| Middle, original | A5 | 1023 → 512 | simavr acquired A5 before the opening. Masks 4 and 5 differ. |
+| Edge, delayed | A4 | 1023 → 512 | simavr acquired A4 before the opening. Masks 4 and 5 differ. |
+
+In the other seven matched-bin runs all 42 masks and 742 UART bytes agree. These comparisons keep the disagreement in acquisition time visible; neither engine is a physical timing reference.
+
+**A separate UART control.** In three delayed, 2500 mV runs (Early, Late and Wide), stock simavr stopped reporting writes after byte 58. D8 and the ADC continued. The [fixture](../fixtures/references/greenhouse.c) read the `Serial` ring directly from SRAM at the stop tick: **48, 48 and 52 unsent bytes**. In all three, `UCSR0A/B = 0x62/0xb8` and the empty-buffer vector 19 was marked pending, yet the interrupt FIFO was empty. In Early, vector 19 became pending at tick 1,296,199. Timer0 (vector 16) ran from 1,296,204 to 1,296,294. No further vector 19 handler ran before the stop.
+
+In v1.7 the [assignment selecting a FIFO slot](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/sim_interrupts.c#L263-L268) uses a read index that the [right-hand call advances](https://github.com/buserror/simavr/blob/1d227277b3d0039f9faef9ea62880ca3051b14f8/simavr/sim/fifo_declare.h#L141-L150). With Apple clang 21.0.0, arm64, `-O2`, rebuilding the unmodified object reproduced the stock observations. [Capturing the slot before the call](../tools/simavr-order.py) in a separate `ordered` build allowed vector 19 to run at 1,296,300 in Early. The control emitted all 912 original callback bytes plus exactly the 148 queued bytes in order, preserving the codes and masks. The other seven runs were unchanged. The ordering effect can depend on the compiler. Queued bytes are excluded from stock callback counts.
+
+**Reproduce.** Use the pinned v1.7 checkout and static library from cycle 1, `pkg-config` with libelf and a production preview on port 4197. `SIMAVR` points to the built `simavr` subdirectory. The control compiles from memory without editing the checkout.
+
+```sh
+node --import tsx tools/sampling-replays.mjs
+SIMAVR="$SIMAVR" python3 tools/simavr-order.py
+node_modules/.bin/tsx tools/sampling.ts
+```
+
+Each line of `sampling.jsonl` retains both requested ticks, browser and native applied times, `[acquisition, ready, code]` samples, `[tick, level, mask]` D8 markers including the initial low, and `[tick, byte]` UART callbacks. The native records also include the interrupt window, end registers, ring indices, queued bytes and pending flags. `codeDiff` and `maskDiff` are one-based indices for the matched-bin comparison.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
