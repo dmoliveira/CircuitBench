@@ -197,7 +197,11 @@ See the [measurement rules and limits](models.md#button-and-led-check). This sho
 
 **Predict.** Draw one press and release. D2 has a pull-up; pressing the switch connects it to ground. Which edge should turn on the LED? Ask pairs to predict how many times a polling loop might see that edge.
 
-**Measure.** Give one student lab 08 and the other lab 09. Use **02 Bounce** on both. In **Debounce**, count changes in each lane. Select **#7**, the final D2 fall of the press. Try **10 ms** to see the burst, then **Fit** for the whole recording. **Logic** places cursors on the input and the following D8 edge. Record the delay and change **Ideal hold**. Which result is your prediction and which did the application produce?
+**Measure.** Give one student lab 08 and the other lab 09. Use **02 Bounce** on both. In the Debounce instrument, read the name beside D8: `ButtonLamp.hex` polls the switch directly, `Debounce.hex` waits for 20 counts of `millis()`. Select **#7**, the final D2 fall of the press. Try **10 ms** to see the burst, then **Fit** for the whole recording. **Logic** places cursors on the input and the following D8 edge.
+
+**Compare on one device.** In either lab, tap **Compare** to run the two supplied sketches from reset on copies of the same wiring. Count the D8 changes, then change **Ideal hold**. Which trace is a prediction? Select #1 and compare **Requested**, **D2 tick** and **D8 tick**. Why can the same request take effect at different ticks? At #7, subtract the two *delays*. Save **Log comparison** to the current lesson's notes. **Export CSV** records all requests for both programs; put `switches-02.csv` and `switches-05.csv` beside the Python notebook and run the lab 09 cell.
+
+**Follow up.** Closing Compare returns to the original bench. **Replay copy** instead opens the selected starter and pattern on a new copy of the wiring. Try **03 Short tap**, then **04 Double**. A design that ignores *every* press can pass only the short-tap case.
 
 ![One closing burst spans 6.36 ms with four falls and three rises. The two sketches drive D8 differently.](images/bounce.webp)
 
@@ -216,9 +220,9 @@ See the [measurement rules and limits](models.md#button-and-led-check). This sho
 | 04 Double | 30 / 76, 120 / 178 | 28 | 28 | 4 | 4 |
 | 05 Phase test | 29 / 48.5, 90 / 109.5 | 4 | 4 | 2 | 0 |
 
-Case 02: #7 is at tick 821,761. D8 follows **133 ticks (8.3125 µs)** later in lab 08 and **326,815 ticks (20.4259375 ms)** later in lab 09. From the first contact the latter delay is about 26.79 ms. With 0, 0.5, 1 and 2 ms ideal holds, the prediction changes 14, 10, 6 and 2 times. A 50 ms hold misses the entire press.
+Case 02: #1 was requested at tick 720,000. ButtonLamp applies it at 720,002; Debounce at 720,000. At #7 both see D2 fall at 821,761. D8 follows **133 ticks (8.3125 µs)** later in lab 08 and **326,815 ticks (20.4259375 ms)** later in lab 09. Filtering added **20.417625 ms**. From the first contact the latter delay is about 26.79 ms. With 0, 0.5, 1 and 2 ms ideal holds, the prediction changes 14, 10, 6 and 2 times. A 50 ms hold misses the entire press.
 
-Case 05: both lows last **312,000 ticks**. With this build the saved `millis()` values span 20 and 19 counts respectively. The loop changes D8 after 19.237 ms on the first press and leaves it low on the second. The continuous filter accepts both at 19.5 ms and neither at 20 ms. Recompiling can change polling phase; compare your own capture with the [two-emulator record](../evidence/README.md#cycle-23--contact-timing).
+Case 05: both lows last **312,000 ticks** on Debounce and **312,001** on ButtonLamp. With this Debounce build the saved `millis()` values span 20 and 19 counts respectively. The loop changes D8 after 19.237 ms on the first press and leaves it low on the second. The continuous filter accepts both at 19.5 ms and neither at 20 ms. Recompiling can change polling phase; compare your own capture with the [two-emulator record](../evidence/README.md#cycle-23--contact-timing).
 
 **Check results.** The raw lab 08 sketch passes 0/4; the supplied lab 09 sketch passes 4/4. With the return removed, lab 09 passes only the dark short tap. In a build using `micros()` all four pass, with delays of 20.00925–20.014125 ms. The supplied `millis()` build spans 19.04475–20.4259375 ms. The different implementations can meet the same observable requirement.
 

@@ -764,6 +764,26 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Published files.** The bench, catalogue, service worker, 116,472-byte workbook and `latency.webp` matched the retained build byte for byte. With the network then disabled, WebGL reproduced all six trace hashes, all three project schedules and **144/144** guide layouts. Lightweight mode restored both result cards after reload, the paired action fit **18/18** sizes, and both paper formats printed on one page. All 24 illustrations decoded offline. At 320 px the offline catalogue search for `UART backlog` opened the 11 ms challenge; the guide and marked interval both read **590.94 µs**.
 
+## Cycle 42 · Two sketches, one switch schedule
+
+**[Lab 08](https://dmoliveira.github.io/CircuitBench/?lab=8) · [Lab 09](https://dmoliveira.github.io/CircuitBench/?lab=9) · [classroom practical](../docs/teaching.md#switch-timing-practical) · [measurement rule](../docs/models.md#comparing-the-two-sketches).** Choose **Compare** in Debounce. The [worker](../packages/lessons/compareContacts.ts) resets each supplied application with the button released on the same wiring. Pair by requested edge number, then time D8 relative to **each CPU's measured D2**. The two D2 ticks differed on **35/62** requests, by up to four clocks. The first D2 fall in 02 was requested at tick 720,000 and occurred at 720,002 / 720,000.
+
+| Request pattern | D2 changes per run | Different D2 ticks | D8 · ButtonLamp | D8 · Debounce | Ideal at 20 ms, each |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01 Clean | 2 | 1 | 2 | 2 | 2 |
+| 02 Bounce | 14 | 7 | 14 | 2 | 2 |
+| 03 Short tap | 14 | 8 | 14 | 0 | 0 |
+| 04 Double | 28 | 16 | 28 | 4 | 4 |
+| 05 Phase test | 4 | 3 | 4 | 2 | 0 |
+
+**Observed versus predicted.** In 02 both circuits saw #7 at 821,761. D8 rose at 821,894 / 1,148,576; the ideal transition at 1,141,761 was neither measurement. Filtering added **326,682 ticks = 20.417625 ms**. Both LED currents were 2.899 mA at the rising edge. In 05 the two lows each lasted 312,001 ticks on ButtonLamp and 312,000 on Debounce. Only the first Debounce press lit the LED. Changing the ideal hold from 20 to 19.5 ms changed both predictions from zero to four edges while the measurements stayed fixed.
+
+**Reproduction.** Rerunning [Cycle 23](#cycle-23--contact-timing) with `node --import tsx tools/contacts.ts` reproduced [contacts.json](contacts.json) byte for byte. Across ten boots simavr and AVR8js agreed on all 124 input changes, 72 output associations and 450 serial bytes. Response delays differed by at most 130 ticks. The phase case remains an observation, excluded from the four graded patterns.
+
+**Offline comparison.** For both graphics modes, the ten original replay JSON/CSV pairs matched their 20 prior SHA-256 digests (302,506 bytes). The loaded HEX and Compare action were visible in **72/72** instrument layouts per mode. Both plots initially fit 138 of 180 dialog layouts; moving the question below the traces on short screens raised that to **180/180** for each renderer. The two modes produced identical CSV bytes across five patterns × eleven hold settings (55 exports, 200,034 bytes). All 1,364 input and 792 output observations matched the reference runs. Recomputing the ideal lane from the actual durations matched all 444 predictions. The measured SVG paths stayed fixed during each sweep.
+
+**Bench and workbook.** Cancelling a delayed firmware fetch, retrying and closing preserved the one-step trace. A renamed Debounce image still showed `Debounce.hex`; a Blink image named `Debounce.hex` showed `HEX 42595f02`. [Browser tests](../e2e/debounce.pw.ts) cover stale source, Redo, broken return, a rapid pattern change and opening the chosen replay offline. The [workbook](../docs/CircuitBench.ipynb) validated 90 cells and ran all 30 Python cells with and without data. It matched seven paired downloads, including five with reversed rows and unrelated filenames, and rejected 30 inconsistent pairs and four malformed files. The original single-run CSV and four-pattern check JSON still worked.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

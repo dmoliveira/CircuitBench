@@ -73,7 +73,7 @@ export const contactClass: Classroom = {
   workbookHint:
     'Extract the ZIP and run `Compare.ipynb` next to `Data` for all ten recordings. To use one recording below, copy its CSV beside this notebook as `debounce.csv`.',
   prompt:
-    'Labs 08 and 09 use the same five input schedules. Compare D2, the sketch on D8 and an ideal filter. How many times does each change? In 05 the button closes twice for 19.5 ms. Will both presses count?',
+    'Choose a replay for one sketch, then tap Compare in Debounce to run both starters on the same requests. Count the measured D2 and D8 changes. In 05, will both 19.5 ms presses count?',
   experiments: contactPatterns.map((pattern) => ({
     name: pattern.name,
     build() {

@@ -49,6 +49,12 @@ The [Debounce instrument](../packages/instruments/debounce.ts) reads the settled
 
 **Ideal** models an active-low switch with a continuous stability requirement. Initialise the output to the inverse of the first known input after a reset or gap. After a D2 edge, change the output at `edge_tick + hold_ticks` if the input lasted at least `hold_ticks` and the output needs to switch. Exact equality qualifies. A shorter completed interval is too short; a still-open one may be waiting. These predictions use measured D2, never requested times, and affect neither the electrical solver nor firmware. The [Debounce sketch](../fixtures/firmware/Debounce/Debounce.ino) instead polls D2 and compares two integer `millis()` readings. See the [phase experiment](../evidence/README.md#cycle-23--contact-timing).
 
+### Comparing the two sketches
+
+**Compare** uses [two cold boots](../packages/lessons/compareContacts.ts) of the supplied Uno programs on copies of the current D2 button and D8 resistor–LED paths. Equivalent sockets, renamed components and changed loads are supported. The button starts released. Each boot gets the [same requested schedule](../packages/lessons/contacts.ts), including every reversal. The instrument requires one D2 change per request, within four ticks, and an uninterrupted record with unambiguous D8 intervals. The last interval ends at the actual stop tick, so its duration is a lower bound. A missing D8 edge has neither a delay nor an edge-current sample. A falling edge can have a measured current of zero.
+
+Match by **request number**. Different programs can finish the current instruction on different ticks. Use each program's own `d8_tick − d2_tick` before subtracting the two delays. The time axis stays fixed during an ideal-hold sweep. This comparison explores all five patterns; **Check** below assesses the application loaded on the bench.
+
 ### Debounce check
 
 In labs 08 and 09, **Check** uses the [same isolated worker and path checks](#button-and-led-check) with four independent starts on the current wiring. The [schedules](../packages/lessons/contacts.ts) are shared with the notebook. Each contact, including each reversal, must be visible on D2. A change in D8 or lamp current during chatter fails the pattern. Cases 01, 02 and 04 require exactly one correctly directed driven D8 edge per sustained change. Case 03 requires continuous low output and a dark LED. Darkness alone cannot pass the exercise. Each complete run continues through 100 ms after the final release request. Case 05 is exploratory.

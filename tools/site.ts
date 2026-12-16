@@ -2,6 +2,9 @@ import { copyFileSync, readFileSync, writeFileSync, readdirSync, mkdirSync } fro
 import { offlineWorker } from './offline'
 import { lessons } from '../packages/lessons'
 import { displayClass } from '../packages/lessons/classroom'
+import { contactEnd, contactPatterns } from '../packages/lessons/contacts'
+import { holdTimes } from '../packages/instruments/debounce'
+import { bounceUs } from '../packages/topology/button'
 import manifest from '../fixtures/firmware/manifest.json'
 import { catalogue } from './catalogue'
 
@@ -246,7 +249,7 @@ import csv, pathlib
 
 def hold_sweep(rows):
     # Active low. Begin at the level before the first measured change.
-    for hold_ms in (0, 0.5, 1, 2, 5, 10, 19.5, 20, 50):
+    for hold_ms in (${holdTimes.join(', ')}):
         output = int(rows[0]["d2"])
         changes = []
         for r in rows:
@@ -270,12 +273,99 @@ if path.exists():
         print("D2 changes:", len(rows), "· D8 changes in these intervals:", sum(int(r["d8_edges"]) for r in rows))
         hold_sweep(rows)
 else:
-    offsets = [0,450,960,1830,3400,4720,6360]
+    offsets = [0, ${bounceUs.join(', ')}]
     print("Low-going changes during a single noisy press (µs):", offsets[::2])
     print("For the hold sweep, export Debounce → CSV from 02 Bounce beside this notebook.")`,
   `# Lab 09 · Compare the measured output and the continuous-time prediction.
-import csv, json, pathlib
+import csv, json, math, pathlib
 
+# Compare → Export CSV. Only the requested times and the two file identities
+# come from the lesson. Each CPU's actual D2 and D8 times come from your file.
+burst_us = [0, ${bounceUs.join(', ')}]
+switch_schedules = {  # press/release times (ms), contact offsets (µs), stop (tick)
+${contactPatterns
+  .map(
+    (p, i) =>
+      `    ${i + 1}: ([${p.ms.join(', ')}], ${p.noisy ? 'burst_us' : '[0]'}, ${contactEnd(p)}),  # ${p.name}`,
+  )
+  .join('\n')}
+}
+switch_images = {"ButtonLamp": "${manifest.ButtonLamp.hex}",
+                 "Debounce": "${manifest.Debounce.hex}"}
+
+def switch_pair(rows):
+    if not rows or any(None in r or None in r.values() for r in rows):
+        raise ValueError("Empty or incomplete file")
+    case = int(rows[0]["pattern"])
+    actions, offsets, stop = switch_schedules[case]
+    requests = [round(ms*16000) + us*16 for ms in actions for us in offsets]
+    hold = int(rows[0]["hold_ticks"])
+    if hold/16000 not in (${holdTimes.join(', ')}) or len(rows) != 2*len(requests):
+        raise ValueError("Need both complete runs and a known hold")
+    pair = {}
+    for name, digest in switch_images.items():
+        run = sorted((r for r in rows if r["firmware"] == name), key=lambda r: int(r["edge"]))
+        if len(run) != len(requests):
+            raise ValueError("Missing sketch or contact")
+        actual = output = 0  # measured and ideal, both initially off
+        edges = []
+        for i, r in enumerate(run):
+            if (r["hex_sha256"] != digest or int(r["pattern"]) != case or
+                int(r["edge"]) != i+1 or int(r["requested_tick"]) != requests[i] or
+                int(r["hold_ticks"]) != hold or int(r["d2"]) != i%2):
+                raise ValueError("Different program, schedule or hold")
+            start, end = int(r["d2_tick"]), int(r["until_tick"])
+            last = i+1 == len(run)
+            if (not 0 <= start-requests[i] <= 4 or r["boundary"] != ("end" if last else "next") or
+                not (0 <= end-stop <= 4 if last else end == int(run[i+1]["d2_tick"]))):
+                raise ValueError("Incomplete D2 interval")
+            target = 1-int(r["d2"])
+            delay = None
+            if r["d8_tick"]:
+                delay = int(r["d8_tick"])-start
+                amps = float(r["led_A"])
+                if (actual == target or not 0 < delay < end-start or delay != int(r["delay_ticks"]) or
+                    not math.isfinite(amps) or target == 0 and abs(amps) > 1e-9):
+                    raise ValueError("Inconsistent D8 response")
+                actual = target
+            elif r["delay_ticks"] or r["led_A"]:
+                raise ValueError("Missing D8 edge")
+
+            # Recompute the third lane. A hold that ends exactly at the
+            # next contact qualifies. A missing response has no delay.
+            ideal = None
+            decision = "unchanged" if target == output else "short"
+            if output != target and end-start >= hold:
+                ideal = start+hold
+                output = target
+                decision = "changed"
+            if r["ideal_decision"] != decision or r["ideal_tick"] != ("" if ideal is None else str(ideal)):
+                raise ValueError("Prediction disagrees with D2")
+            edges.append((start, end-start, delay, ideal))
+        pair[name] = edges
+    return case, hold, pair
+
+for path in sorted(pathlib.Path().glob("switches-*.csv")):
+    try:
+        with path.open(newline="", encoding="utf-8-sig") as file:
+            case, hold, pair = switch_pair(list(csv.DictReader(file, strict=True)))
+    except (ValueError, KeyError, TypeError, OSError, csv.Error) as error:
+        print(path, "· need a complete Compare export:", error)
+        continue
+    raw, filtered = pair["ButtonLamp"], pair["Debounce"]
+    different = sum(a[0] != b[0] for a, b in zip(raw, filtered))
+    print(path, "· case", case, "· different D2 ticks:", different, "of", len(raw))
+    for name, run in pair.items():
+        print(" ", name, "· measured D8:", sum(e[2] is not None for e in run),
+              "· ideal at", hold/16000, "ms:", sum(e[3] is not None for e in run))
+    for n, (a, b) in enumerate(zip(raw, filtered), 1):
+        if case == 5 and n in (1, 3):
+            response = "no D8 edge" if b[2] is None else f"D8 after {b[2]/16000} ms"
+            print(f"  #{n} · Debounce low for {b[1]} ticks · {response}")
+        if a[2] is not None and b[2] is not None:
+            print(f"  #{n} · added delay: {(b[2]-a[2])/16000:+.7f} ms")
+
+# Debounce → CSV. Inspect a single capture, including your own application.
 def contact_delays(rows):
     widths = {}
     for n, r in enumerate(rows,1):
@@ -1326,6 +1416,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'loaded'
           ? `\n\n**Check your data:** With the starter leads, pause after a conversion with each load you want to compare. Keep changing R3 without powering off. Export the final trace as \`divider-sweep.json\`. The cell pairs holds with their circuit state and checks the current balance at A0.`
+          : '') +
+        (l.key === 'debounce'
+          ? `\n\n**Check your data:** In **Compare**, choose **02 Bounce → Export CSV**, then **05 Phase test → Export CSV**. Keep the \`switches-*.csv\` files beside this notebook. The cell pairs each request with both measured D2 ticks, checks the ideal prediction and subtracts the two D8 delays. Why would subtracting the D8 ticks alone give a different answer at #1 in case 05?`
           : '') +
         (l.key === 'rc'
           ? `\n\n**Check your data:** Start with **0.5 µF**. Use **Step to τ → +10 µs → Step to 5τ → Log point**. Repeat with **1 µF** and **2 µF** without powering off. Export the final trace JSON as \`rc-charge.json\`. The cell uses each discharge as a new time origin and estimates R1 and C1 from measured voltages and currents. Match its ticks to your notes.`

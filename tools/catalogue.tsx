@@ -65,7 +65,8 @@ export function catalogue(html: string) {
         'UART transmit register queue backlog drained timing 8N1 baud rate delay startup write callback',
       lesson.key === 'filter' &&
         'PWM ripple smoothing low pass settling time constant peak to peak Vpp AC RMS duty cycle',
-      lesson.contacts && 'switch bounce debounce debouncing millis polling',
+      lesson.contacts &&
+        'switch bounce debounce debouncing millis polling contact chatter compare sketches ButtonLamp ideal hold phase test D2 D8',
       lesson.adc && 'analogRead',
       lesson.classroom && 'replay',
     ].filter(Boolean)

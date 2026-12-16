@@ -110,9 +110,9 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 
 [![Lab 09: two 19.5 ms presses span 20 and 19 counts of millis(). Only the first lights the LED.](docs/images/debounce.webp)](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook)
 
-1. [Lab 08 · Replay **02 Bounce**](https://dmoliveira.github.io/CircuitBench/?lab=8#notebook). One press and release produce **14 changes** on D8. Select #7 and tap **10 ms** to see the contact bounce.
-2. [Lab 09 · Run the same switch with debounce](https://dmoliveira.github.io/CircuitBench/?lab=9#notebook). D8 changes just **twice**. Select #7 and tap **Logic** to measure the cost.
-3. Try **05 Phase test**. Both presses last 19.5 ms. The Arduino sketch responds to one. Change **Ideal hold** from 20 to 19.5 ms. Can any fixed hold reproduce both decisions?
+1. [Open Lab 08](https://dmoliveira.github.io/CircuitBench/?lab=8) and tap **Compare** in the Debounce instrument. **02 Bounce** sends identical requests to two copies of your circuit. One press and release produce **14 changes** on D8 with `ButtonLamp.hex` and **2** with `Debounce.hex`.
+2. At **#7**, the switch settles. The raw sketch responds in **8.3125 µs**; the filter takes **20.4259 ms**. Choose **Replay copy** under Debounce to [explore Lab 09](https://dmoliveira.github.io/CircuitBench/?lab=9). Select #7 and tap **Logic** to measure the delay yourself.
+3. In **Compare → 05 Phase test**, inspect #1 and #3. Both presses last 312,000 ticks on the debounced Uno, yet only one lights the LED. Move **Ideal hold** from 20 to 19.5 ms. Which lane changes? **Export CSV** sends both runs to one file for the [Python notebook](docs/CircuitBench.ipynb).
 
 **Try your own debounce algorithm.** Import an Uno HEX in either lab and tap **Check**. Four fresh runs test the timing and the current through your LED. **Replay here** opens a case on your bench. Export **Check JSON** to compare the delay from first contact with the delay after the switch settles.
 
