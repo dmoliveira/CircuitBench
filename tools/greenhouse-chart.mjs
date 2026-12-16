@@ -62,7 +62,7 @@ try {
     assert.equal(result.skipped, 0)
     assert.equal(frame.adc.length, 2 * result.scans.length)
     await page.getByTitle('Projects and examples').tap()
-    const file = await download(page.getByText('Export .cbench', { exact: true }))
+    const file = await download(page.getByRole('button', { name: 'Export .cbench', exact: true }))
     await page.locator('input[accept=".cbench"]').setInputFiles({
       name: `${name}.cbench`,
       mimeType: 'application/zip',
