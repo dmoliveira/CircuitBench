@@ -2,6 +2,7 @@ import { copyFileSync, readFileSync, writeFileSync, readdirSync, mkdirSync } fro
 import { offlineWorker } from './offline'
 import { lessons } from '../packages/lessons'
 import { displayClass } from '../packages/lessons/classroom'
+import manifest from '../fixtures/firmware/manifest.json'
 import { catalogue } from './catalogue'
 
 const site = 'https://dmoliveira.github.io/CircuitBench/'
@@ -784,41 +785,94 @@ if path.is_file():
     inspect_bridge(json.loads(path.read_text(encoding="utf-8")))
 else:
     print("Optional: put bridge-balance.json beside this notebook.")`,
-  `import json, pathlib
+  `import json, math, pathlib
 startup = b"READY\\r\\nUP\\r\\n"
 print(len(startup), "frames before DOWN")
 print("Nominal time at 9600 baud:", round(1000*10*len(startup)/9600,3), "ms")
 print("Configured frame time alone:", 1040*len(startup)/1000, "ms")
 
-# Repeat with each lab 21 export. Look up a byte and a GPIO transition
-# independently; do not treat the printed text as the current pin value.
+# Work from raw events, even when no cursor is set. The D in READY is byte 4.
 def down_delay(data):
+    if (data.get("board") != "uno" or data.get("clockHz") != 16000000 or
+        data.get("hash") != "${manifest.ButtonLamp.hex}" or data.get("gap") or data.get("signalGap")):
+        return
+    meta = data["serialMeta"]
     tx = data["serial"]
-    i = bytes(b["byte"] for b in tx).find(b"DOWN\\r\\n")
-    if i < 0:
-        return "No complete DOWN line in this capture"
-    tick_ps = 10**12 // data["clockHz"]
-    stamp = tx[i]["cycle"] * tick_ps
-    rise, previous = None, None
+    packet = bytes(b["byte"] for b in tx)
+    if packet != startup + b"DOWN\\r\\nUP\\r\\n" or meta["dropped"] or not meta["portAtEnd"]["tx"]:
+        return
+    if len(meta["formats"]) != 1:
+        return
+    fmt = meta["formats"][0]
+    if fmt.get("firstEvent") != 1 or fmt.get("format") != "8N1" or fmt.get("frameCycles") != 16640:
+        return
+    times = [b["cycle"] for b in tx]
+    end = int(data["endPs"])
+    if any(type(t) != int or t < 0 for t in times) or times[-1]*62500 > end:
+        return
+    if any(a>=b for a,b in zip(times,times[1:])):
+        return
+    i = packet.index(b"DOWN")
+    write = times[i]
+    # Hold the last solve until the next event. Reject extra transitions
+    # even if a second click happened on the very same CPU tick.
+    states = {}
+    previous = None
     for row in data["signals"]:
         t = int(row["tPs"])
-        if t > stamp:
-            break
-        level = row["bits"].get("D8")
-        if level not in (0,1):
-            rise = None
-        elif previous == 0 and level == 1:
-            rise = t
-        previous = level
-    if rise is None:
-        return "No preceding D8 rise in the retained interval"
-    return f"D8 at first D: {previous}; D8 rise to write: {(stamp-rise)/1e6:.4f} µs"
+        if row.get("rewired") or t%62500 or not 0 <= t <= end:
+            return
+        if previous is not None and t < previous:
+            return
+        if t == previous and any(row["bits"][pin] != states[t//62500]["bits"][pin] for pin in ("D2","D8")):
+            return
+        states[t//62500] = row
+        previous = t
+    def changes(pin):
+        levels = []
+        for t,row in states.items():
+            x = row["bits"].get(pin)
+            if not levels or levels[-1][1] != x:
+                levels.append((t,x))
+        return levels
+    switch, lamp = changes("D2"), changes("D8")
+    if [x for t,x in switch] != ["Z",1,0,1] or [x for t,x in lamp] != ["Z",0,1,0]:
+        return
+    close, reopen = switch[2][0], switch[3][0]
+    rise, fall = lamp[2][0], lamp[3][0]
+    if not close < rise < reopen < fall or write <= rise:
+        return
+    at_d = states[max(t for t in states if t <= write)]["values"]
+    if any(at_d.get(k) is None or not math.isfinite(at_d[k]) for k in ("D8","LED1")):
+        return
+    # Estimate when the final startup frame finishes. Only the write
+    # timestamp is observed. A positive margin means D8 rose later.
+    margin = rise - (times[i-1] + fmt["frameCycles"])
+    return dict(close=close, reopen=reopen, rise=rise, fall=fall, write=write, delay=write-rise,
+                remaining=sum(t>rise for t in times[:i]), margin=margin,
+                volts=at_d["D8"], mA=1000*at_d["LED1"])
 
-path = pathlib.Path("circuitbench.json")
-if path.exists():
-    print(down_delay(json.loads(path.read_text())))
-else:
-    print("Export lab 21 trace JSON as circuitbench.json beside this notebook.")`,
+# Or supply your own filenames: files = [pathlib.Path("my trial.json"), ...]
+files = sorted(pathlib.Path(".").glob("latency-*.json"))
+if not files:
+    files = sorted(pathlib.Path(".").glob("circuitbench*.json"))
+for path in files:
+    try:
+        row = down_delay(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        row = None
+    if not row:
+        print(path, "· need the full Lab 21 trace, one pulse and all four lines")
+        continue
+    close, rise, write = row["close"], row["rise"], row["write"]
+    print(path, f"· D2 ↓ {close} → D8 ↑ {rise} → D (#12) {write} ticks")
+    print("  D8 fell at %d ticks · pulse %.4f µs" % (row["fall"], (row["fall"]-rise)/16))
+    print(f"  Input to D8 {(rise-close)/16:.4f} µs + D8 to D {(write-rise)/16:.4f} µs = {(write-close)/16:.4f} µs")
+    print("  At D8 rise: %d more startup writes · estimated margin %+.4f µs" %
+          (row["remaining"], row["margin"]/16))
+    print("  At D: D8 %.6f V · LED1 %.6f mA" % (row["volts"], row["mA"]))
+if not files:
+    print("Export the three Lab 21 trials as latency-a.json, latency-b.json and latency-c.json.")`,
   `import json, math, pathlib
 # From the first ADC clock edge to the first hold, then to conversion complete.
 clock_us = 128/16
@@ -1284,6 +1338,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'bridge'
           ? `\n\n**Check your data:** Stay paused after the first step. With S1 closed, log the **1 kΩ** and **2 kΩ** loads, then **Lift R5**. Save **Export trace JSON** as \`bridge-balance.json\`. Use the starter wiring. The cell checks current balance at both nodes and fits the two loaded points to predict the unloaded voltage. Compare it with the measured difference after lifting R5. Why is the last A0 hold different from the first loaded reading?`
+          : '') +
+        (l.key === 'latency'
+          ? `\n\n**Check your data:** After each guide trial choose **Mark delay → Export trace JSON**. Save as \`latency-a.json\`, \`latency-b.json\` and \`latency-c.json\`. The cell times the pulse and byte from raw events, independently of file order and cursors. Why can two trials with zero startup bytes left to write have different delays? [Compare with a second emulator](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/latency.csv).`
           : '') +
         (l.key === 'filter'
           ? `\n\n**Check your data:** With the starter values, use **Mark cycle → Export trace JSON** at each settled S1 position. Name the files \`filter-a.json\` and \`filter-b.json\`. The cell uses the raw voltages and currents to identify the switch and fit τ independently on each half of the pulse. It compares one pair per A0 setting. It can check agreement of adjacent cycles, but a clipped trace alone cannot verify the whole settling wait. Why does the fitted τ exceed the component prediction by about half a simulation step?`

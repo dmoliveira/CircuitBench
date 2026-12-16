@@ -741,6 +741,25 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Published files.** The bench, catalogue, service worker, workbook and `ripple.webp` matched the retained release byte for byte. After disconnecting from Pages, WebGL reproduced all ten unmarked and six marked hashes and **144/144** layouts. Lightweight mode reproduced the two result cards, **18/18** visible capture actions and both one-page prints after reload. All 24 illustrations decoded offline.
 
+## Cycle 41 · Serial delay
+
+**[Lab 21](https://dmoliveira.github.io/CircuitBench/?lab=21) · [worksheet](../docs/teaching.md#serial-practical) · [measurement rule](../docs/models.md#serial-latency-trials) · [raw timings](latency.csv).** Start each trial with S1 open, step the indicated number of times, close for one 1 ms step and reopen. The guide repeats these deadlines from reset, stopping at tick 400,000. Compare the D8 rising edge with the write of byte 12, `D` in `DOWN`. Byte 4 is the `D` in `READY`. This is a register-write delay, not a receiver timestamp.
+
+| Initial steps | S1 closes (tick) | D8 ↑ → D, AVR8js | LED at D, AVR8js | D8 ↑ → D, simavr | D8 at D, simavr |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 16000 | 10591.6875 µs | 0.000 mA | 11693.5000 µs | Low |
+| 11 | 176007 | 590.9375 µs | 2.899 mA | 1696.6250 µs | Low |
+| 12 | 192007 | 9.0000 µs | 2.899 mA | 693.3125 µs | High |
+| 14 (control) | 224010 | 9.0000 µs | 2.899 mA | 9.1250 µs | High |
+
+**Why the two middle rows differ.** In AVR8js, both the 11 and 12 step runs finished *writing* startup at tick 168,921. Adding one configured 8N1 frame (16,640 clocks) gives an estimated end of 185,561. D8 rose 586.8125 µs **before** this estimate in one run and 408.375 µs **after** it in the other. Stock simavr v1.7 [includes an extra parity slot even in 8N1](#cycle-10--serial-byte-integrity). At 11 steps its last startup byte was still unwritten at the rise, and the `D` write came after D8 fell. Even at 12 steps the write had to wait. The 14-step control allows time for both transmitters to drain; the delays then differed by two ticks. Neither timing model establishes hardware latency.
+
+**Reproduce.** Build `build/contact-ref` as in [Cycle 23](#cycle-23--contact-timing), then run `node --import tsx tools/latency-reference.ts`. The [comparison](../tools/latency-reference.ts) checks the manifest, all 2,034 loaded flash bytes, and the manual versus scheduled input, signal and serial histories. Only the D2 deadlines, levels and stop tick go to the second emulator. The largest input slip was two clocks. **84/84 bytes** matched in order; the CSV preserves each engine's own edge and write ticks.
+
+**Offline bench.** In each renderer the three unmarked traces (29,534 bytes together) and three marked traces matched all six pre-change SHA-256 digests. Logging preserved the traces. Each `.cbench` retained an initially open S1, the two precise deadlines, firmware and stop tick. The notes matched both cursors, voltage and current. A project download confirmation initially covered controls in 30 layouts; moving the short confirmation below the mobile drawer restored **144/144** guide layouts per renderer. The [browser checks](../e2e/latency.pw.ts) also cover a delayed 2 kΩ edit, Undo, stale code, keyboard focus, touch rotation, zoom and offline reload.
+
+**Worksheet and results.** All 90 notebook cells validated. All 30 Python cells ran both empty and with three out-of-order exports. Removing the cursors preserved all edge and write ticks, voltages and currents. The reader skipped 21 incomplete or ambiguous trials and three malformed files. Both offline renderers showed the paired capture action at **18/18** sizes. Even when the trials ran in reverse order, the printed result used ticks 185636 / 192239, S1 open / closed and circuit `6b65fd2f337e`. Letter and A4 each printed on one page; the standalone HTML made no network requests.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

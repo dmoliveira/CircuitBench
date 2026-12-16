@@ -631,6 +631,12 @@ The requested 9600 baud would give `10 / 9600 = 1.04167 ms` per 8N1 frame. The a
 
 **[21 · Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21)** Keep the [ButtonLamp sketch](../fixtures/firmware/ButtonLamp/ButtonLamp.ino) and the duration of the switch closure fixed. Change only when the switch closes.
 
+**Start with the guide.** Under **Close at**, choose **1 ms**. Each button restarts the current circuit, closes S1 for 1 ms and pauses at 25 ms. It replaces the recording. Use **Inspect D** to select the first byte of `DOWN` in Serial. Why is this byte 12 rather than the first `D` you can find? **Mark delay** restores D2 and D8 against ground and sets both scope cursors. **Log delay** records the delay, both ticks and the LED current. On short screens use **Reduce instruments** to get back to the guide.
+
+Try **12 ms** in the same guide. The comparison keeps the earlier observation. In **Notebook → One-page result** with both slots empty, **Capture both delays** records the 1 ms and 12 ms trials in that order. The thumbnail shows S1 at the write. For a fresh copy use the [three notebook replays](https://dmoliveira.github.io/CircuitBench/?lab=21#notebook).
+
+**Repeat by hand.** Ask a partner to set the switch, then measure the delay without the shortcut.
+
 1. In Guided mode take one **Step 1 ms**, close S1, step once and reopen S1. Run until the monitor shows `READY`, `UP`, `DOWN`, `UP`. Pause and tap the underlined `DOWN`. The monitor selects its **first byte**, number 12.
 2. Tap **Show on scope** (the pulse icon on a phone). Record D8 at this instant. Then tap **↑ D8**. Cursor A goes to the preceding rising edge and B stays on the byte. **Log reading** records both times, voltages and the interval.
 3. **Reset and power off** with S1 open. Reopen the serial monitor. Take **12** initial steps before closing S1 for one step. Repeat the measurement. Tap the magnifier to zoom to 1 µs/div and again to restore the original scale.
@@ -640,11 +646,16 @@ The requested 9600 baud would give `10 / 9600 = 1.04167 ms` per 8N1 frame. The a
 | Initial steps | A · D8 rises | B · first D written | B − A | D8 at B |
 | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1.0105625 ms | 11.6022500 ms | 10.5916875 ms | 0.000 V |
+| 11 | 11.0107500 ms | 11.6016875 ms | 590.9375 µs | 4.928 V |
 | 12 | 12.0059375 ms | 12.0149375 ms | 9.0000 µs | 4.928 V |
 
-`READY\r\nUP\r\n` accounts for 11 frames, or **11.44 ms** of configured frame time. In trial one, the transmit queue still holds startup messages when the LED lights. In trial two it has drained. The sketch changes D8 before printing in both cases. A **complete** line arrives later than its first byte, so looking at the LED after reading the line misses the distinction. The callback marks the write to the emulated USART; it cannot tell us exactly when a physical receiver would see a start bit.
+`READY\r\nUP\r\n` accounts for 11 frames, or **11.44 ms** of configured frame time. At the first rise in the 1 ms trial the Uno has written only `R`. Ten startup writes remain. In the 12 ms trial startup has drained. The sketch changes D8 before printing in both cases. A **complete** line arrives later than its first byte, so looking at the LED after reading the line misses the distinction.
 
-**Independent analysis:** export each scope JSON in turn as `circuitbench.json`. The lab 21 Python cell finds the first `DOWN` and the preceding D8 rise in the raw events without using either cursor. Compare the result with the worksheet. Can students identify what changes if they measure from D2 falling instead?
+**The 11 ms puzzle.** Ask whether `UP` already on screen implies an idle transmitter. Choose **11 ms → Why can UP appear too soon?** Byte 11, the first `UP` line feed, was written at tick 168,921. Adding 16,640 ticks for one frame predicts an end at 185,561. D8 rose at 176,172, leaving **586.8125 µs** of that estimate. The `D` write followed **590.9375 µs** after D8 rose. The extra **4.125 µs** is 66 CPU ticks. The callback marks the register write; it cannot tell us exactly when a physical receiver would see a start bit.
+
+**Independent analysis.** Save **Export trace JSON** after each start as `latency-a.json`, `latency-b.json` and `latency-c.json`. The [Python cell](CircuitBench.ipynb) reads actual signal changes and serial events. It works even without scope cursors. The 12 ms trial takes **5.5 µs** from D2 falling to D8 rising and **9 µs** more to write `D`. Which interval would you measure to test the responsiveness of the lamp itself?
+
+**Graduate extension.** In the [two-engine CSV](../evidence/latency.csv), compare `rise < downD < fall` at 11 steps. Both emulators produce the same bytes in the same order, yet only AVR8js writes `D` while D8 is high. At 14 steps both have time to drain and the delays differ by just two ticks. [Inspect the matched inputs and UART model difference](../evidence/#cycle-41--serial-delay).
 
 ## Advanced extension
 

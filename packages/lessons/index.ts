@@ -414,10 +414,10 @@ export const lessons: Lesson[] = [
     level: 'Advanced',
     question: 'Is the LED still on when the Uno writes the D in DOWN?',
     predict: 'How long do READY and UP take at 9600 baud, including both CRLF pairs?',
-    test: 'In Guided mode, step 1 ms. Close S1, step 1 ms again, then reopen S1. Run until DOWN and UP appear. Pause, tap DOWN, then Show on scope. Read D8. Tap ↑ D8 to measure the delay.',
-    why: 'The sketch drives D8 before it prints. Eleven bytes are already in flight or waiting. The 1 ms flash ends before the first D of DOWN reaches the transmit register. Its timestamp describes the write, not the switch.',
+    test: 'In the guide, close S1 at 1 ms. Choose Inspect D, then Mark delay. Log the delay. Try 12 ms and zoom to the cursors. How much current flows through LED1 at the D in each run?',
+    why: 'The sketch drives D8 before it prints. At 1 ms, ten startup bytes still need to be written. The LED goes dark before the D in DOWN reaches the transmit register. At 12 ms the register is free. The timestamp describes the write, not the switch.',
     change:
-      'Log the interval. Reset with S1 open. Open Serial and step 12 times before the 1 ms closure so UP finishes. Repeat the measurement and zoom to the cursors. What changed?',
+      'Try 11 ms. The first UP is already visible. Why can DOWN still have to wait? Compare the last startup write plus one frame with the D8 rise.',
     scope: {
       probes: [
         ['D2', 'GND'],

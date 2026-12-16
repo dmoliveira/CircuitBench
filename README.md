@@ -32,7 +32,7 @@
 
 ## 🧪 Choose a starting point
 
-Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner), [sensor experiments](https://dmoliveira.github.io/CircuitBench/notebook/?q=sensor) or [replay challenges](https://dmoliveira.github.io/CircuitBench/notebook/?replays=1). Search by part, topic or lab number. Share the filtered URL with your class. **Unread only** uses the **Read by me** marks on your device.
+Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner), [sensor experiments](https://dmoliveira.github.io/CircuitBench/notebook/?q=sensor) or [34 replays across seven lessons](https://dmoliveira.github.io/CircuitBench/notebook/?replays=1). Search by part, topic or lab number. Share the filtered URL with your class. **Unread only** uses the **Read by me** marks on your device.
 
 | Level | Interactive experiments | What to measure |
 | --- | --- | --- |
@@ -244,11 +244,11 @@ In [RC charging](https://dmoliveira.github.io/CircuitBench/?lab=12), choose **St
 
 [![Lab 21: the same 1 ms switch closure produces a 10.592 ms or 9 µs delay between D8 rising and the first D of DOWN. The UART diagram reconstructs the byte 0x44.](docs/images/latency.webp)](https://dmoliveira.github.io/CircuitBench/?lab=21)
 
-1. Open [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) in **Guided** mode. Step 1 ms, close S1, step once more, then reopen it. Press **Run** and pause after `DOWN` and `UP` appear.
-2. Tap **DOWN** in the serial monitor. **Show on scope** marks the instant the Uno wrote `D` to its transmit register. The LED has already gone dark. Tap **↑ D8** to measure the delay.
-3. Reset with S1 open. This time take **12 steps** before closing S1 for one step. Repeat the measurement and **Zoom to cursors**. Why did the delay shrink from **10.592 ms** to **9 µs**?
+1. In the [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) guide, choose **1 ms** under **Close at**. The Uno runs its real sketch. S1 closes for one millisecond, then the bench pauses after the last `UP`.
+2. Choose **Inspect D** to select the start of `DOWN`. **Mark delay** puts cursor A on the D8 rise and B on the write. The LED is already dark at B. **Log delay** records both ticks and the LED current.
+3. Try **12 ms**. The delay drops from **10.592 ms to 9 µs**. Choose **Notebook → One-page result → Capture both delays**. Then predict the [11 ms trial](https://dmoliveira.github.io/CircuitBench/?lab=21#notebook): if `UP` is already visible, is the transmitter free?
 
-Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to explore UTF-8, line endings and individual UART bits. [Teacher’s answer key](docs/teaching.md#serial-practical) · [Serial CSV and trace analysis](docs/CircuitBench.ipynb) · [Independent simavr comparison](evidence/#cycle-10--serial-byte-integrity).
+Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to explore UTF-8, line endings and individual UART bits. [Teacher’s answer key](docs/teaching.md#serial-practical) · [Serial CSV and trace analysis](docs/CircuitBench.ipynb) · [Why two emulators disagree at 11 ms](evidence/#cycle-41--serial-delay).
 
 ## 🛠️ Build your own
 
