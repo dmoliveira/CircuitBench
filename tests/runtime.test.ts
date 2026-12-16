@@ -292,6 +292,30 @@ test('ColourMixer reads all eight active-low patterns and drives three real resi
   expect(lab.reading.faults.join()).toMatch(/Open return/)
 })
 
+test('pausing on blue after magenta freezes the same RGB colour at different frame rates', () => {
+  const run = (ms: number) => {
+    const lab = new Lab(example('mixer'), image('ColourMixer'))
+    lab.events = [
+      { cycle: 20 * 16000, id: 'DS1', value: 1 },
+      { cycle: 30 * 16000, id: 'S1', value: 1 },
+      { cycle: 40 * 16000, id: 'DS1', value: 0 },
+    ]
+    for (let at = ms; at < 50; at += ms) {
+      lab.advance(at * 16000)
+      lab.frame(false)
+    }
+    lab.advance(50 * 16000)
+    const f = lab.frame(true)
+    expect(f.reading.amps).toMatchObject({ RGB1: 0, RGB1G: 0 })
+    expect(f.reading.amps.RGB1B).toBeGreaterThan(0.0018)
+    expect(f.brightness).toMatchObject({ RGB1: 0, RGB1G: 0 })
+    return f.brightness.RGB1B
+  }
+  const steady = run(1)
+  expect(steady).toBeGreaterThan(0.75)
+  for (const interval of [10, 25, 50]) expect(run(interval)).toBeCloseTo(steady, 10)
+})
+
 test('two DIP contacts give four distinct ADC readings with 0.1 Ω contact resistance', () => {
   const lab = new Lab(example('switches'), image('ReadA0'))
   for (const n of [0, 1, 3, 2]) {

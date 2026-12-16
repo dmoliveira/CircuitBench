@@ -326,12 +326,17 @@ export class Lab {
           : this.reading.amps[id]
       brightness[id] = intensity(avg)
     }
-    // A frozen exposure spanning two glyphs can spell a third, unrelated
-    // number. Stop the display on the actual conducting paths at this tick.
-    if (paused)
-      for (const p of this.c.parts)
+    // A frozen exposure spanning two glyphs or colours can show a third.
+    // Stop multi-die indicators on the paths conducting at this tick.
+    if (paused) {
+      for (const p of this.c.parts) {
         if (isDigit(p.kind))
           for (const { id } of displayPaths(p)) brightness[id] = intensity(this.reading.amps[id])
+        if (p.kind === 'rgb')
+          for (const id of [p.id, p.id + 'G', p.id + 'B'])
+            brightness[id] = intensity(this.reading.amps[id])
+      }
+    }
     this.beginExposure()
     return {
       cycle,

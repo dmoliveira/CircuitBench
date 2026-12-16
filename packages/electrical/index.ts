@@ -312,9 +312,9 @@ export function solve(
         break
       case 'rgb': {
         const [red, green, blue] = rgbKnees(value)
-        branch(id, a, b, 10, red, true)
-        branch(id + 'G', d, b, 10, green, true)
-        branch(id + 'B', e, b, 10, blue, true)
+        branch(id, a, b, ledOhms, red, true)
+        branch(id + 'G', d, b, ledOhms, green, true)
+        branch(id + 'B', e, b, ledOhms, blue, true)
         break
       }
       case 'capacitor':
