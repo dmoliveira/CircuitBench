@@ -39,6 +39,11 @@
     "hex": "f2c3f143603a8289c62a3b9f673ed34e201ff09eb666ae948ffa3a13a3ebc817",
     "elf": "44d369ee212594ae605a76b2fc0b3c0401d317986fbbe59eab575495e362b4e8"
   },
+  "Greenhouse": {
+    "source": "0167ea062b780e90af7b797536628d7f71d44d63c7c2162a8048e94ddfe76086",
+    "hex": "5add36655ea03e35c562bde6c6c6bd0c18eb2f878d435ce4d13f164bece1eaa4",
+    "elf": "28307bf553b29e6fe7d0eff1826b7b3a580331f6a69b6bce7ec26d8d430ff44e"
+  },
   "HexDial": {
     "source": "912bf52a8dfee68ddc17e56241ca4e75c70e6db7b86fd93d678d7d80be126c94",
     "hex": "da0c0df10acdb0773396907746e85aaae2ec7af24d48e97d19d13c0c9e3481d9",
