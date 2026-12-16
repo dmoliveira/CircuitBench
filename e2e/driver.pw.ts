@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { holdEdit } from './holdEdit'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const panel = (p: Page) => p.getByRole('region', { name: 'GPIO voltage drops' })
@@ -14,6 +15,7 @@ async function trace(p: Page) {
 test('marked GPIO leads track the scope, including manual probes, without changing the circuit', async ({
   page: p,
 }) => {
+  const release = await holdEdit(p)
   await p.goto('./?lab=19')
   const guide = panel(p)
   const log = button(p, 'Log driver')
@@ -63,6 +65,11 @@ test('marked GPIO leads track the scope, including manual probes, without changi
   await expect(tips).toHaveText(['+ 5V', '− D8'])
   expect(await trace(p)).toEqual(first)
   await button(p, '2 kΩ').press('Enter')
+  await expect(guide).toContainText('Updating')
+  await expect(guide.locator('.driverChannel strong')).toHaveText(['—', '—'])
+  await expect(guide.locator('.driverMath')).toHaveCount(0)
+  await expect(log).toBeDisabled()
+  await release()
   await expect(estimates).toHaveText(['25.10 Ω', '25.00 Ω'])
   await expect(button(p, '2 kΩ')).toBeFocused()
   const edited = await trace(p)
@@ -85,6 +92,16 @@ test('marked GPIO leads track the scope, including manual probes, without changi
   await button(p, 'One-page result').click()
   await expect(p.getByLabel('Measurement source')).toHaveValue('D8 · Output resistance')
   await expect(button(p, 'Capture A')).toBeDisabled()
+  await button(p, 'Back to lab').click()
+  await button(p, 'Undo').click()
+  await expect(log).toBeEnabled()
+  await button(p, 'Code').click()
+  await p.locator('.cm-content').click()
+  await p.keyboard.insertText('// changed')
+  await button(p, 'Bench').click()
+  await expect(guide).toContainText('Review the edited sketch')
+  await expect(log).toBeDisabled()
+  await expect(estimates).toHaveCount(0)
 })
 
 test.describe('offline driver experiment', () => {

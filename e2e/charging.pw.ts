@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { holdEdit } from './holdEdit'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const guide = (p: Page) => p.getByRole('region', { name: 'RC charging experiment' })
@@ -13,16 +14,7 @@ async function trace(p: Page) {
 test('RC checkpoints use the solved voltage, preserve the ADC hold and mark the recorded ticks', async ({
   page: p,
 }) => {
-  await p.addInitScript(() => {
-    const post = Worker.prototype.postMessage
-    let hold = true
-    Worker.prototype.postMessage = function (data) {
-      if (data.type === 'edit' && hold) {
-        hold = false
-        window.addEventListener('apply-cap', () => post.call(this, data), { once: true })
-      } else Reflect.apply(post, this, arguments)
-    }
-  })
+  const release = await holdEdit(p)
   await p.goto('./?lab=12')
   const panel = guide(p)
   await expect(panel).not.toContainText('3.160603')
@@ -48,7 +40,7 @@ test('RC checkpoints use the solved voltage, preserve the ADC hold and mark the 
   await expect(panel).toContainText('Updating')
   await expect(button(p, 'Log point')).toBeDisabled()
   await expect(panel).not.toContainText('3.151444')
-  await p.evaluate(() => window.dispatchEvent(new Event('apply-cap')))
+  await release()
   await expect(panel).toContainText('discharged on edit')
   await expect(button(p, '2 µF')).toBeFocused()
   const edited = await trace(p)

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { holdEdit } from './holdEdit'
 
 const guide = (p: Page) => p.getByRole('region', { name: 'Compare divider loads' })
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -10,16 +11,7 @@ async function result(p: Page) {
 test('a divider prediction steps once; the loaded voltage changes before the ADC catches up', async ({
   page: p,
 }) => {
-  await p.addInitScript(() => {
-    const post = Worker.prototype.postMessage
-    let hold = true
-    Worker.prototype.postMessage = function (data) {
-      if (hold && data.type === 'edit') {
-        hold = false
-        window.addEventListener('apply-load', () => post.call(this, data), { once: true })
-      } else Reflect.apply(post, this, arguments)
-    }
-  })
+  const release = await holdEdit(p)
   await p.goto('./?lab=5')
   const panel = guide(p)
   await expect(panel).toContainText('Predict A0')
@@ -36,7 +28,7 @@ test('a divider prediction steps once; the loaded voltage changes before the ADC
   await result(p)
   await expect(p.locator('.resultCapture')).toContainText('Waiting for the updated bench')
   await button(p, 'Back to lab').click()
-  await p.evaluate(() => window.dispatchEvent(new Event('apply-load')))
+  await release()
   await expect(panel).toContainText('Run for a new A0 sample')
   await expect(panel.locator('td')).toHaveText([
     '2.500 V',
