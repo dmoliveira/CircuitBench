@@ -85,7 +85,11 @@ const Interrupts = panel(tabs[9][0], () => import('./Interrupts'))
 const Debounce = panel(tabs[10][0], () => import('./Debounce'))
 const Greenhouse = panel(tabs[11][0], () => import('./Greenhouse'))
 
-export type ScopeHandle = { markVoltage: (pin: string, tick: number) => boolean }
+export type ScopeHandle = {
+  markVoltage: (pin: string, tick: number) => boolean
+  markPeriod: (start: number, end: number) => boolean
+}
+type Marks = number[] | { cycle: number; changeTick: number; offsets: number[] }
 type Props = {
   scopeRef?: Ref<ScopeHandle>
   firstGuide: boolean
@@ -200,7 +204,7 @@ export function Instruments({
   }, [armed, b, trigger])
   const [monitor, Monitor] = useState<MonitorState>({ view: 'Text', line: '', ending: '\n' })
   const [edge, Edge] = useState<Trigger['edge']>('rising')
-  const [marks, setMarks] = useState<number[]>([]),
+  const [selection, setMarks] = useState<Marks>([]),
     [detail, setDetail] = useState<{ cycle: number; window: Window }>(),
     [saved, V] = useState<Frame>(),
     [defaultLogic] = useState(
@@ -219,6 +223,13 @@ export function Instruments({
   const zoomed = f.paused && detail?.cycle === f.cycle ? detail.window : undefined
   const window = zoomed ?? base
   const shift = window.start - base.start
+  // A guided cycle belongs to one paused observation. Scrolling relative
+  // offsets into a later run would falsely label a different interval.
+  const marks = Array.isArray(selection)
+    ? selection
+    : selection.cycle === f.cycle && selection.changeTick === f.changeTick
+      ? selection.offsets
+      : []
   const cursor = marks.map((n) => n - shift)
   const closer =
     f.paused && !zoomed && f.trace.length ? cursorWindow(base, marks, f.trace[0].cycle) : undefined
@@ -236,6 +247,20 @@ export function Instruments({
     if (!offsets.length) setDetail(undefined)
   }
   useImperativeHandle(scopeRef, () => ({
+    markPeriod(start, end) {
+      if (!f.paused || !preset?.probes || !preset.msPerDiv || !f.trace.length) return false
+      const view = windowAt(f.cycle, preset.msPerDiv * 160000)
+      if (start < Math.max(view.start, f.trace[0].cycle) || end > view.end || start >= end) return false
+      configure({ overrides: undefined, scale: preset.msPerDiv })
+      setDetail(undefined)
+      setMarks({
+        cycle: f.cycle,
+        changeTick: f.changeTick,
+        offsets: [start - view.start, end - view.start],
+      })
+      show(0)
+      return true
+    },
     markVoltage(pin, tick) {
       const event = f.paused && locateEvent(f.trace, f.cycle, tick, scale, preset?.anchored)
       if (!event) return false

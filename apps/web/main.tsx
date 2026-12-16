@@ -87,6 +87,7 @@ import { followPart, initialMeter, meterPaths, meterTerminals, type Tip } from '
 import { appendReading } from './notes'
 import {
   codeMode,
+  dialHash,
   download,
   executable,
   firmware,
@@ -426,6 +427,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }, [focus, t, hiddenMetal])
   const [steps, updateSteps] = useState<ButtonSteps>({ events: 0 })
   const [divider, setDivider] = useState<DividerState>()
+  const [filterBefore, setFilterBefore] = useState<Frame>()
   const [lastCheck, checked] = useState<CheckSummary>()
   const [message, Message] = useState(notice ?? (initial ? 'Resumed local work' : '')),
     [moving, Moving] = useState('')
@@ -543,6 +545,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     focusScan(undefined)
     chooseAdc(undefined)
     setDivider(undefined)
+    setFilterBefore(undefined)
     updateSteps((previous) => restartSteps(previous))
     Epoch((x) => x + 1)
   }
@@ -598,6 +601,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       return
     }
     if (trial) setTrial(undefined)
+    if (filtering && id === 'RV1') setFilterBefore(undefined)
     post({
       type: 'set',
       id,
@@ -614,6 +618,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   function contact(id: string, bit: number, closed?: boolean) {
     if (started.current) {
+      if (filtering && id === 'S1')
+        setFilterBefore(f.paused && !starting && !updating && !stale && !f.error ? f : undefined)
       post({ type: 'contact', id, bit, closed })
     } else {
       const value = c.parts.find((p) => p.id === id)?.setting ?? 0
@@ -657,6 +663,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     // A board translation is purely mechanical. Do not reset a running
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
+      setFilterBefore(undefined)
       if (dividing) {
         // Snapshot the last acknowledged DC state before fitting or lifting
         // the load. Keep an unloaded reference while varying R3 alone.
@@ -1169,6 +1176,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const dividing = onLesson && (key === 'divider' || key === 'loaded')
   const charging = onLesson && key === 'rc'
   const bridging = onLesson && key === 'bridge'
+  const filtering = onLesson && key === 'filter'
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
@@ -1650,6 +1658,21 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           }}
           open={() => P('notebook')}
           bridge={bridging ? { ...readingTools, probe, step: () => run('step') } : undefined}
+          filter={
+            filtering
+              ? {
+                  ...readingTools,
+                  standard: imageHash === dialHash,
+                  before: filterBefore,
+                  stepTo: (until) => run({ until }),
+                  mark: ({ rise, next }) => {
+                    if (!scopeRef.current?.markPeriod(rise, next))
+                      return Message('Period no longer visible. Pause and measure again.')
+                    if (narrow()) Right(false)
+                  },
+                }
+              : undefined
+          }
           driver={
             driver
               ? {
@@ -1758,7 +1781,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        scopeRef={charging ? scopeRef : undefined}
+        scopeRef={charging || filtering ? scopeRef : undefined}
         firstGuide={firstGuide}
         quickBuild={
           compactPlan && (
@@ -1974,6 +1997,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             pending={starting || updating}
             driver={driver}
             bridge={bridging}
+            filter={filtering && imageHash === dialHash ? { before: filterBefore } : undefined}
             charging={charging && imageHash === readA0Hash}
             divider={dividing ? (divider ?? {}) : undefined}
             press={steps.press?.response ?? steps.light}

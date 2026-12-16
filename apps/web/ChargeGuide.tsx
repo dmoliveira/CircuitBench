@@ -168,7 +168,8 @@ export default function ChargeGuide({
           )}
         </div>
         <div className="chargeActions">
-          {(target || later) && (
+          {/* Keep keyboard focus on the checkpoint while the worker acknowledges it. */}
+          {(target || later || pending) && (
             <button
               aria-disabled={!!blocked || (!!later && !f.paused)}
               onClick={() => {
@@ -177,10 +178,14 @@ export default function ChargeGuide({
                 else if (later && f.paused) mark(later.tick)
               }}
               title={
-                target ? `Advance to tick ${target.until} and pause` : `Mark A0 at tick ${later?.tick}`
+                pending
+                  ? 'Waiting for the bench'
+                  : target
+                    ? `Advance to tick ${target.until} and pause`
+                    : `Mark A0 at tick ${later?.tick}`
               }
             >
-              {target?.label ?? (path.exactFive ? 'Mark 5τ' : 'Mark end')}
+              {pending ? 'Updating…' : (target?.label ?? (path.exactFive ? 'Mark 5τ' : 'Mark end'))}
             </button>
           )}
           <button

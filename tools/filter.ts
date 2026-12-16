@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { intervalStats, measure, series, windowAt } from '../packages/instruments'
+import { intervalStats, measure, series, windowAt, type Pulse } from '../packages/instruments'
+import { filterExperiment, filterModel, filterPath } from '../packages/lessons/filter'
 import { Lab } from '../packages/runtime'
 import { example } from '../packages/topology/examples'
 
-function reference(source: string[], closed: boolean, start: number, stop: number) {
+function reference(source: string[], closed: boolean, { rise: start, fall, next: stop }: Pulse) {
   const interval = `from=${start / 16e6} to=${stop / 16e6}`
   const input = [
     'Lab 23 PWM low-pass filter',
@@ -27,7 +28,10 @@ function reference(source: string[], closed: boolean, start: number, stop: numbe
     `meas tran low min v(a1) ${interval}`,
     `meas tran high max v(a1) ${interval}`,
     `meas tran total rms v(a1) ${interval}`,
-    'print mean low high total',
+    `meas tran v0 find v(a1) at=${start / 16e6}`,
+    `meas tran vh find v(a1) at=${fall / 16e6}`,
+    `meas tran v1 find v(a1) at=${stop / 16e6}`,
+    'print mean low high total v0 vh v1',
     'quit',
     '.endc',
     '.end',
@@ -35,16 +39,23 @@ function reference(source: string[], closed: boolean, start: number, stop: numbe
   ].join('\n')
   const output = execFileSync('ngspice', ['-b', '-n'], { input, encoding: 'utf8', timeout: 12000 })
   const result = Object.fromEntries(
-    Array.from(output.matchAll(/^(mean|low|high|total)\s*=\s*(\S+)$/gm), (m) => [m[1], Number(m[2])]),
+    Array.from(output.matchAll(/^(mean|low|high|total|v0|vh|v1)\s*=\s*(\S+)$/gm), (m) => [
+      m[1],
+      Number(m[2]),
+    ]),
   )
-  const { mean, low, high, total } = result
-  assert.ok([mean, low, high, total].every(Number.isFinite), output)
-  return { mean, low, high, peakToPeak: high - low, rms: total }
+  const { mean, low, high, total, v0, vh, v1 } = result
+  assert.ok([mean, low, high, total, v0, vh, v1].every(Number.isFinite), output)
+  const up = (fall - start) / Math.log((5 - v0) / (5 - vh))
+  const down = (stop - fall) / Math.log(vh / v1)
+  return { mean, low, high, peakToPeak: high - low, rms: total, up, down }
 }
 
 const hex = readFileSync('fixtures/firmware/Dial.hex', 'utf8')
 const rows = ['dial_pct,S1,start_tick,stop_tick,metric,circuitbench_V,ngspice_V,absolute_error_V']
 const errors = { mean: 0, rms: 0, peakToPeak: 0, low: 0, high: 0 }
+const modelErrors = { mean: 0, ripple: 0 }
+const fitErrors: number[] = []
 for (const percent of [25, 50, 75]) {
   for (const closed of [true, false]) {
     const lab = new Lab(example('filter'), hex)
@@ -71,7 +82,26 @@ for (const percent of [25, 50, 75]) {
     const output = series(lab.trace, w, { pin: 'A1', reference: 'GND' })
     const stats = intervalStats(output, w, [pulse.rise - w.start, pulse.next - w.start])
     assert.ok(stats)
-    const spice = reference(source, closed, pulse.rise, pulse.next)
+    const spice = reference(source, closed, pulse)
+    const frame = lab.frame(true)
+    frame.trace = frame.trace.slice(-2048)
+    const path = filterPath(lab.c, lab.topology)
+    assert.ok(path)
+    const { setup, reading } = filterExperiment(path, frame)
+    assert.ok(reading)
+    assert.ok(reading.fit)
+    for (const half of ['up', 'down'] as const) {
+      assert.ok(Math.abs(spice[half] - setup.tau) / 16 < 0.1)
+      fitErrors.push((reading.fit[half] - spice[half]) / 16)
+    }
+    assert.deepEqual(reading.pulse, pulse)
+    assert.equal(reading.closed, closed)
+    assert.equal(reading.wiper, percent)
+    for (const key of ['mean', 'peakToPeak', 'rms'] as const) assert.equal(reading[key], stats[key])
+    const model = filterModel(setup)
+    assert.ok(model)
+    modelErrors.mean = Math.max(modelErrors.mean, Math.abs(model.mean - spice.mean))
+    modelErrors.ripple = Math.max(modelErrors.ripple, Math.abs(model.ripple - spice.peakToPeak))
     for (const metric of Object.keys(errors) as (keyof typeof errors)[]) {
       const diff = Math.abs(stats[metric] - spice[metric])
       errors[metric] = Math.max(errors[metric], diff)
@@ -92,6 +122,10 @@ for (const percent of [25, 50, 75]) {
   }
 }
 console.log('Largest differences (V):', errors)
+console.log('Continuous predictions vs observed-edge SPICE (V):', modelErrors)
+console.log('A1 fitted τ minus SPICE (µs):', Math.min(...fitErrors), 'to', Math.max(...fitErrors))
+assert.ok(fitErrors.every((us) => us > 4.8 && us < 5.1))
+assert.ok(modelErrors.mean < 0.0005 && modelErrors.ripple < 0.0005)
 assert.ok(errors.mean < 0.0005 && errors.rms < 0.002 && errors.peakToPeak < 0.01)
 assert.ok(errors.low < 0.006 && errors.high < 0.006)
 writeFileSync('evidence/filter.csv', rows.join('\n') + '\n')

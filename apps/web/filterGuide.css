@@ -1,0 +1,52 @@
+.filterGuide,.filterControl,.filterData{min-width:0;display:grid;gap:7px}
+.filterGuide,.filterIssue{margin-top:10px;font-size:12px;color:#d4e0e1;overflow-wrap:anywhere}
+.filterGuide p,.filterIssue{font-size:12px;line-height:1.4}
+.filterGuide p[role=status],.filterIssue{color:#ffd293}
+.filterGuide button{flex:1;min-width:0;min-height:36px;background:#283439;border:1px solid #425154;padding:5px 3px;font-size:12px;gap:5px}
+.filterGuide button:hover:not(:disabled,[aria-disabled=true]){border-color:var(--gold)}
+.filterGuide button[aria-pressed=true],.filterControl>button,.filterActions button:last-child{background:#203d37;color:var(--mint);border-color:#477369}
+.filterGuide button[aria-disabled=true],.filterGuide button:disabled{opacity:.7;cursor:default}
+.filterControl>div:first-child,.filterGuide .tagList,.filterActions{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.filterControl span{font:500 12px var(--mono);color:#ffe3af}
+.filterGuide table{width:100%;border-collapse:collapse;text-align:right;border-radius:7px;overflow:hidden;background:#141f22}
+.filterGuide th,.filterGuide td{padding:5px 6px}
+.filterGuide th:first-child{text-align:left}
+.filterGuide thead{background:#273437;color:#dce7e9}
+.filterGuide td{font:500 13px var(--mono);position:relative}
+.filterGuide tr[aria-current=true]{color:var(--mint)}
+.filterGuide tr[aria-current=false] small{display:block;font-size:10px;line-height:1;font-weight:400}
+.filterGuide td i{position:absolute;right:5px;max-width:calc(100% - 8px);bottom:1px;height:3px;background:#79cfff}
+.filterGuide summary{color:var(--mint);font-weight:600;padding-block:7px}
+.filterGuide details p{margin-top:7px}
+.contrast .filterGuide,.contrast .filterGuide :is(p,button){font-size:13px}
+.guideBody:has(.filterGuide) .paper h2{margin:5px 0}
+.guideBody:has(.filterGuide) .switchPad{margin-top:8px}
+@media(max-height:800px) and (min-width:1000px),(max-height:620px) and (max-width:560px){
+  .guideBody:has(.filterGuide){padding-block:8px}
+  .guideBody:has(.filterGuide) .paper{padding-block:6px}
+  .guideBody:has(.filterGuide) .paper h2{font-size:16px;margin-bottom:0}
+  .guideBody:has(.filterGuide) .switchPad{margin-top:4px}
+  .guideBody:has(.filterGuide) .switchPad button{min-height:32px;flex-direction:row;gap:10px;padding-block:4px}
+  .filterGuide button{min-height:32px;padding-block:4px}
+  .filterGuide th,.filterGuide td{padding:3px 5px}
+  .filterGuide summary{padding-block:4px}
+  .filterGuide,.filterControl,.filterData{gap:4px}
+  .filterGuide{margin-top:4px}
+}
+@media(min-width:561px) and (max-width:999px) and (max-height:530px){
+  .guideBody:has(.filterGuide){grid-template-rows:repeat(4,max-content);row-gap:3px;padding-block:5px}
+  .guideBody:has(.filterGuide) .paper,.guideBody:has(.filterGuide) .paper:hover:not(:disabled){grid-row:1;z-index:1;padding-block:5px}
+  .guideBody:has(.filterGuide) .paper h2{line-height:1.15;margin:3px 0 0}
+  .guideBody:has(.filterGuide) .switchPad{grid-row:2;z-index:1;margin-top:0;justify-self:end;width:44%}
+  .guideBody:has(.filterGuide) .switchPad button{min-height:34px;flex-direction:row;gap:6px;padding-block:4px}
+  .guideBody .readingGuide.filterGuide{grid-column:1/-1;grid-row:1/5;grid-template-columns:subgrid;grid-template-rows:subgrid;gap:3px 12px}
+  .filterControl{display:contents}
+  .filterControl>div:first-child{grid-column:1;grid-row:2;align-self:center;flex-direction:column;gap:1px;width:55%}
+  .filterControl .tagList{grid-column:1;grid-row:3}
+  .filterControl>button{grid-column:1;grid-row:4;align-self:start}
+  .filterData{grid-column:2;grid-row:1/4;gap:3px}
+  .filterGuide details{grid-column:2;grid-row:4;align-self:start}
+  .filterGuide button{min-height:32px;padding-block:4px}
+  .filterGuide th,.filterGuide td{padding:2px 4px}
+  .filterGuide p{line-height:1.3}
+}

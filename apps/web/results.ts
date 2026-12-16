@@ -4,6 +4,7 @@ import { bridgePath, bridgeReading } from '../../packages/lessons/bridge'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
 import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
 import { chargePath, chargePoint } from '../../packages/lessons/charging'
+import { filterExperiment, filterPath } from '../../packages/lessons/filter'
 import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
@@ -13,6 +14,7 @@ import { chargeResult } from './charging'
 import { condition } from './conditions'
 import { dividerResult, loadEffect } from './divider'
 import { driverExperiment } from './driver'
+import { filterCircuit, filterDifference, filterResult } from './filter'
 import { ranges } from './LiveControl'
 import { format, readMeter, type MeterState, type meterPaths } from './multimeter'
 import { rgbReading } from './rgb'
@@ -30,6 +32,7 @@ export type Bench = {
   charging?: boolean
   driver?: ScopePairs
   bridge?: boolean
+  filter?: { before?: Frame }
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -79,7 +82,19 @@ function pressReading(c: Circuit, press: LampReference['light'], earlier: boolea
 
 // Pair only measured states on the lesson paths. Examples and calculated
 // predictions are never data sources for a result sheet.
-export function pairedReadings({ c, t, f, press, reference, earlier, divider }: Bench) {
+export function pairedReadings({ c, t, f, press, reference, earlier, divider, filter }: Bench) {
+  if (filter?.before) {
+    const path = filterPath(c, t)
+    if (!path) return
+    const { closed, open } = filterExperiment(path, f, filter.before)
+    if (!closed || !open) return
+    return {
+      action: 'Capture both filters',
+      title: `A1 ripple · S1 closed → open · RV1 ${closed.wiper}%`,
+      detail: filterDifference(closed, open),
+      items: [closed, open].map((r) => ({ reading: filterResult(r), circuit: filterCircuit(c, r) })),
+    }
+  }
   if (divider?.before) {
     const now = dividerReading({ c, t, f })
     const pair = now && dividerPair(now, divider.before)
@@ -123,8 +138,23 @@ export function measurements({
   charging,
   driver,
   bridge,
+  filter,
 }: Bench) {
-  const options: { source: string; reading?: Reading; reason?: string }[] = []
+  const options: { source: string; reading?: Reading; reason?: string; circuit?: Circuit }[] = []
+  if (filter) {
+    const path = filterPath(c, t)
+    if (path) {
+      const { reading: r, reason } = filterExperiment(path, f)
+      if (r) {
+        const reading = filterResult(r)
+        options.push({ source: reading.source, reading, circuit: filterCircuit(c, r) })
+      } else
+        options.push({
+          source: 'A1 · settled ripple',
+          reason: f.cycle ? reason : 'Run the filter first.',
+        })
+    }
+  }
   if (driver && f.cycle) options.push(driverExperiment(c, t, f, driver).option)
   if (bridge && f.cycle) {
     const path = bridgePath(c, t)

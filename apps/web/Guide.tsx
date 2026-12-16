@@ -38,6 +38,7 @@ import type { DividerTools } from './DividerGuide'
 import type { ChargeTools } from './ChargeGuide'
 import type { DriverTools } from './DriverGuide'
 import type { BridgeTools } from './BridgeGuide'
+import type { FilterTools } from './FilterGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
 import { Palette } from './Palette'
@@ -55,6 +56,7 @@ const DividerGuide = panel('divider comparison', () => import('./DividerGuide'))
 const ChargeGuide = panel('charging experiment', () => import('./ChargeGuide'))
 const DriverGuide = panel('GPIO voltage drops', () => import('./DriverGuide'))
 const BridgeGuide = panel('bridge balance', () => import('./BridgeGuide'))
+const FilterGuide = panel('PWM filter', () => import('./FilterGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -96,6 +98,7 @@ type Props = {
   charging?: ChargeTools
   driver?: DriverTools
   bridge?: BridgeTools
+  filter?: FilterTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
 }
@@ -195,7 +198,11 @@ export default function Guide(props: Props) {
               <ClipDiagram active={props.continuity.active} />
             ) : props.firstGuide || props.comparison ? (
               <LampPath c={c} t={props.t} f={f} />
-            ) : props.divider || props.charging || props.driver || props.bridge ? null : (
+            ) : props.divider ||
+              props.charging ||
+              props.driver ||
+              props.bridge ||
+              props.filter ? null : (
               <div className="doodle">
                 <PartArt
                   kind={
@@ -254,6 +261,7 @@ export default function Guide(props: Props) {
           <SwitchPad parts={c.parts} frame={f} contact={props.contact} />
           {props.driver && <DriverGuide {...props.driver} c={c} t={props.t} f={f} edit={props.edit} />}
           {props.bridge && <BridgeGuide {...props.bridge} c={c} t={props.t} f={f} edit={props.edit} />}
+          {props.filter && <FilterGuide {...props.filter} c={c} t={props.t} f={f} set={props.set} />}
           {control && props.sampling && (
             <SampleGuide
               {...props.sampling}

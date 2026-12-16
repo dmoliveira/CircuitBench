@@ -66,7 +66,13 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   }, [])
 
   function post(cmd: Command) {
-    if (cmd.type === 'set' || cmd.type === 'contact' || cmd.type === 'edit' || cmd.type === 'turn') {
+    if (
+      cmd.type === 'set' ||
+      cmd.type === 'contact' ||
+      cmd.type === 'edit' ||
+      cmd.type === 'turn' ||
+      cmd.type === 'stepTo'
+    ) {
       setUpdating(true)
       worker.current?.postMessage({ ...cmd, changeId: ++changeId.current } satisfies Request)
       return

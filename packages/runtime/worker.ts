@@ -37,6 +37,10 @@ let lab: Lab,
   origin = 0,
   rate = 0
 let replayEnd = Infinity
+// Longer guided advances yield between slices so Pause, triggers and
+// wiring edits can interrupt them even on a slow classroom machine.
+const stepSlice = 20 * 16000
+let stepEnd = Infinity
 function publish(update: Update = {}) {
   if (update.error) {
     run = false
@@ -80,9 +84,12 @@ function tick() {
   if (!run) return
   try {
     const start = performance.now()
-    const cycles = Math.max(1, Math.min(240000, Math.round((start - last) * 16000 * speed)))
+    const cycles =
+      stepEnd !== Infinity
+        ? stepSlice
+        : Math.max(1, Math.min(240000, Math.round((start - last) * 16000 * speed)))
     last = start
-    const until = Math.min(replayEnd, lab.cpu.cycles + cycles)
+    const until = Math.min(stepEnd, replayEnd, lab.cpu.cycles + cycles)
     const stop =
       until === replayEnd && lab.c.parts.some((p) => p.kind === 'encoder')
         ? finishTurn(until)
@@ -92,6 +99,7 @@ function tick() {
       run = false
       replayEnd = Infinity
     }
+    if (lab.cpu.cycles >= stepEnd) run = false
     if (start - wall > 250) {
       rate = (lab.cpu.cycles - origin) / 16000 / (start - wall)
       origin = lab.cpu.cycles
@@ -127,6 +135,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         lab.edit(cmd.c)
         return publish({ edited: true })
       case 'play':
+        stepEnd = Infinity
         clock()
         run = true
         break
@@ -139,6 +148,12 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         return publish({ poweredOff: true })
       case 'step':
       case 'stepTo':
+        if (cmd.type === 'stepTo' && cmd.until > lab.cpu.cycles + stepSlice) {
+          stepEnd = cmd.until
+          clock()
+          run = true
+          return tick()
+        }
         run = false
         // An absolute lesson target is idempotent, including two quick taps
         // before the first paused frame has reached the browser.
@@ -172,6 +187,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         trigger = cmd.request
         return
       case 'replay':
+        stepEnd = Infinity
         lab.events = cmd.events.slice()
         replayEnd = cmd.end
         clock()
