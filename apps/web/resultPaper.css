@@ -1,0 +1,27 @@
+/* Shared by the on-screen preview, print view and offline HTML file. */
+.resultPaper,.resultReading,.resultList,.resultReading *{box-sizing:border-box}
+.resultPaper,.resultList{font:15px/1.5 Arial,sans-serif;color:#243638;overflow-wrap:anywhere}
+.resultPaper{padding:clamp(20px,5vw,44px);background:#fff;max-width:800px;margin:0 auto}
+.resultHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;color:#16695d;border-bottom:3px solid #16695d;padding-bottom:12px;font-weight:bold}
+.resultHead b{font-size:21px;letter-spacing:-.6px}
+.resultPaper h1{margin:20px 0 2px;line-height:1.15;letter-spacing:-.5px;font-size:26px}
+.resultPaper h2{margin:22px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#16695d}
+.resultPaper p{margin:0;color:#162928;font:inherit}
+.resultList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px}
+.resultReading{padding:14px 16px;background:#f1f6f4;border-radius:10px;border:1px solid #b8cec7;font-size:13px;min-width:0}
+.resultSource{display:flex;align-items:center;gap:7px;font-weight:bold;color:#145e56}
+.resultSource b{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#f6bc57;color:#162927;flex-shrink:0}
+.resultValue{font-size:20px;font-weight:700;margin:6px 0 2px;color:#143e3c;font-variant-numeric:tabular-nums}
+.resultBuild{display:flex;gap:12px;align-items:center;border-top:1px solid #c1d4cd;margin:10px 0 6px;padding-top:10px}
+.resultBuild svg.benchThumb{width:84px;flex:none;height:44px;background:#182627;border-radius:6px;print-color-adjust:exact}
+.resultReading code{font:12px monospace;overflow-wrap:normal;color:#0d564f}
+.resultKey{margin-top:24px;padding-top:10px;border-top:1px solid #b8cec7;font-size:12px;color:#465e5d}
+@media print{
+  @page{margin:14mm}
+  .resultPaper{padding:0;max-width:none;font-size:11pt;line-height:1.36}
+  .resultPaper h1{margin-top:13px;font-size:17pt}
+  .resultPaper h2{margin:14px 0 4px}
+  .resultPaper .resultList{grid-template-columns:repeat(auto-fit,minmax(47%,1fr));line-height:1.35}
+  .resultReading{break-inside:avoid;padding:10px 12px}
+  .resultKey{margin-top:14px}
+}

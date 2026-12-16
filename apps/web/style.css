@@ -1397,6 +1397,8 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .notebook article h3{margin:20px 0 4px;font-size:16px}
 .notebook article .eyebrow,.notebook article p,.notebook article button:not(.run){color:#495454}
 .notebook article p{font-size:14px}
+.notebook article .resultLink:not(.run){margin-top:14px;padding:9px 12px;background:#d9e9dc;border:1px solid #b1cdbd;color:#105c50;font-weight:650}
+.notebook article .resultLink:hover:not(.run){background:#c5e6d4}
 .buildFromNotebook{display:inline-block;color:#11634e;font-size:13px;font-weight:650;margin-top:9px;line-height:1.55}
 .buildFromNotebook:hover{color:#13392d;text-decoration:underline}
 .notebook details{margin:15px 0;color:#0c635b;font-weight:600}
@@ -1705,7 +1707,7 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   .notebook figcaption a{display:none}
-  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.notebook textarea,.temporary,.noteStorage,.challenge .cases,.reuseCircuit{display:none!important}
+  main>*:not(dialog),dialog nav,.noteFooter,.dialogTitle button,.noteFiles,.resultLink,.notebook textarea,.temporary,.noteStorage,.challenge .cases,.reuseCircuit{display:none!important}
   .printNotes{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px}
   main,dialog[open],dialog[open] .notebook,dialog[open] article{display:block;position:static;width:100%;height:auto;max-height:none;overflow:visible;color:#222;background:white;box-shadow:none;border:none}
   dialog::backdrop{background:white}

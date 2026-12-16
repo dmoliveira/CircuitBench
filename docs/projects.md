@@ -27,10 +27,19 @@ Autosaves and snapshots keep the probes for each bench. Reopen the instrument to
 | Save in browser | An independent snapshot, including probes. Editing it creates a draft. |
 | Export `.cbench` | A portable experiment with the lesson’s initial probe suggestions when opened. |
 | Notebook | Notes and reading marks for each lesson, shared by projects in this browser profile. |
+| One-page result | A draft for one lesson in this tab. Download the HTML or print to PDF to keep it. |
 
 Neither browser save submits work. On a shared computer download your work before leaving. Capture readings with **Log reading** or **Export trace JSON** before reloading: the live trace, cursors, trigger and pinned reference are temporary.
 
 If you see **Not saved**, the browser could not keep the last change. Opening another lesson can replace an unsaved circuit. The warning offers **Go back** or **Export .cbench** before **Open anyway**. When the work at risk is in the other board’s return slot, the download contains that board’s project. For a sketch you can also choose **Download source**. Check your downloads before leaving the computer.
+
+### Share one result
+
+In the active lesson, **Notebook → One-page result** keeps your prediction, up to two captured readings and an explanation. Use **Back to lab** between measurements. The draft follows this lesson in this tab, including when you open a different circuit for the same lesson. Each capture keeps its own wiring, firmware and build references. **Clear draft** starts over.
+
+**Preview result → Download HTML** makes a standalone, script-free page with wiring thumbnails. You can also choose **Print / PDF**. Hand in the file yourself. Personal notes, reading marks, project names, source code and other lessons stay out of the result. The `.cbench` project and **Download notes** do not contain the result.
+
+The draft normally survives a reload in the same tab through session storage. If the page says **Temporary draft**, export before reloading. On a shared machine, download your work, clear the result and close the tab before the next person starts. [Try a two-reading practical](teaching.md#collect-a-one-page-result).
 
 ### Two tabs on a shared computer
 

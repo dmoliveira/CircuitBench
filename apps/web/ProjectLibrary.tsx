@@ -62,7 +62,8 @@ export function SaveGuide({ resetProbes }: { resetProbes: () => void }) {
       </p>
       <p>
         <b>Export .cbench</b> to take the circuit, program and eligible replay with you. Download notes
-        and traces separately.
+        and traces separately. Use <b>Notebook → One-page result</b> to share selected measurements.
+        Download the result before closing this tab.
       </p>
       <button onClick={resetProbes}>Restore suggested probes</button>
     </details>

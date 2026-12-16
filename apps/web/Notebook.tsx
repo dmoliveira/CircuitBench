@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Download, Play, Printer } from 'lucide-react'
+import { ArrowRight, Check, Download, FileText, Play, Printer } from 'lucide-react'
 import { labNumber, lessons } from '../../packages/lessons'
 import { boardLabel } from '../../packages/topology'
 import type { Experiment } from '../../packages/lessons/classroom'
@@ -10,11 +10,13 @@ import { ReadingFigure } from './ReadingFigure'
 export default function Notebook({
   num,
   resume,
+  result,
   start,
   contactTest,
 }: {
   num: number
   resume?: () => void
+  result: () => void
   start: (i: number, experiment?: Experiment) => void
   contactTest?: { program: string; unavailable?: string; run: (experiment: Experiment) => void }
 }) {
@@ -88,6 +90,11 @@ export default function Notebook({
           Lab {labNumber(page)} · {lesson.name} · {lesson.level} · {boardLabel(lesson.board ?? 'uno')}
         </div>
         <h2>{lesson.question}</h2>
+        {returning && (
+          <button className="resultLink" onClick={result}>
+            <FileText /> One-page result <ArrowRight />
+          </button>
+        )}
         <h3>Predict</h3>
         <p>
           {lesson.predict ??

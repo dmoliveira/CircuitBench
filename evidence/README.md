@@ -578,6 +578,16 @@ Reselecting the resistor on the older build gave 2.000 kΩ again. Both builds sh
 
 **Two tabs.** Confirming removal of “Earlier circuit” after another tab renamed it “New measurement” previously left zero copies. The new transaction checks the revision that was shown at confirmation. The later copy survived a reload. On two Lab 02 worksheets the second edit previously overwrote the first. The [shared-browser tests](../e2e/projects.pw.ts) now check the temporary download, a logged 0.000 Ω reading, a third edit while reviewing the conflict, saving both versions and reloading the combined text.
 
+## Cycle 33 · One-page results
+
+**Selected evidence.** The [offline browser check](../e2e/result.pw.ts) starts Lab 02 at 320 × 568 with IndexedDB, local storage and session storage denied. A reads **0.000 Ω** from a10 to e10, B reads **Open** from a10 to f10. The exported page reopened without network requests, with the same readings, two thumbnails and the learner's text. A script tag typed into the prediction remained text. Personal notes and reading marks were absent.
+
+**Revision boundaries.** For Lab 01, capture the last press, release the switch, disconnect W2, press again and capture B. The frozen cards showed **2.899 mA / 4.928 V** and **0.000 mA / 5.000 V** respectively. Both hashes matched the same `ButtonLamp.hex`; the circuit IDs differed. After Undo and reload, only B was flagged as a different revision. Lab 16 used the SHA-256 of its applied teaching sketch and blocked new readings with a pending edit.
+
+**ADC freshness.** After a 1 ms step in Lab 07, moving RV1 from 50% to 75% while paused changed the live voltage but left code 512 in the history. The result required a new sample: **2.500000 V → 512** and **3.750000 V → 768** shared a circuit ID. A separate [hold-tick check](../tests/runtime.test.ts) applied 75% exactly when the ADC held 25%. Code 256 remained valid history but was ineligible for the new setting.
+
+**Print and reach.** With the browser offline, capture twice in each of 29 starters (unpowered continuity in Lab 02, one 1 ms step elsewhere). Fill the 180- and 360-character fields to their limits with wide text. Chromium printed 29 Letter previews and 29 A4 downloads; `pdfinfo` reported one page for **58/58**, and `pdftotext` recovered the end of the explanation and revision key in each. At 18 matched sizes from 320 × 568 to 1440 × 900, Lab 07's capture A/B actions were fully visible **18/18** each, up from **13/18** and **8/18**. No horizontal overflow in the 72 link, capture and preview layouts. The [offline startup check](../tools/startup.mjs) matched all 29 previous one-step trace digests (614,071 bytes).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

@@ -20,6 +20,17 @@ Before class, check each device under [**Lab settings → Check files**](project
 4. **10 min · Fault.** Try the [LED mysteries](#led-mysteries). Assign one case to each group. Have them defend a diagnosis with a meter reading, then repair the circuit.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
 
+### Collect a one-page result
+
+1. Open [Lab 02 · Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2#notebook) and choose **One-page result**. Predict what will happen as the black probe crosses the centre trench.
+2. **Capture A** with power off and the tips at a10 / e10. Select **Back to lab**, then **Centre gap** or set the black probe to f10.
+3. Return to **Notebook → One-page result** and **Capture B**. Explain why the first reading was **0.000 Ω** and the second was **Open**. The circuit revision should match: only the probe moved.
+4. Choose **Preview result**, then **Print / PDF** or **Download HTML**. Collect that file. Autosaving, marking a lesson as read and downloading a result never send it to a teacher.
+
+**What counts as evidence?** A capture freezes the selected instrument reading and its simulated tick or power state. In Lab 01 try **Last press** before and after disconnecting W2. In Lab 07 try **Latest ADC** at two dial positions. A conversion held before a change cannot stand in for a reading of the new setting, even if it finished later. If the selection is unavailable, resume the experiment and wait for another sample.
+
+The short IDs are SHA-256 prefixes. Compare firmware and circuit independently. The circuit ID covers the board, ordered component IDs, types, values, lead sockets and jumper connections. A new value or changed connection gets a new ID; Undo restores the previous one. Moving a board, moving a probe or adjusting a live input leaves the wiring ID alone. [What survives a reload](projects.md#share-one-result).
+
 ### Reading a live circuit
 
 * **[03 · First light](https://dmoliveira.github.io/CircuitBench/?lab=3).** Step 1 ms. Read **5.00 V** at the supply, **2.030 V** across LED1 and **2.970 mA** through it. The difference, **2.970 V**, drops across R1. Replace W1 with a jumper from 3V3 to a6. What changed? The suggested supply follows the feed to R1. LED1 ΔV follows the anode and cathode. If you place or swap your own meter probes, they stay on those sockets while you move parts.

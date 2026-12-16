@@ -128,6 +128,7 @@ const Code = panel('editor', () => import('./Code'))
 const TeachingExamples = panel('C3 examples', () => import('./TeachingExamples'))
 const Schematic = panel('schematic', () => import('./Schematic'))
 const Notebook = panel('lab notebook', () => import('./Notebook'))
+const ResultSheet = panel('one-page result', () => import('./ResultSheet'))
 const LocalBenches = panel('saved benches', () => import('./LocalBenches'))
 const LampCheck = panel('circuit check', () => import('./LampCheck'))
 const Sampling = panel('sensor timing', () => import('./Sampling'))
@@ -206,6 +207,7 @@ const firstLab = Math.max(
 const manual = firstLab === 0 && initialUrl.searchParams.get('build') === '1'
 type Popup =
   | 'notebook'
+  | 'result'
   | 'check'
   | 'timing'
   | 'opening'
@@ -442,7 +444,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   useLayoutEffect(() => {
     if (initial?.timeline.current.layout) move(frameView(initial.timeline.current))
   }, [])
-  const { started, starting, boot, rewire, post, stop } = useSimulation(
+  const { started, starting, rewiring, boot, rewire, post, stop } = useSimulation(
     (frame) => {
       if (frame.poweredOff) {
         // Final contact positions belong to this run, including any changes
@@ -456,8 +458,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       Run(!frame.paused)
       if (frame.notice) Message(frame.notice)
       if (frame.triggered || frame.error) Arm(undefined)
-      if (frame.error) return Message(frame.error)
-      if (key === 'button')
+      if (frame.error) {
+        updateSteps((previous) => restartSteps(previous))
+        return Message(frame.error)
+      }
+      if (lampLesson)
         updateSteps((previous) =>
           frame.edited ? restartSteps(previous, frame.log.length) : observeButton(previous, c, frame),
         )
@@ -1814,6 +1819,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <Notebook
             num={num}
             resume={onLesson ? close : undefined}
+            result={() => P('result')}
             start={(i, experiment) => startExample(i, lessons[i].key, experiment)}
             contactTest={
               lesson.contacts && c.board === 'uno'
@@ -1828,6 +1834,21 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   }
                 : undefined
             }
+          />
+        </Modal>
+      )}
+      {popup === 'result' && onLesson && (
+        <Modal wide close={close} title="One-page result">
+          <ResultSheet
+            {...{ num, c, t, f, meter, paths, stale, imageHash }}
+            pending={starting || rewiring}
+            press={steps.press?.response}
+            firmware={
+              profile.teaching ? 'Teaching sketch' : program.origin ? 'Custom HEX' : executable(program)
+            }
+            build={buildTag ? `${version} · ${buildTag}` : version}
+            worksheet={() => P('notebook')}
+            resume={close}
           />
         </Modal>
       )}

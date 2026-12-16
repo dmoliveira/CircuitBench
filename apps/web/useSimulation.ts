@@ -15,6 +15,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   const runId = useRef(0)
   const deadline = useRef<number | undefined>(undefined)
   const [starting, setStarting] = useState(false)
+  const [rewiring, setRewiring] = useState(false)
 
   function dispose() {
     const w = worker.current
@@ -44,6 +45,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
       w.onerror = w.onmessageerror = failed
       w.onmessage = ({ data }: MessageEvent<WorkerFrame>) => {
         if (!started.current || data.runId !== runId.current) return
+        if (data.edited || data.error) setRewiring(false)
         if (deadline.current !== undefined) {
           clearTimeout(deadline.current)
           deadline.current = undefined
@@ -77,9 +79,11 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   }
   function rewire(c: Circuit) {
     // Queued frames from before the edit cannot restore earlier observations.
+    setRewiring(true)
     post({ type: 'edit', c, runId: ++runId.current })
   }
   function stop() {
+    setRewiring(false)
     if (deadline.current !== undefined) {
       // A pause sent to a downloading worker would run *after* queued work.
       dispose()
@@ -88,5 +92,5 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
     post({ type: 'trigger' })
     started.current = false
   }
-  return { started, starting, post, boot, rewire, stop }
+  return { started, starting, rewiring, post, boot, rewire, stop }
 }

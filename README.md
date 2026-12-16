@@ -47,6 +47,8 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 
 Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Fifteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
 
+📄 **[Hand in one result](docs/teaching.md#collect-a-one-page-result).** In the active lesson choose **Notebook → One-page result**. Predict, capture a measurement, change one thing and capture a second reading. Add your explanation, then print to PDF or download a standalone HTML page. Each reading carries its board, wiring thumbnail, circuit revision and firmware ID. Your other notes stay private.
+
 🔎 **First breadboard?** Open [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) in **Guided** mode. Compare **One clip**, **Centre gap** and **Split rail** with the power off. Bridge the break by name, then undo the jumper. [Read the meter and try a resistor](docs/teaching.md#find-the-metal-inside-a-breadboard) with `470 Ω`, `2k` or `2,2 kΩ`. Expand the colour bands to see how to read the value.
 
 **Lab settings → Learning mode** remembers your choice on this device when browser storage is available. **Explore** opens with the guide tucked away; **Advanced** exposes instruction stepping. All modes use the same circuit equations.
