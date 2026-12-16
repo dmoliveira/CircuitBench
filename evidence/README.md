@@ -469,6 +469,29 @@ node_modules/.bin/tsx tools/sampling.ts
 
 Each line of `sampling.jsonl` retains both requested ticks, browser and native applied times, `[acquisition, ready, code]` samples, `[tick, level, mask]` D8 markers including the initial low, and `[tick, byte]` UART callbacks. The native records also include the interrupt window, end registers, ring indices, queued bytes and pending flags. `codeDiff` and `maskDiff` are one-based indices for the matched-bin comparison.
 
+## Cycle 26 · Startup and offline recovery
+
+[Benchmark](../tools/startup.mjs) · [Interrupted update fixture](../e2e/offline.pw.ts) · [Lesson and archive recovery](../e2e/projects.pw.ts) · [Before class](../docs/projects.md#prepare-for-an-offline-session)
+
+On a fresh 390 × 844 touch page, step the same circuit by 1 ms and export its trace. Count the application JavaScript, worker, source and HEX responses with service workers blocked. Gzip is the sum of `gzipSync` lengths of the decoded responses, not a network timing estimate. HTML, styles, fonts, images and background offline installation are separate.
+
+| Build | Lab | Requests | Raw bytes | Gzip bytes |
+| --- | --- | ---: | ---: | ---: |
+| `23ad74e` on Pages | 01 or 29 | 4 | 1,319,278 | 389,870 |
+| `811bd14` | 01 | 9 | 1,200,601 | 353,756 |
+| `811bd14` | 29 | 11 | 1,210,440 | 357,999 |
+
+Splitting out optional tools and sketches reduced these totals by 9.26% and 8.17% compressed, at the cost of more requests. A full offline installation still includes **all** lessons. It grew from 43 to 78 files, 3,078,458 to 3,094,659 gzip bytes excluding `sw.js`. In a new context, visit only the lesson index online. Disconnect and open all 29 labs, step each, export its trace and unpack its `.cbench`. All 29 source and HEX pairs passed the manifest checks and all **614,470 trace bytes** matched the previous build by SHA-256. The ten longer timing replays also reproduced the 25 saved reports, traces and CSV files.
+
+The upgrade fixture serves two editions at the same subpath. Replace the cached workbook with an incomplete copy, change one icon at a stable URL and serve a stale HTTP 200 during installation. The old lab still runs offline. The successful retry fetched **44/78 files** (483,757 of 3,094,672 gzip bytes, including the fixture icon). The prior tab opened its editor offline. A second update fetched only the icon. A separate local integrity check found two damaged or missing files, restored just those two online and passed again offline. A wrong but valid HEX and a cancelled fetch both left the running experiment's paused trace intact.
+
+To repeat, preserve a previous production `dist` before rebuilding. Start `npm run preview -- --port 4197` and run:
+
+```sh
+node --import tsx tools/startup.mjs > build/startup.json
+CB_PREVIOUS=build/previous-dist npm run e2e -- offline.pw.ts --reporter=line
+```
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
