@@ -11,6 +11,67 @@ void loop() {
   delay(1);
 }`
 
+export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
+
+export class TeachingError extends Error {
+  constructor(
+    readonly line: number,
+    readonly reason: string,
+  ) {
+    super(`Line ${line} · ${reason}`)
+  }
+}
+
+// Keep source coordinates through blank lines, // comments and statements
+// sharing a line. Quoted text is data, never another statement or comment.
+function blocks(source: string) {
+  const text = source
+    .replace(/\r\n?/g, '\n')
+    .replace(/"[^"\n]*"|\/\/[^\n]*/g, (s) => (s[0] === '/' ? '' : s))
+  let pos = 0
+  let lineNumber = 1
+  function skipSpace() {
+    while (pos < text.length && /\s/.test(text[pos])) {
+      if (text[pos++] === '\n') lineNumber++
+    }
+    return lineNumber
+  }
+  function body(name: 'setup' | 'loop') {
+    const line = skipSpace()
+    const header = text.slice(pos).match(/^void\s+(setup|loop)\s*\(\s*\)\s*\{/)
+    if (!header || header[1] !== name) throw new TeachingError(line, `Expected void ${name}() { … }.`)
+    lineNumber += header[0].split('\n').length - 1
+    pos += header[0].length
+    const statements: { raw: string; line: number }[] = []
+    const tokens = /"[^"\r\n]*"|[;{}"]/g
+    while (pos < text.length) {
+      const start = skipSpace()
+      tokens.lastIndex = pos
+      let next = tokens.exec(text)
+      while (next && next[0].length > 1) next = tokens.exec(text)
+      if (!next) break
+      const raw = text.slice(pos, next.index)
+      lineNumber += raw.split('\n').length - 1
+      if (next[0] === '"') throw new TeachingError(start, 'Close the quoted message on this line.')
+      if (next[0] === '{') throw new TeachingError(start, 'Use simple statements without nested blocks.')
+      if (next[0] === '}') {
+        if (raw) throw new TeachingError(start, 'Missing semicolon at the end of the statement.')
+        pos = tokens.lastIndex
+        if (name === 'loop' && !statements.length)
+          throw new TeachingError(line, 'Add a statement to loop().')
+        return statements
+      }
+      if (raw) statements.push({ raw: raw.trimEnd(), line: start })
+      pos = tokens.lastIndex
+    }
+    throw new TeachingError(line, `Close ${name}() with a }.`)
+  }
+  const result = [body('setup'), body('loop')]
+  const extra = skipSpace()
+  if (pos < text.length) throw new TeachingError(extra, 'Put statements inside setup() or loop().')
+  return result
+}
+
 // Deliberately small, non-evaluating instruction grammar. No arbitrary JS/C++.
 export class TeachingC3 {
   cycles = 0
@@ -23,30 +84,37 @@ export class TeachingC3 {
   ops: (() => void)[] = []
   loop = 0
   constructor(source: string, serial: (cycle: number, byte: number) => void) {
-    if (source.length > 4096) throw Error('Teaching sketch exceeds 4 KiB')
-    const m = source
-      .replace(/\/\/[^\n]*/g, '')
-      .match(/^\s*void\s+setup\s*\(\s*\)\s*\{([^{}]*)\}\s*void\s+loop\s*\(\s*\)\s*\{([^{}]*)\}\s*$/)
-    if (!m) throw Error('Teaching mode needs void setup() and void loop() with simple statements.')
-    const pin = (n: string) => {
-      if (!/^(0|1|2|3|4|5|6|7|8|9|10|18|19)$/.test(n)) throw Error(`No teaching GPIO ${n}`)
-      return 'IO' + n
-    }
-    for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19]) this.pads['IO' + n] = 'Z'
-    for (const block of m.slice(1)) {
+    if (source.length > 4096)
+      throw new TeachingError(
+        source.slice(0, 4096).split(/\r\n?|\n/).length,
+        'Shorten the teaching sketch to 4096 characters.',
+      )
+    for (const n of teachingPins) this.pads['IO' + n] = 'Z'
+    const outputs = new Set<string>()
+    const [setup, loop] = blocks(source)
+    for (const block of [setup, loop]) {
       this.loop = this.ops.length
-      if (block.trim() && !block.trim().endsWith(';')) throw Error('Missing semicolon')
-      for (const raw of block.split(';')) {
-        const line = raw.replace(/\s+/g, '')
-        if (!line) continue
-        const mode = line.match(/^pinMode\((\d+),(INPUT_PULLUP|OUTPUT|INPUT)\)$/)
-        const write = line.match(/^digitalWrite\((\d+),(HIGH|LOW|[01]|(!?)digitalRead\((\d+)\))\)$/)
-        const delay = line.match(/^delay\((\d{1,6})\)$/)
-        const print = raw
-          .trim()
-          .match(/^Serial\.println\(\s*("[^"]*"|millis\(\)|digitalRead\((\d+)\))\s*\)$/)
+      const configured = new Set<string>()
+      const needsOutput = new Map<string, number>()
+      for (const { raw, line } of block) {
+        const pin = (n: string) => {
+          if (!Object.hasOwn(this.pads, 'IO' + n))
+            throw new TeachingError(line, `No teaching GPIO ${n.slice(0, 12)}. Use 0–10, 18 or 19.`)
+          return 'IO' + n
+        }
+        const mode = raw.match(/^pinMode\s*\(\s*(\d+)\s*,\s*(INPUT_PULLUP|OUTPUT|INPUT)\s*\)$/)
+        const write = raw.match(
+          /^digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|[01]|(!\s*)?digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
+        )
+        const delay = raw.match(/^delay\s*\(\s*(\d{1,6})\s*\)$/)
+        const print = raw.match(
+          /^Serial\s*\.\s*println\s*\(\s*("[^"]*"|millis\s*\(\s*\)|digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
+        )
         if (mode) {
           const p = pin(mode[1])
+          configured.add(p)
+          if (mode[2] === 'OUTPUT') outputs.add(p)
+          else outputs.delete(p)
           this.ops.push(() => {
             this.pads[p] = mode[2] === 'OUTPUT' ? 0 : mode[2] === 'INPUT' ? 'Z' : 'pull'
             this.dirty = true
@@ -54,8 +122,12 @@ export class TeachingC3 {
         } else if (write) {
           const p = pin(write[1]),
             input = write[4] ? pin(write[4]) : null
+          if (!outputs.has(p))
+            throw new TeachingError(line, `Set pinMode(${write[1]}, OUTPUT) before digitalWrite.`)
+          if (!configured.has(p) && !needsOutput.has(p)) needsOutput.set(p, line)
           this.ops.push(() => {
-            if (typeof this.pads[p] !== 'number') throw Error(`Set ${p} to OUTPUT first`)
+            if (typeof this.pads[p] !== 'number')
+              throw new TeachingError(line, `Set ${p} to OUTPUT on every pass through loop().`)
             const next = input
               ? Boolean(this.samples[input]) !== Boolean(write[3])
               : ['HIGH', '1'].includes(write[2])
@@ -71,16 +143,23 @@ export class TeachingC3 {
           this.ops.push(() => {
             const s = p
               ? String(this.samples[p] ?? 0)
-              : print[1] === 'millis()'
+              : print[1].startsWith('millis')
                 ? String(Math.floor(this.cycles / 16000))
                 : print[1].slice(1, -1)
             for (const b of new TextEncoder().encode(s + '\r\n')) serial(this.cycles, b)
             this.wake = this.cycles + 1600 * (s.length + 2)
           })
-        } else throw Error(`Outside C3 teaching subset: ${raw.trim().slice(0, 64)}`)
+        } else if (/\)\s*\n\s*\w/.test(raw))
+          throw new TeachingError(line, 'Missing semicolon between statements.')
+        else throw new TeachingError(line, `Outside C3 teaching subset: ${raw.slice(0, 64)}`)
       }
+      // In a straight-line loop a mode is either constant or set to the
+      // same final value each time. Check the second entry before applying.
+      if (block === loop)
+        for (const [pin, line] of needsOutput)
+          if (!outputs.has(pin))
+            throw new TeachingError(line, `Set ${pin} to OUTPUT on every pass through loop().`)
     }
-    if (this.loop === this.ops.length) throw Error('Add a statement to loop()')
   }
   send() {
     throw Error('C3 teaching serial is output only')
