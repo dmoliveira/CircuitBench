@@ -8,7 +8,7 @@ Search the [lesson index](https://dmoliveira.github.io/CircuitBench/notebook/) b
 
 Combine a level with **With replays** and share the address bar link. For a first class try the [beginner replay](https://dmoliveira.github.io/CircuitBench/notebook/?level=Beginner&replays=1). **Hide reviewed** appears once a learner checks a worksheet and applies on that device. Filters never include notes or marks in the shared link.
 
-After an initial online visit, the index, simulator, worksheets, fourteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Separate GitHub release files should be downloaded before going offline.
+Before class, check each device under [**Lab settings → Check files**](projects.md#prepare-for-an-offline-session). Once it reports **Ready offline**, the index, simulator, worksheets, fourteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Download separate GitHub release files before going offline.
 
 ## A 40-minute practical
 

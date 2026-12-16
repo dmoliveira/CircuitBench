@@ -1,9 +1,72 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 
 const projects = (p: Page) => p.getByTitle('Projects and examples').click()
 const stored = (p: Page) => expect(p.locator('.saveState')).toHaveText('Saved locally')
+
+test.describe('on-demand lesson files', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('wrong and cancelled sketches leave the recording intact; restoring replaces the edited text', async ({
+    page: p,
+  }) => {
+    await p.goto('./?lab=1')
+    await p.getByTitle('Step 1 ms').click()
+    await expect(p.locator('.power')).toHaveText('Paused')
+    const trace = async () => {
+      const file = p.waitForEvent('download')
+      await p.getByTitle('Export trace JSON').click()
+      return readFileSync(await (await file).path())
+    }
+    const baseline = await trace()
+    const open = async () => {
+      await projects(p)
+      await p.getByRole('button', { name: 'Voltage divider', exact: true }).click()
+    }
+    const hex = '**/ReadA0-*.hex'
+    // A complete but unrelated application must fail even though the HTTP
+    // request succeeded and the file is valid Intel HEX.
+    await p.route(hex, (r) => r.fulfill({ path: 'fixtures/firmware/Blink.hex' }), { times: 1 })
+    await open()
+    await expect(p.locator('.toast')).toContainText('Could not load the sketch')
+    expect(await trace()).toEqual(baseline)
+
+    const held = Promise.withResolvers<Route>()
+    await p.route(hex, (r) => held.resolve(r), { times: 1 })
+    await open()
+    await expect(p.getByRole('dialog', { name: 'Opening project' })).toBeVisible()
+    await p.keyboard.press('Escape')
+    const finished = p.waitForResponse(hex)
+    await (await held.promise).continue()
+    await (await finished).finished()
+    expect(await trace()).toEqual(baseline)
+    await expect(p.locator('.footCode')).toHaveText('ButtonLamp.hex')
+
+    await open()
+    await expect(p.locator('.footCode')).toHaveText('ReadA0.hex')
+    await p.getByRole('button', { name: 'Code', exact: true }).click()
+    const editor = p.locator('.cm-content')
+    await editor.click()
+    await p.keyboard.press('ControlOrMeta+a')
+    await p.keyboard.insertText('// unsaved changes')
+    await expect(p.locator('.buildInfo')).toContainText('Edited source')
+    await p.getByRole('button', { name: 'Restore example' }).click()
+    await expect(editor).toContainText('analogRead(A0)')
+    await expect(editor).not.toContainText('unsaved changes')
+    await stored(p)
+    let downloads = 0
+    await p.route(/\.(ino|hex)$/, (route) => {
+      downloads++
+      return route.abort()
+    })
+    await p.reload()
+    await expect(p.locator('.footCode')).toHaveText('ReadA0.hex')
+    await p.getByTitle('Step 1 ms').click()
+    await expect(p.locator('.power')).toHaveText('Paused')
+    expect(downloads).toBe(0)
+  })
+})
 
 test('worksheet review survives reload and returning to the bench preserves a paused measurement', async ({
   page: p,

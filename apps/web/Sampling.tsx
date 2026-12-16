@@ -14,16 +14,16 @@ import {
 } from '../../packages/lessons/sampling'
 import { pack } from '../../packages/schema/project'
 import type { Circuit } from '../../packages/topology'
-import { download, firmware, type Program } from './firmware'
+import { download, type Program } from './firmware'
 import { delayed } from './greenhouseGap'
 import { appendReading } from './notes'
 import { useExperiment } from './useExperiment'
 import './sampling.css'
 
-const programs = [firmware('greenhouse', 'uno'), delayed]
 const labels = ['Original', '160 µs wait']
 type Results = Exclude<Comparison, { unavailable: string }>
 type Props = {
+  starter: Program
   c: Circuit
   inputs: Record<string, number>
   lesson: number
@@ -88,6 +88,7 @@ function explanation(result?: Results) {
 
 function Lane({
   i,
+  name,
   pulse,
   trial,
   span,
@@ -95,6 +96,7 @@ function Lane({
   save,
 }: {
   i: number
+  name: string
   pulse: Pulse
   trial?: Trial
   span: number
@@ -162,7 +164,7 @@ function Lane({
           <button disabled={!trial} onClick={play} title={`Replay ${labels[i]} in a new project`}>
             <Play /> Replay copy
           </button>
-          <button disabled={!trial} onClick={save} title={`Download ${programs[i].name}.cbench`}>
+          <button disabled={!trial} onClick={save} title={`Download ${name}.cbench`}>
             <Download /> .cbench
           </button>
         </div>
@@ -215,14 +217,15 @@ function TickTable({ result }: { result: Results }) {
   )
 }
 
-export default function Sampling({ c, inputs, lesson, replay }: Props) {
+export default function Sampling({ c, inputs, lesson, starter, replay }: Props) {
   const [circuit] = useState(() => timingCircuit(c, inputs))
+  const programs = useMemo(() => [starter, delayed], [starter])
   const [pulse, set] = useState<Pulse>(pulses[2])
   const [message, notify] = useState('')
   const request = useMemo<TimingRequest>(() => {
     const build = ({ image, hash }: Program) => ({ image, hash })
     return { kind: 'timing', circuit, pulse, builds: [build(programs[0]), build(programs[1])] }
-  }, [circuit, pulse])
+  }, [circuit, pulse, programs])
   const result = useExperiment(request)
   const measured = result && 'trials' in result ? result : undefined
   const { offset, width } = pulse
@@ -325,6 +328,7 @@ export default function Sampling({ c, inputs, lesson, replay }: Props) {
               return (
                 <Lane
                   key={p.name}
+                  name={p.name}
                   {...{ i, pulse, trial, span }}
                   play={() => trial && replay(p, circuit, trial, name(i))}
                   save={() => trial && save(i, trial)}

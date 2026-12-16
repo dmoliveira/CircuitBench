@@ -83,8 +83,7 @@ import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
-import { firmware, sha } from './firmware'
-import { download } from './firmware'
+import { download, firmware, firstProgram, sha, type Program as Sketch } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
 import { LocalBenches } from './LocalBenches'
@@ -174,6 +173,7 @@ type Popup =
   | 'notebook'
   | 'check'
   | 'timing'
+  | 'opening'
   | 'project'
   | 'settings'
   | 'migration'
@@ -235,15 +235,26 @@ function Modal({
     </dialog>
   )
 }
-function App({ initial, notice }: { initial?: Opened; notice?: string }) {
-  const [num, number] = useState(initial?.project.lesson ?? firstLab),
-    [key, setKey] = useState<Example>(initial?.project.key ?? lessons[firstLab].key)
+function App({
+  initial,
+  first,
+  lab = firstLab,
+  notice,
+}: {
+  initial?: Opened
+  first: Sketch
+  lab?: number
+  notice?: string
+}) {
+  const [num, number] = useState(initial?.project.lesson ?? lab),
+    [key, setKey] = useState<Example>(initial?.project.key ?? lessons[lab].key)
   const [timeline, SetTimeline] = useState(() => initial?.timeline ?? begin(example(key)))
   const [name, Name] = useState(initial?.project.name ?? examples[key])
   const [slot, Slot] = useState(() => session(initial))
   const { current: c, undo, redo } = timeline
   const t = useMemo(() => compile(c), [c])
-  const [program, Program] = useState(() => initial?.program ?? firmware(key, c.board)),
+  const [timingStarter, setTimingStarter] = useState<Sketch>()
+  const [program, Program] = useState(first),
     [draft, Draft] = useState(initial?.project.source ?? program.source)
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
@@ -257,6 +268,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     [right, Right] = useState(!narrow()),
     [inspect, Inspect] = useState(false)
   const [popup, P] = useState<Popup>(initialUrl.hash === '#notebook' ? 'notebook' : null)
+  const opening = useRef(0)
   const [level, Level] = useState('Guided'),
     [high, High] = useState(false),
     [nets, Nets] = useState(true)
@@ -633,12 +645,8 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Pending(s)
     return true
   }
-  function load(
-    k: Example,
-    i = lessons.findIndex((l) => l.key === k),
-    next = example(k),
-    opened?: Opened,
-  ) {
+  function load(k: Example, i: number, next: Circuit, prog: Sketch, opened?: Opened) {
+    ++opening.current
     reset()
     mode('select')
     select('')
@@ -649,7 +657,6 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     Slot(session(opened))
     number(Math.max(0, i))
     Record(opened?.recording)
-    const prog = opened?.program ?? firmware(k, next.board)
     Program(prog)
     Draft(opened?.project.source ?? prog.source)
     setMeter(initialMeter(next, lessons[i]?.key === k ? lessons[i].meter : undefined))
@@ -663,21 +670,56 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       Right(false)
     }
     window.history.replaceState(null, '', `?lab=${Math.max(0, i) + 1}`)
-    return prog
   }
-  function startLesson(i: number, experiment?: Experiment) {
-    const lesson = lessons[i]
+  // Resolve both files before replacing the bench. Closing the progress
+  // dialog invalidates a late response, even if a new request has started.
+  async function whenReady<T>(
+    item: T | Promise<T>,
+    apply: (value: T) => void,
+    failed = (_err: unknown) =>
+      'Could not load the sketch. Check offline files in Lab settings and try again.',
+  ) {
+    const ticket = ++opening.current
+    if (item instanceof Promise) P('opening')
+    let ready: T
+    try {
+      ready = await item
+    } catch (err) {
+      if (ticket === opening.current) {
+        P(null)
+        Message(failed(err))
+      }
+      return
+    }
+    if (ticket !== opening.current) return
+    P(null)
+    apply(ready)
+  }
+  function startExample(
+    k: Example,
+    i = lessons.findIndex((l) => l.key === k),
+    experiment?: Experiment,
+    mapped?: Circuit,
+  ) {
     const run = experiment?.build()
-    const prog = load(lesson.key, i, run?.circuit)
-    if (run && experiment) {
+    const next = run?.circuit ?? mapped ?? example(k)
+    void whenReady(firmware(k, next.board), (prog) => {
+      load(k, i, next, prog)
+      if (!run || !experiment) return
       Name(experiment.name)
-      if (lesson.key === 'open') {
+      if (k === 'open') {
         setTrial({ name: experiment.name, end: run.end })
         Tab(4)
         Big(true)
       }
       playRecording({ initial: run.circuit, events: run.events, end: run.end }, prog.image)
-    }
+    })
+  }
+  function timing() {
+    void whenReady(firmware('greenhouse', 'uno'), (original) => {
+      setTimingStarter(original)
+      P('timing')
+    })
   }
   function migrate() {
     const dest = c.board === 'uno' ? 'c3' : 'uno'
@@ -685,7 +727,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
     next.board = dest
     next.wires[0].pins[0] = profiles[dest].output
     next.wires[2].pins[0] = profiles[dest].input
-    load('button', dest === 'c3' ? 15 : 0, next)
+    startExample('button', dest === 'c3' ? 15 : 0, undefined, next)
   }
   async function importHex(file: File) {
     try {
@@ -754,31 +796,31 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
       Message(String(err))
     }
   }
-  async function openProject(file?: File, entry?: Entry) {
-    try {
-      let opened: Opened
+  function openProject(file?: File, entry?: Entry) {
+    async function read() {
       if (file) {
         if (file.size > archiveLimit) throw Error('Bench archive too large')
         const project = await unpack(new Uint8Array(await file.arrayBuffer()))
-        opened = await prepare({ project, undo: [], redo: [] })
-      } else {
-        entry ??= (await library()).find((item) => item.saved)
-        if (!entry) throw Error('No saved project in this browser yet.')
-        opened = await prepare(await openWork(entry), entry)
+        return prepare({ project, undo: [], redo: [] })
       }
-      const { project: p } = opened
-      load(p.key, p.lesson, opened.timeline.current, opened)
-      Message(
-        p.source !== opened.program.source
-          ? 'Project opened with a separate source draft. Review it in Code.'
-          : 'Project opened. Run or replay from the project menu.',
-      )
-    } catch (err) {
-      close()
-      Message(
-        `Could not open ${file ? 'file' : 'project'}: ${err instanceof Error ? err.message : 'Invalid project'}`,
-      )
+      const item = entry ?? (await library()).find((item) => item.saved)
+      if (!item) throw Error('No saved project in this browser yet.')
+      return prepare(await openWork(item), item)
     }
+    void whenReady(
+      read(),
+      (opened) => {
+        const { project: p } = opened
+        load(p.key, p.lesson, opened.timeline.current, opened.program, opened)
+        Message(
+          p.source !== opened.program.source
+            ? 'Project opened with a separate source draft. Review it in Code.'
+            : 'Project opened. Run or replay from the project menu.',
+        )
+      },
+      (err) =>
+        `Could not open ${file ? 'file' : 'project'}: ${err instanceof Error ? err.message : 'Invalid project'}`,
+    )
   }
   function replay() {
     if (!capture) return
@@ -1231,11 +1273,13 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
               c3={c.board === 'c3'}
               load={() => input.current?.click()}
               reset={() => {
-                reset()
-                Record(undefined)
-                const orig = firmware(key, c.board)
-                Program(orig)
-                Draft(orig.source)
+                void whenReady(firmware(key, c.board), (starter) => {
+                  reset()
+                  Record(undefined)
+                  // Recreate the editor even if the current HEX is the cached default.
+                  Program({ ...starter })
+                  Draft(starter.source)
+                })
               }}
               apply={() => {
                 try {
@@ -1294,7 +1338,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           }}
           changeLab={() => {
             const i = (num + 1) % lessons.length
-            load(lessons[i].key, i)
+            startExample(lessons[i].key, i)
           }}
         />
       )}
@@ -1304,9 +1348,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
         checkCircuit={checkCircuit}
         replays={() => P('notebook')}
         environment={
-          key === 'greenhouse' && c.board === 'uno'
-            ? { set, contact, timing: () => P('timing'), initialScan }
-            : undefined
+          key === 'greenhouse' && c.board === 'uno' ? { set, contact, timing, initialScan } : undefined
         }
         contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
         probe={([positive, negative], branch, current = false) => {
@@ -1444,7 +1486,7 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           <Notebook
             num={num}
             resume={lesson.key === key ? close : undefined}
-            start={startLesson}
+            start={(i, experiment) => startExample(lessons[i].key, i, experiment)}
             contactTest={
               lesson.contacts && c.board === 'uno'
                 ? {
@@ -1461,17 +1503,29 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
           />
         </Modal>
       )}
-      {popup === 'timing' && (
+      {popup === 'opening' && (
+        <Modal
+          title="Opening project"
+          close={() => {
+            ++opening.current
+            close()
+          }}
+        >
+          <p className="modalBody" role="status">
+            Checking the source and firmware…
+          </p>
+        </Modal>
+      )}
+      {popup === 'timing' && timingStarter && (
         <Modal wide close={close} title="Sensor timing">
           <Sampling
+            starter={timingStarter}
             c={c}
             inputs={f.inputs}
             lesson={num}
             replay={(build, circuit, run, title) => {
-              load('greenhouse', num, circuit)
+              load('greenhouse', num, circuit, build)
               Name(title)
-              Program(build)
-              Draft(build.source)
               focusScan(run.scans[3].tick)
               playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
             }}
@@ -1552,13 +1606,13 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
             <div className="eyebrow">Load a circuit</div>
             <div className="examples">
               {Object.entries(examples).map(([k, name]) => (
-                <button key={k} onClick={() => load(k as Example)}>
+                <button key={k} onClick={() => startExample(k as Example)}>
                   {name}
                   {key === k && <Check />}
                 </button>
               ))}
             </div>
-            <button className="action" onClick={() => load('empty')}>
+            <button className="action" onClick={() => startExample('empty')}>
               Build it yourself · blank bench
             </button>
           </div>
@@ -1709,7 +1763,24 @@ function App({ initial, notice }: { initial?: Opened; notice?: string }) {
   )
 }
 const root = createRoot(document.getElementById('root')!)
-restore(initialUrl)
-  .then((initial) => root.render(<App initial={initial} />))
-  .catch(() => root.render(<App notice="Could not restore local work. Open Projects to load a copy." />))
+async function start() {
+  let notice: string | undefined
+  const initial = await restore(initialUrl).catch(() => {
+    notice = 'Could not restore local work. Open Projects to load a copy.'
+    return undefined
+  })
+  try {
+    const first = initial?.program ?? (await firmware(lessons[firstLab].key, 'uno'))
+    root.render(<App initial={initial} first={first} notice={notice} />)
+  } catch {
+    root.render(
+      <App
+        first={firstProgram}
+        lab={0}
+        notice="Sketch unavailable. Opened Lab 01. Check offline files in Lab settings."
+      />,
+    )
+  }
+}
+void start()
 enableOffline('./sw.js')

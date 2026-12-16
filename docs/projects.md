@@ -9,6 +9,12 @@
 
 The library uses IndexedDB on the current site. It retains 12 recent automatic drafts. Named snapshots are kept separately until removed or browser storage is cleared. Editing a snapshot starts a new draft. If two tabs edit the same revision, the second writer gets a separate draft. The browser can deny storage, evict site data or erase private sessions. Use **Export .cbench** for a copy you control. Offline application assets are a separate cache.
 
+### Prepare for an offline session
+
+On [the hosted bench](https://dmoliveira.github.io/CircuitBench/), open **Lab settings → Check files**. Wait for **Ready offline** before disconnecting. The check reads the local copies of the lessons, simulator, source sketches, compiled applications, illustrations and workbook. If any are missing or damaged, reconnect and choose **Restore files**. This repairs the application files on this device. For your own work, use the project library or a `.cbench` backup.
+
+When opening another lesson, the bench checks its sketch and application against the release fingerprints before switching circuits. If the transfer fails, or you close **Opening project**, your current experiment stays open. After repairing the files, try the lesson again. **Code → Restore example** replaces your editor text and application with that lesson's originals; save a copy of your edits first.
+
 ### Share a display fault
 
 For a matched pair, use the [notebook replays](https://dmoliveira.github.io/CircuitBench/?lab=26#notebook) or unzip the [classroom pack](https://github.com/dmoliveira/CircuitBench/releases/download/lab-26/CircuitBench-Lab26-Classroom.zip). Import the individual `01 Reference.cbench` and choose **Replay from reset**. Repeat with `02 Find the fault.cbench`. Each project has five timestamped inputs. The four `traces/*.json` files are recordings for Python analysis, separate from the editable `.cbench` files.

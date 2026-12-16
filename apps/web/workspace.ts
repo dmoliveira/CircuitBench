@@ -3,27 +3,12 @@ import type { Circuit } from '../../packages/topology'
 import { withSettings, type Timeline } from '../../packages/topology/history'
 import type { Project } from '../../packages/schema/project'
 import { library, openWork, writer, type Entry, type Work } from '../../packages/schema/library'
-import { firmware, sha, type Program } from './firmware'
+import { projectProgram, type Program } from './firmware'
 
 export type Recording = Pick<Project, 'end' | 'events'> & { initial: Circuit }
 
 export async function prepare({ project: p, undo, redo }: Work, entry?: Entry) {
-  let bundle = firmware(p.key, p.circuit.board)
-  if (p.key === 'greenhouse' && p.circuit.board === 'uno' && p.image !== bundle.image) {
-    const { delayed } = await import('./greenhouseGap')
-    if (p.image === delayed.image) bundle = delayed
-  }
-  const program: Program =
-    bundle.image === p.image
-      ? bundle
-      : p.circuit.board === 'c3'
-        ? { ...bundle, source: p.image, image: p.image }
-        : {
-            name: 'Project HEX',
-            hash: await sha(p.image),
-            image: p.image,
-            source: '// Project HEX · source association unverified.\n',
-          }
+  const program = await projectProgram(p)
   const settings = Object.fromEntries(p.events.map((e) => [e.id, e.value]))
   const timeline = withSettings({ current: p.circuit, undo, redo }, settings)
   const recording: Recording | undefined = p.end

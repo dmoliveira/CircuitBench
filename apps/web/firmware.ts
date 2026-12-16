@@ -2,25 +2,84 @@ import { lessonSource } from '../../packages/board-c3'
 import type { Board } from '../../packages/topology'
 import type { Example } from '../../packages/topology/examples'
 import manifest from '../../fixtures/firmware/manifest.json'
+import image from '../../fixtures/firmware/ButtonLamp.hex?raw'
+import source from '../../fixtures/firmware/ButtonLamp/ButtonLamp.ino?raw'
+import { sha, type Project } from '../../packages/schema/project'
 
-// Only the timing experiment and projects made from it need the second build.
+// The first lesson needs no extra request. All other pairs are ordinary
+// content-hashed files, available to the offline installer and repair tool.
 const files = import.meta.glob<string>(
-  ['../../fixtures/firmware/{*.hex,*/*.ino}', '!../../fixtures/firmware/GreenhouseGap*{.hex,/*.ino}'],
-  { query: '?raw', import: 'default', eager: true },
+  [
+    '../../fixtures/firmware/{*.hex,*/*.ino}',
+    '!../../fixtures/firmware/{ButtonLamp,GreenhouseGap}*{.hex,/*.ino}',
+    '!../../fixtures/firmware/{toggle.hex,*C3/*.ino}',
+  ],
+  { query: '?url&no-inline', import: 'default', eager: true },
 )
 export type Program = { name: string; source: string; image: string; hash: string }
-export function firmware(key: Example, board: Board): Program {
+type Name = keyof typeof manifest
+export const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
+const loaded = new Map<Name, Program>([['ButtonLamp', firstProgram]])
+
+async function text(path: string, hash: string, saved?: string) {
+  // A complete local draft already contains both files. Check the bytes
+  // against this release before reusing it as an original sketch.
+  if (saved && (await sha(saved)) === hash) return saved
+  const response = await fetch(files[`../../fixtures/firmware/${path}`], {
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok) throw Error('Sketch unavailable')
+  const value = await response.text()
+  if ((await sha(value)) !== hash) throw Error('Sketch checksum mismatch')
+  return value
+}
+
+export function firmware(
+  key: Example,
+  board: Board,
+  saved?: Pick<Program, 'source' | 'image'>,
+): Program | Promise<Program> {
   if (board === 'c3')
     return { name: 'Teaching model', source: lessonSource, image: lessonSource, hash: 'interpreted' }
   const name = programs[key] ?? 'ButtonLamp'
+  const cached = loaded.get(name)
+  if (cached) return cached
+  const hashes = manifest[name]
+  return Promise.all([
+    text(`${name}/${name}.ino`, hashes.source, saved?.source),
+    text(`${name}.hex`, hashes.hex, saved?.image),
+  ]).then(([source, image]) => {
+    const result = { name, source, image, hash: hashes.hex }
+    loaded.set(name, result)
+    return result
+  })
+}
+
+// An imported application must not depend on a download of the original
+// lesson. Only use a bundled source if the application matches this release.
+export async function projectProgram(p: Project): Promise<Program> {
+  const { source, image } = p
+  if (p.circuit.board === 'c3')
+    return { name: 'Teaching model', source: image, image, hash: 'interpreted' }
+  const hash = await sha(image)
+  const name = programs[p.key] ?? 'ButtonLamp'
+  if (hash === manifest[name].hex) {
+    const original = await Promise.resolve(firmware(p.key, 'uno', p)).catch(() => undefined)
+    if (original?.image === image) return original
+  } else if (p.key === 'greenhouse' && hash === manifest.GreenhouseGap.hex) {
+    if ((await sha(source)) === manifest.GreenhouseGap.source)
+      return { name: 'GreenhouseGap', source, image, hash }
+    const bundle = await import('./greenhouseGap').catch(() => undefined)
+    if (bundle?.delayed.image === image) return bundle.delayed
+  }
   return {
-    name,
-    source: files[`../../fixtures/firmware/${name}/${name}.ino`],
-    image: files[`../../fixtures/firmware/${name}.hex`],
-    hash: manifest[name].hex,
+    name: 'Project HEX',
+    hash,
+    image,
+    source: '// Project HEX · source association unverified.\n',
   }
 }
-const programs: Partial<Record<Example, keyof typeof manifest>> = {
+const programs: Partial<Record<Example, Name>> = {
   blink: 'Blink',
   debounce: 'Debounce',
   pwm: 'Dial',
@@ -54,4 +113,4 @@ export function download(name: string, content: string | Uint8Array, mime = 'tex
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
-export { sha } from '../../packages/schema/project'
+export { sha }
