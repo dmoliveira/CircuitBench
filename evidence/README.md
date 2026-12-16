@@ -712,6 +712,10 @@ The hosted bench, catalogue, workbook and WebP matched the release bytes. Initia
 
 **A/B results.** The S1-open and S1-closed measurements shared tick 16,000 and circuit ID `00fd9d7327e3`. The `.cbench` kept S1 initially open and the second export added the closing event at tick 16,000. Both cards matched the firmware and circuit digests after offline reload. Both capture actions fit at 18/18 sizes in each renderer. Maximum-length answers printed on one Letter and one A4 page; the standalone HTML made zero requests. Offline at 320 px, [differential balance](https://dmoliveira.github.io/CircuitBench/notebook/?q=differential+balance) and four other searches isolated Lab 20; the image and workbook matched their source bytes.
 
+**Release `0618e01`.** All 146 unit and 139 non-native browser tests passed locally. [Pages built and published the release](https://github.com/dmoliveira/CircuitBench/actions/runs/49922215891). Compared with `4174489`, all 29 one-step offline traces matched (614,071 bytes). Cold lightweight JS and firmware in Labs 01 / 29 used 216,692 / 226,344 gzip bytes, up 94 / 91 bytes; neither downloaded the bridge guide. The interrupted upgrade recovered using 52/143 requests and 253,935/3,589,061 gzip bytes.
+
+The hosted bench, catalogue, service worker, workbook and `meter.webp` matched the retained build byte for byte. With the network then disabled, the hosted WebGL check reproduced all seven trace hashes, **144/144** guide layouts and **72/72** visible meter pairs. Both capture actions fit at all 18 sizes, the two cards survived reload and both paper sizes printed on one page. The hosted offline catalogue decoded all 24 images and all nine tested image downloads matched their sources.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
