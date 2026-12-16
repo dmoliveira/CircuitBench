@@ -28,6 +28,8 @@ dialog:has(.resultSheet) .dialogTitle{height:48px}
 .resultCapture strong{color:#154f46;font-size:16px;font-variant-numeric:tabular-nums}
 .resultCapture select{background:#fafffa;border-color:#a5bfb1;color-scheme:light}
 .resultCapture option{color:#223f3c;background:#fff}
+.resultCapture.pairedCapture{background:#ffefd0;border-color:#ddc294}
+.resultCapture.pairedCapture p{color:#684716}
 .resultEnd button.nextResult{margin-left:auto}
 @media screen{.resultPrintOnly{display:none}}
 @media(max-width:565px){

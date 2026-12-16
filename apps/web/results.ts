@@ -1,5 +1,5 @@
 import { freshConversion } from '../../packages/instruments/adc'
-import type { ButtonSteps } from '../../packages/lessons/button'
+import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
 import type { Frame } from '../../packages/runtime/frame'
 import { validateCircuit } from '../../packages/schema/project'
 import { profiles, type Board, type Circuit, type Topology } from '../../packages/topology'
@@ -14,6 +14,8 @@ export type Bench = {
   meter: MeterState
   paths: ReturnType<typeof meterPaths>
   press?: ButtonSteps['light']
+  earlier: boolean
+  reference?: LampReference
 }
 
 // The same wiring can be measured at different input positions. Layout,
@@ -36,20 +38,49 @@ export type Observation = Reading & {
   build: string
 }
 
-export function measurements({ c, t, f, press, meter, paths }: Bench) {
-  const options: { source: string; reading?: Reading; reason?: string }[] = []
+export function observe(
+  reading: Reading,
+  circuit: Circuit,
+  revision: string,
+  { firmware, imageHash }: Pick<Observation, 'firmware' | 'imageHash'>,
+  build: string,
+): Observation {
+  const { engine, version } = profiles[circuit.board]
+  return { ...reading, circuit, revision, imageHash, firmware, engine: `${engine} · v${version}`, build }
+}
+
+function pressReading(c: Circuit, press: LampReference['light'], earlier: boolean): Reading {
   const { input, output } = profiles[c.board]
+  const led = c.parts.find((p) => p.id === press.id)
+  const resistors = c.parts.filter((p) => p.kind === 'resistor')
+  const [r] = resistors
+  const load = led && resistors.length === 1 ? ` · ${r.id} ${r.value} Ω · ${led.value} V knee` : ''
+  return {
+    source: `${earlier ? 'Earlier' : 'Last'} press · ${press.id}`,
+    value: current(press.amps),
+    detail: `${input} ${voltage(press.input)} · ${output} ${voltage(press.output)}${load}`,
+    tick: press.tick,
+  }
+}
+
+// Only pair two observed presses on the lesson paths. The guide's calculated
+// example and its adjustable prediction are never data sources for the report.
+export function pairedPress({ c, t, press, reference, earlier }: Bench) {
+  if (!reference || !press || c.board !== 'c3') return
+  const path = lampPath(c, t)
+  if (!path || path.led.id !== press.id) return
+  return {
+    uno: pressReading(reference.circuit, reference.light, reference.earlier),
+    c3: pressReading(c, press, earlier),
+    matched: reference.ohms === path.resistor.value && reference.knee === path.led.value,
+  }
+}
+
+export function measurements({ c, t, f, press, earlier, meter, paths }: Bench) {
+  const options: { source: string; reading?: Reading; reason?: string }[] = []
   if (press && f.cycle) {
-    const source = `Last press · ${press.id}`
-    options.push({
-      source,
-      reading: {
-        source,
-        value: current(press.amps),
-        detail: `${input} ${voltage(press.input)} · ${output} ${voltage(press.output)}`,
-        tick: press.tick,
-      },
-    })
+    const reading = pressReading(c, press, earlier)
+    options.push({ source: reading.source, reading })
   }
   const controls = c.parts.filter((p) => ranges[p.kind] || p.kind === 'dip' || p.kind === 'toggle')
   const control = controls.length === 1 ? controls[0] : undefined
@@ -117,7 +148,7 @@ export function openResult(num: number, board: Board) {
       draft.readings.length <= 2 &&
       draft.readings.every(
         (r) =>
-          r.circuit.board === board &&
+          (r.circuit.board === board || (board === 'c3' && r.circuit.board === 'uno')) &&
           validateCircuit(r.circuit) &&
           digest(r.revision) &&
           digest(r.imageHash) &&

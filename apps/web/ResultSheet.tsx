@@ -10,7 +10,9 @@ import {
   circuitIdentity,
   limits,
   measurements,
+  observe,
   openResult,
+  pairedPress,
   saveResult,
   type Bench,
   type Observation,
@@ -54,7 +56,9 @@ function Reading({ item, index }: { item: Observation; index: number }) {
       <div className="resultBuild">
         <BenchThumb preview={circuit} />
         <div>
-          <b>{profile.name}</b>
+          <b>
+            {profile.name} · {profile.logic} V
+          </b>
           <div>{inventory(circuit)}</div>
         </div>
       </div>
@@ -71,8 +75,7 @@ function Reading({ item, index }: { item: Observation; index: number }) {
 }
 
 export default function ResultSheet(props: Props) {
-  const { num, c, imageHash, build, firmware, worksheet, resume } = props
-  const profile = profiles[c.board]
+  const { num, c, imageHash, build, reference, worksheet, resume } = props
   const lesson = lessons[num]
   const title = `Lab ${labNumber(num)} · ${lesson.name}`
   const [{ draft, temporary }, setDraft] = useState(() => openResult(num, c.board))
@@ -90,9 +93,12 @@ export default function ResultSheet(props: Props) {
 
   const identity = useMemo(() => circuitIdentity(c), [c])
   const revision = useDigest(identity)
+  const unoIdentity = useMemo(() => reference && circuitIdentity(reference.circuit), [reference])
+  const unoRevision = useDigest(unoIdentity)
   const blocked = unavailable(props, revision)
   const options = !blocked && readings.length < 2 && !preview ? measurements(props) : []
   const selected = options.find((item) => item.source === source) ?? options[0]
+  const pair = !blocked && !readings.length && unoRevision.length === 64 && pairedPress(props)
   const ready = !!(prediction.trim() && readings.length && explanation.trim())
 
   function change(next: Result, removable = false) {
@@ -102,16 +108,18 @@ export default function ResultSheet(props: Props) {
   }
   function capture() {
     if (!selected?.reading) return
-    const item: Observation = {
-      ...selected.reading,
-      circuit: c,
-      revision,
-      imageHash,
-      firmware,
-      engine: `${profile.engine} · v${profile.version}`,
-      build,
-    }
+    const item = observe(selected.reading, c, revision, props, build)
     change({ ...draft, readings: [...readings, item] })
+  }
+  function capturePair() {
+    if (!reference || !pair) return
+    change({
+      ...draft,
+      readings: [
+        observe(pair.uno, reference.circuit, unoRevision, reference, build),
+        observe(pair.c3, c, revision, props, build),
+      ],
+    })
   }
   function exportPage() {
     // Export only the static preview. React has escaped the learner's text.
@@ -123,7 +131,7 @@ export default function ResultSheet(props: Props) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CircuitBench · Lab ${labNumber(num)} result</title>
-<style>body{margin:0;background:#e8eeeb}${paperStyle}</style>
+<style>body{margin:0}@media screen{body{background:#e8eeeb}}${paperStyle}</style>
 <body>${paper.current.outerHTML}</body></html>`,
       'text/html;charset=utf-8',
     )
@@ -184,6 +192,23 @@ export default function ResultSheet(props: Props) {
             {field('prediction', 'My prediction', lesson.predict ?? 'What do you expect to measure?')}
           </div>
           <b>Measurements</b>
+          {pair && (
+            <div className="resultCapture pairedCapture">
+              <div>
+                <b>
+                  Uno {pair.uno.value} · C3 {pair.c3.value}
+                </b>
+                <p>
+                  {pair.matched
+                    ? 'Same resistance and LED knee.'
+                    : 'The resistor or LED knee also differs.'}
+                </p>
+              </div>
+              <button className="nextResult" onClick={capturePair}>
+                Capture both presses
+              </button>
+            </div>
+          )}
           {readings.length < 2 && (
             <div className="resultCapture">
               {blocked ? (
@@ -236,10 +261,14 @@ export default function ResultSheet(props: Props) {
                 >
                   <X />
                 </button>
-                {revision.length === 64 &&
+                {item.circuit.board !== c.board ? (
+                  <small>Carried from Lab 01</small>
+                ) : revision.length === 64 &&
                   (item.revision !== revision ||
                     item.imageHash !== imageHash ||
-                    item.build !== build) && <small>Captured on a different revision</small>}
+                    item.build !== build) ? (
+                  <small>Captured on a different revision</small>
+                ) : null}
               </div>
             ))}
           </div>
@@ -294,9 +323,9 @@ export default function ResultSheet(props: Props) {
           <h2>My explanation</h2>
           <p dir="auto">{explanation}</p>
           <div className="resultKey">
-            SHA-256 prefixes identify the circuit and loaded{' '}
-            {profile.teaching ? 'teaching sketch' : 'HEX'}. Circuit revisions cover the board, parts,
-            values and wiring. Inputs can change between readings.
+            SHA-256 prefixes identify each circuit and loaded program (Uno HEX or C3 teaching sketch).
+            Circuit revisions cover the board, parts, values and wiring. Inputs can change between
+            readings.
           </div>
         </article>
       </div>

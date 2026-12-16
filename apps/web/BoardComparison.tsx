@@ -103,7 +103,7 @@ export default function BoardComparison({
     log(
       [
         'Board comparison · lamp during a press',
-        `Uno R3 · 5 V · ${reference ? `Measured${reference.earlier ? ' on an earlier press' : ''} · ${reference.name} · ${reference.program} · tick ${reference.light.tick} · D2 ${voltage(reference.light.input)}` : 'Example · D2 low'} · D8 ${voltage(baseline.output)} · ${uno.ohms} Ω · ${uno.knee} V LED knee · ${current(baseline.amps)}`,
+        `Uno R3 · 5 V · ${reference ? `Measured${reference.earlier ? ' on an earlier press' : ''} · ${reference.name} · ${reference.firmware} · ${reference.imageHash.slice(0, 12)} · tick ${reference.light.tick} · D2 ${voltage(reference.light.input)}` : 'Example · D2 low'} · D8 ${voltage(baseline.output)} · ${uno.ohms} Ω · ${uno.knee} V LED knee · ${current(baseline.amps)}`,
         `ESP32-C3 · 3.3 V · Measured${earlier ? ' on an earlier press' : ''} · teaching sketch ${revision} · tick ${press.tick} · IO5 ${voltage(press.input)} · IO4 ${voltage(press.output)} · ${path.resistor.id} ${ohms} Ω · ${knee} V LED knee · ${press.id} ${current(press.amps)}`,
         `C3 estimate with IO4 driven high: ${current(prediction.amps)}. ${delta} Difference calculated before rounding. ${changed || 'Same resistor and LED knee.'}`,
       ].join('\n'),

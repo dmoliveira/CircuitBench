@@ -51,7 +51,8 @@ export type LampReference = {
   light: Response
   earlier: boolean
   name: string
-  program: string
+  firmware: string
+  imageHash: string
 }
 
 // A measured reference is an immutable on-state from this revision. Never
@@ -60,8 +61,7 @@ export function unoReference(
   circuit: Circuit,
   topology: Topology,
   steps: ButtonSteps,
-  name: string,
-  program: string,
+  project: Pick<LampReference, 'name' | 'firmware' | 'imageHash'>,
 ): LampReference | undefined {
   const { light } = steps
   if (circuit.board !== 'uno' || !light) return
@@ -73,8 +73,7 @@ export function unoReference(
     knee: path.led.value,
     light,
     earlier: light !== steps.press?.response,
-    name,
-    program,
+    ...project,
   }
 }
 

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { lessonSource } from '../packages/board-c3'
 import { lampPath, observeButton, restartSteps, unoReference } from '../packages/lessons/button'
@@ -9,6 +10,11 @@ import { compile, component } from '../packages/topology'
 import { example } from '../packages/topology/examples'
 
 const hex = readFileSync('fixtures/firmware/ButtonLamp.hex', 'utf8')
+const project = {
+  name: 'Alternate',
+  firmware: 'ButtonLamp.hex',
+  imageHash: createHash('sha256').update(hex).digest('hex'),
+}
 
 test('a comparison follows real strips and part IDs, and retains an earlier light after a missed tap', () => {
   const c = example('button')
@@ -30,17 +36,17 @@ test('a comparison follows real strips and part IDs, and retains an earlier ligh
   lab.advance(2700000)
   const steps = observeButton({ events: 0 }, c, lab.frame(true))
   expect(steps.press?.response).toBeUndefined()
-  const ref = unoReference(c, lab.topology, steps, 'Alternate', 'ButtonLamp')
+  const ref = unoReference(c, lab.topology, steps, project)
   expect(ref).toMatchObject({ earlier: true, ohms: 2000, knee: 2, light: { id: 'L7' } })
   expect(ref?.light.amps).toBeCloseTo(3 / 2035, 10)
-  expect(unoReference(c, lab.topology, restartSteps(steps), '', '')).toBeUndefined()
+  expect(unoReference(c, lab.topology, restartSteps(steps), project)).toBeUndefined()
   for (const key of ['open', 'reverse'] as const) {
     const broken = example(key)
     expect(lampPath(broken, compile(broken))).toBeUndefined()
   }
   const swapped = structuredClone(c)
   swapped.wires[0].pins[0] = 'D7'
-  expect(unoReference(swapped, compile(swapped), steps, '', '')).toBeUndefined()
+  expect(unoReference(swapped, compile(swapped), steps, project)).toBeUndefined()
 })
 
 test('C3 press evidence separates a measured zero above the supply from a missed poll', () => {
@@ -61,7 +67,7 @@ test('C3 press evidence separates a measured zero above the supply from a missed
     expect(result.press?.response?.amps).toBeCloseTo(amps, 10)
     expect(result.press?.response?.output).toBeCloseTo(3.3 - 25 * amps, 9)
     expect(Boolean(result.light)).toBe(knee === 2)
-    expect(unoReference(c, lab.topology, result, '', '')).toBeUndefined()
+    expect(unoReference(c, lab.topology, result, project)).toBeUndefined()
     lab.advance(2600000)
     const next = observeButton(result, c, lab.frame(true))
     expect(next.press?.response).toBeUndefined()

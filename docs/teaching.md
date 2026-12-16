@@ -72,6 +72,7 @@ The markers move to free neighbours if a hole on the same clip is taken. For exa
 2. **Measure.** Run the C3 and hold SW1. IO5 falls, then IO4 rises. Release. Ask which value is live and which belongs to the press. **Measured** in the guide shows a captured on-state. **Estimate the C3 current** assumes the output is high. A sketch that keeps IO4 low produces no such measurement. **Log comparison** appends both columns to the worksheet.
 3. **Control the variables.** If the two columns show different resistances or LED knees, match them first. Try a measured 2 kΩ Uno reference and choose **Match Uno load** on the C3. A load edit pauses the run and clears the previous C3 result. Run, press and log again.
 4. **Change one thing.** With a 2 V LED knee, choose **470 Ω** on the C3. Will its current reach the Uno value at 1 kΩ? Try it. Explain how the output voltage can decrease while the current increases.
+5. **Hand in both readings.** With a measured Uno reference and a measured C3 response, choose **Notebook → One-page result → Capture both presses**. This fills A and B together when both slots are empty. Check the two loads before drawing a conclusion. If you started on the C3 with an example reference, use A and B for two C3 resistor values instead.
 
 <details>
 <summary>Instructor key · current, pin voltage and the 470 Ω challenge</summary>

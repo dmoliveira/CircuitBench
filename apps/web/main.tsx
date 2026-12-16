@@ -918,12 +918,17 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   const capture = f.cycle ? recording(f, origin.current) : record
   const title = name.trim() || examples[key]
+  const resultFirmware = profile.teaching
+    ? 'Teaching sketch'
+    : program.origin
+      ? 'Custom HEX'
+      : executable(program)
   const measuredUno = useMemo(
     () =>
       key === 'button' && !stale && !f.error
-        ? unoReference(c, t, steps, title, `${executable(program)} · ${program.hash.slice(0, 12)}`)
+        ? unoReference(c, t, steps, { name: title, firmware: resultFirmware, imageHash })
         : undefined,
-    [c, t, steps, title, program, stale, f.error, key],
+    [c, t, steps, title, resultFirmware, imageHash, stale, f.error, key],
   )
   function snapshot(): Work {
     const saved = capture ? replayStart(timeline, capture.initial) : withSettings(timeline, f.inputs)
@@ -1842,10 +1847,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <ResultSheet
             {...{ num, c, t, f, meter, paths, stale, imageHash }}
             pending={starting || rewiring}
-            press={steps.press?.response}
-            firmware={
-              profile.teaching ? 'Teaching sketch' : program.origin ? 'Custom HEX' : executable(program)
-            }
+            press={steps.press?.response ?? steps.light}
+            earlier={!steps.press?.response}
+            reference={comparing ? reference : undefined}
+            firmware={resultFirmware}
             build={buildTag ? `${version} · ${buildTag}` : version}
             worksheet={() => P('notebook')}
             resume={close}
