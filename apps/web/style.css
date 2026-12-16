@@ -759,11 +759,19 @@ main:not(.expanded):has(.trayBody>.buildStep){--b:260px}
 @container spi (max-width:658px){
   .contactInstrument .spiData{gap:4px}
   .contactInstrument .spiPanels{min-height:210px}
-  .contactInstrument .spiBar strong{display:none}
+  .contactInstrument .spiBar .contactActive{font-size:11px;white-space:nowrap;padding:0}
   .contactInstrument .spiBar button{flex:none}
   .contactInstrument .spiStatus{font-size:11px}
   .contactRow{font-size:11px}
   .contactInstrument .spiBar label{gap:3px}
+}
+@container spi (max-width:508px){
+  .contactInstrument .spiBar{display:grid;grid-template-columns:1fr auto auto}
+  .contactInstrument .contactActive{grid-row:1;grid-column:1/3}
+  .contactInstrument .compareSketches{grid-row:1;grid-column:2/4}
+  .contactInstrument .spiBar label{grid-column:1}
+  .contactInstrument .spiBar .contactActive{font-size:12px}
+  .contactInstrument .spiBar .compareSketches{justify-self:end}
 }
 @media(pointer:coarse) and (min-height:601px){
   .contactInstrument button,.contactInstrument select{min-height:32px}

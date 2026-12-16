@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { contactClass } from '../packages/lessons/classroom'
+import { compareContacts } from '../packages/lessons/compareContacts'
 import { debounce, contactCsv } from '../packages/instruments/debounce'
 import { Lab, type Sample } from '../packages/runtime'
 import type { Level } from '../packages/electrical'
@@ -65,6 +66,34 @@ test('threshold sweeps use actual held durations including the final unchanging 
   const due = c.intervals[13].cycle + 320000
   expect(debounce(f.trace, due - 1, 20).intervals.at(-1)?.decision).toBe('waiting')
   expect(debounce(f.trace, due, 20).intervals.at(-1)?.ideal).toBe(due)
+})
+
+test('the two cold boots share deadlines, not applied ticks, even on a renamed, held switch', () => {
+  const { circuit, events } = contactClass.experiments[1].build()
+  const sw = circuit.parts.find((p) => p.kind === 'button')!
+  sw.id = 'SW4'
+  sw.setting = 1
+  circuit.parts.find((p) => p.kind === 'resistor')!.value = 2000
+  const prior = structuredClone(circuit)
+  const images: [string, string] = [
+    readFileSync('fixtures/firmware/ButtonLamp.hex', 'utf8'),
+    readFileSync('fixtures/firmware/Debounce.hex', 'utf8'),
+  ]
+  const result = compareContacts(circuit, 1, images)
+  if ('unavailable' in result) throw Error(result.unavailable)
+  expect(circuit).toEqual(prior)
+  expect(result.replay.events).toEqual(events.map((e) => ({ ...e, id: 'SW4' })))
+  expect(result.replay.circuit.parts.find((p) => p.kind === 'button')?.setting).toBe(0)
+  expect(result.trials.map((t) => t.cycle)).toEqual([3200000, 3200001])
+  const pair = result.trials.map((t) => debounce(t.trace, t.cycle, 20))
+  expect(pair.map((c) => c.intervals[0].cycle)).toEqual([720002, 720000])
+  expect(pair.map((c) => c.intervals[6].response)).toEqual([821894, 1148576])
+  for (const c of pair) {
+    const sample = c.samples.find((s) => s.cycle === c.intervals[6].response)
+    expect(sample?.values.LED1).toBeCloseTo(3 / 2035, 10)
+  }
+  circuit.wires.pop()
+  expect(compareContacts(circuit, 1, images)).toHaveProperty('unavailable')
 })
 
 function sample(cycle: number, D2: Level, D8: Level, rewired?: true): Sample {

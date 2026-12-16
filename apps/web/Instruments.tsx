@@ -48,7 +48,8 @@ import { lineNote, serialNote } from '../../packages/instruments/serial'
 import { scopePairs, type ScopePairs, type ScopeSetup } from '../../packages/instruments/setup'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { groupFindings, missingAck } from '../../packages/instruments/diagnostics'
-import { download } from './firmware'
+import { contactFirmware, download } from './firmware'
+import type { SwitchSelection } from './SwitchComparison'
 import type { MeterProps } from './Meter'
 import { Diagnostics, investigation, type ProbeAction } from './Diagnostics'
 import type { Monitor as MonitorState } from './Serial'
@@ -112,7 +113,7 @@ type Props = {
   lastCheck?: CheckSummary
   lampLesson: boolean
   checkCircuit?: () => void
-  contacts?: boolean
+  contacts?: (selection: SwitchSelection) => void
   environment?: EnvironmentControls
   setTrial: (trial: LampTrial) => void
   replays: () => void
@@ -469,7 +470,7 @@ export function Instruments({
       logReading(climate.note)
     } else if (contactTab) {
       if (!contact.note) return
-      logReading(contact.note)
+      logReading(`D8 · ${contactFirmware(hash)} · SHA-256 ${hash}\n${contact.note}`)
     } else if (interruptTab) {
       if (!irq.note) return
       logReading(irq.note)
@@ -781,9 +782,10 @@ export function Instruments({
                 show(5)
               }}
             />
-          ) : contactTab ? (
+          ) : contactTab && contacts ? (
             <Debounce
-              f={f}
+              {...{ f, hash, stale }}
+              compare={contacts}
               state={contact}
               replays={replays}
               check={checkCircuit}

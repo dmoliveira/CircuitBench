@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react'
-import type { CheckRequest, TimingRequest } from '../../packages/lessons/experiment.worker'
+import type {
+  CheckRequest,
+  ExperimentRequest as Request,
+  SwitchRequest,
+  TimingRequest,
+} from '../../packages/lessons/experiment.worker'
 import type { LampCheck } from '../../packages/lessons/checkLamp'
+import type { SwitchComparison } from '../../packages/lessons/compareContacts'
 import type { Comparison } from '../../packages/lessons/sampling'
 
-type Request = CheckRequest | TimingRequest
-type Result = LampCheck | Comparison
+type Result = LampCheck | Comparison | SwitchComparison
 
-// A disposable worker keeps both experiments separate from the bench CPU.
+// A disposable worker keeps experiments separate from the bench CPU.
 // Changing the request cancels the old boot and hides its readings immediately.
 export function useExperiment(request: CheckRequest | undefined): LampCheck | undefined
 export function useExperiment(request: TimingRequest): Comparison | undefined
+export function useExperiment(request: SwitchRequest): SwitchComparison | undefined
 export function useExperiment(request?: Request) {
   const [response, update] = useState<{ request: Request; result: Result }>()
   useEffect(() => {

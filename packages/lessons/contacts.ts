@@ -29,5 +29,9 @@ export function contactsAt(pattern: PressPattern, index: number) {
   }))
 }
 
+export function contactSchedule(pattern: PressPattern, id = 'SW1') {
+  return pattern.ms.flatMap((_, i) => contactsAt(pattern, i).map((edge) => ({ id, ...edge })))
+}
+
 // Allow the final response and queued UART bytes to finish.
 export const contactEnd = (pattern: PressPattern) => (pattern.ms.at(-1)! + 100) * 16000

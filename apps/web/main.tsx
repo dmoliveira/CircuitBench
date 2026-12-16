@@ -78,6 +78,7 @@ import { scopePairs, type ScopeSetup } from '../../packages/instruments/setup'
 import Bench, { home, type Tool, type BenchHandle } from './Bench'
 import type { Choice } from './Parts'
 import type { Sweep } from './Guide'
+import type { SwitchStudy } from './SwitchComparison'
 import type { ContinuityTools } from './Continuity'
 import { Palette } from './Palette'
 import { setting } from './LiveControl'
@@ -137,6 +138,7 @@ const ResultSheet = panel('one-page result', () => import('./ResultSheet'))
 const LocalBenches = panel('saved benches', () => import('./LocalBenches'))
 const LampCheck = panel('circuit check', () => import('./LampCheck'))
 const Sampling = panel('sensor timing', () => import('./Sampling'))
+const SwitchComparison = panel('sketch comparison', () => import('./SwitchComparison'))
 const NativePads = panel('native C3 pad test', () => import('./Companion'))
 const tools = [
   ['select', 'Select', MousePointer2],
@@ -215,6 +217,7 @@ type Popup =
   | 'result'
   | 'check'
   | 'timing'
+  | 'switches'
   | 'opening'
   | 'replaceSource'
   | 'sketches'
@@ -294,6 +297,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const lesson = lessons[num]
   const onLesson = matchesLesson(lesson, key, c.board)
   const [timingStarter, setTimingStarter] = useState<Sketch>()
+  const [switchStudy, setSwitchStudy] = useState<SwitchStudy>()
   const [program, Program] = useState(first),
     [draft, Draft] = useState(initial?.project.source ?? program.source)
   const [help, showHelp] = useState(false)
@@ -1861,7 +1865,17 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         environment={
           key === 'greenhouse' && c.board === 'uno' ? { set, contact, timing, initialScan } : undefined
         }
-        contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
+        contacts={
+          lesson.contacts && lesson.key === key && c.board === 'uno'
+            ? (selection) => {
+                const pair = Promise.all([firmware('bounce', 'uno'), firmware('debounce', 'uno')])
+                void whenReady(pair, (programs) => {
+                  setSwitchStudy({ ...selection, programs })
+                  P('switches')
+                })
+              }
+            : undefined
+        }
         probe={probe}
         hash={imageHash}
         logReading={logReading}
@@ -2134,6 +2148,23 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                 focusScan(run.scans[3].tick)
                 playRecording({ initial: circuit, end: run.end, events: run.applied }, build.image)
               })
+            }
+          />
+        </Modal>
+      )}
+      {popup === 'switches' && switchStudy && (
+        <Modal wide close={close} title="Compare sketches">
+          <SwitchComparison
+            study={switchStudy}
+            circuit={c}
+            lesson={num}
+            hash={imageHash}
+            replay={(key, experiment) =>
+              startExample(
+                lessons.findIndex((l) => l.key === key),
+                key,
+                experiment,
+              )
             }
           />
         </Modal>

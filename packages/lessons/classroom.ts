@@ -1,7 +1,7 @@
 import type { Project } from '../schema/project'
 import { displayCommon, example } from '../topology/examples'
 import { chatterUs, phaseTicks } from '../topology/encoder'
-import { contactEnd, contactPatterns, contactsAt } from './contacts'
+import { contactEnd, contactPatterns, contactSchedule } from './contacts'
 
 export type Experiment = {
   name: string
@@ -79,9 +79,7 @@ export const contactClass: Classroom = {
     build() {
       return {
         circuit: example('button'),
-        events: pattern.ms.flatMap((_, n) =>
-          contactsAt(pattern, n).map((edge) => ({ id: 'SW1', ...edge })),
-        ),
+        events: contactSchedule(pattern),
         end: contactEnd(pattern),
       }
     },

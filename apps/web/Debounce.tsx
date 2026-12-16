@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Binary,
   BookOpen,
   ChevronLeft,
@@ -8,21 +9,15 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { contactCsv, holdTimes, type ContactEdge } from '../../packages/instruments/debounce'
+import { contactCsv, type ContactEdge } from '../../packages/instruments/debounce'
+import { contactPatterns, contactSchedule } from '../../packages/lessons/contacts'
 import type { Frame } from '../../packages/runtime'
-import { TraceWave } from './Bus'
-import { download } from './firmware'
+import { ContactWave, decision, duration, IdealHold } from './ContactWave'
+import { contactFirmware, download } from './firmware'
 import { tones } from './Scope'
 import type { useDebounce } from './useDecoders'
+import type { SwitchSelection } from './SwitchComparison'
 
-const pins = ['D2', 'D8', 'ideal']
-const decision = {
-  changed: 'Switch',
-  unchanged: 'Already there',
-  short: 'Too short',
-  waiting: 'Waiting',
-  unknown: 'Input gap',
-}
 const missing = {
   none: 'No edge',
   multiple: 'Multiple edges',
@@ -30,9 +25,6 @@ const missing = {
   coincident: 'Same tick',
   unknown: 'Output gap',
   paired: '',
-}
-function duration(ticks: number) {
-  return ticks < 16000 ? `${ticks / 16} µs` : `${Number((ticks / 16000).toFixed(4))} ms`
 }
 
 function Timing({ edge, mark }: { edge: ContactEdge; mark?: () => void }) {
@@ -77,21 +69,27 @@ function Timing({ edge, mark }: { edge: ContactEdge; mark?: () => void }) {
 
 export default function Debounce({
   f,
+  hash,
+  compare,
+  stale,
   state,
   mark,
   check,
   replays,
 }: {
   f: Frame
+  hash: string
+  compare: (selection: SwitchSelection) => void
+  stale: boolean
   state: ReturnType<typeof useDebounce>
   mark?: () => void
   check?: () => void
   replays: () => void
 }) {
   const { result, tick, choose, index, edge, zoom, magnify, hold, setHold } = state
-  const { samples, model, actual, predicted, intervals, edited, gaps } = result
+  const { intervals, edited, gaps } = result
   const n = intervals.length
-  const counts = [n, actual, predicted]
+  const program = contactFirmware(hash)
   const expired = tick != null && !edge
   const last = intervals.at(-1)?.cycle ?? f.cycle
   const first = intervals[0]?.cycle ?? last
@@ -103,8 +101,27 @@ export default function Debounce({
   const left = zoom ? centre - 120000 : fit > 500 ? centre - span / 2 : first - 80000
   const start = Math.max(0, Math.min(f.cycle - span, left))
   const w = { start, span, end: Math.min(f.cycle, start + span) }
-  const points = intervals.filter((e) => e.cycle >= start && e.cycle <= w.end)
+  function openComparison() {
+    // Reopen the pattern and chosen edge after a classroom replay. Manual
+    // or partial captures get the default exercise, never an inferred score.
+    const pattern = contactPatterns.findIndex((p) => {
+      const requested = contactSchedule(p)
+      return (
+        requested.length === n &&
+        requested.every(({ cycle, value }, i) => {
+          const e = intervals[i]
+          return e.cycle >= cycle && e.cycle <= cycle + 4 && e.input === 1 - value
+        })
+      )
+    })
+    compare({
+      hold,
+      pattern: pattern < 0 ? 1 : pattern,
+      edge: pattern >= 0 && tick != null && edge ? index : undefined,
+    })
+  }
   const warning = [
+    stale && 'Review the edited sketch',
     edited && 'Since wiring edit',
     f.gap && 'Retained trace only',
     gaps && `${gaps} signal gaps`,
@@ -116,22 +133,20 @@ export default function Debounce({
   return (
     <div className="spiInstrument contactInstrument">
       <div className="spiBar">
-        <strong>Debounce</strong>
-        <label>
-          Ideal hold
-          <select
-            aria-label="Ideal hold time"
-            value={hold}
-            onChange={(e) => setHold(Number(e.target.value))}
-          >
-            {holdTimes.map((ms) => (
-              <option key={ms} value={ms}>
-                {ms} ms
-              </option>
-            ))}
-          </select>
-        </label>
+        <strong className="contactActive" title={`Loaded HEX · SHA-256 ${hash}`}>
+          D8 · {program}
+        </strong>
+        <IdealHold hold={hold} set={setHold} />
         <div className="spacer" />
+        <button
+          className="compareSketches"
+          title="Compare ButtonLamp and Debounce on copies of your wiring"
+          aria-label="Compare sketches"
+          onClick={openComparison}
+          disabled={stale}
+        >
+          <ArrowLeftRight /> Compare
+        </button>
         <button onClick={replays} title="Open the five contact replays">
           <BookOpen /> Replays
         </button>
@@ -144,35 +159,13 @@ export default function Debounce({
         </button>
       </div>
       <div className="spiPanels">
-        <div className="spiCapture">
-          <div className="spiWires" aria-label="Change counts">
-            {['D2', 'D8', 'Ideal'].map((label, i) => (
-              <span key={label} style={{ color: tones[i] }}>
-                {label} <b>{counts[i]}</b>
-              </span>
-            ))}
-          </div>
-          {n ? (
-            <TraceWave
-              f={f}
-              w={w}
-              traces={{ D2: samples, D8: samples, ideal: model }}
-              pins={pins}
-              points={points}
-              description={`Measured D2: ${n} changes, measured D8: ${actual}, ideal filter: ${predicted}. Choose a D2 change.`}
-              highlight={(e) => (e === edge ? 'selected' : undefined)}
-              pick={(e) => choose(e.cycle)}
-            />
-          ) : (
-            <div className="spiEmpty">
-              <strong>Can one press become many?</strong>
-              <span>
-                Run and hold the button, or try Replays → 02 Bounce. Compare measured D2 and D8 with the
-                ideal filter.
-              </span>
-            </div>
-          )}
-        </div>
+        <ContactWave
+          capture={result}
+          w={w}
+          index={index}
+          choose={(i) => choose(intervals[i].cycle)}
+          label={program}
+        />
         <div className="spiData">
           {edge ? (
             <>
@@ -223,7 +216,7 @@ export default function Debounce({
       <div className="spiStatus">
         <span className={warning ? 'fault' : ''}>
           {n > 0 && <time>{span / 16000} ms view · </time>}
-          {warning || 'Ideal hold changes only the prediction.'}
+          {warning || 'D2 & D8 measured · Ideal predicted'}
         </span>
         {n > 0 && (
           <button

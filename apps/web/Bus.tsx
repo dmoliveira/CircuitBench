@@ -101,7 +101,7 @@ export function TraceWave<T extends { cycle: number }>({
   pick,
   conditions,
 }: {
-  f: Frame
+  f: { trace: Sample[] }
   traces?: Record<string, Sample[]>
   w: Window
   pins: string[]

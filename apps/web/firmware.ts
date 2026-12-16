@@ -40,6 +40,13 @@ export function codeMode(board: Board, compiler: boolean) {
 type Name = keyof typeof manifest
 const firstProgram = { name: 'ButtonLamp', image, source, hash: manifest.ButtonLamp.hex }
 export const buttonLampHash = firstProgram.hash
+// A renamed HEX or a reopened project can run the other lesson's program.
+// Identify the actual bytes instead of trusting the filename or lab number.
+export function contactFirmware(hash: string) {
+  if (hash === buttonLampHash) return 'ButtonLamp.hex'
+  if (hash === manifest.Debounce.hex) return 'Debounce.hex'
+  return `HEX ${hash.slice(0, 8)}`
+}
 export const readA0Hash = manifest.ReadA0.hex
 export const dialHash = manifest.Dial.hex
 const loaded = new Map<Name, Program>([['ButtonLamp', firstProgram]])
