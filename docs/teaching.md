@@ -10,7 +10,7 @@ Combine a level with **With replays** and share the address bar link. For a firs
 
 **Read by me** is a local bookmark. **Steps observed** counts actions and measurements in the current run. **Passed** or **Needs repair** reports a functional check of the current wiring and loaded program. Ask learners for the measurements behind a result.
 
-Before class, check each device under [**Lab settings → Check files**](projects.md#prepare-for-an-offline-session). Once it reports **Ready offline**, the index, simulator, worksheets, fourteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Download separate GitHub release files before going offline.
+Before class, check each device under [**Lab settings → Check files**](projects.md#prepare-for-an-offline-session). Once it reports **Ready offline**, the index, simulator, worksheets, fifteen full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Download separate GitHub release files before going offline.
 
 ## A 40-minute practical
 
@@ -52,6 +52,36 @@ With power off, use **Place by name** for the three parts and **Wire by name** f
 The markers move to free neighbours if a hole on the same clip is taken. For example, start R1 at `d6`. The guide moves the LED to `a12` → `a14` and offers `b14` for the return. A different layout can still work. **All 7 pieces in place** describes the layout; **Steps observed** requires running it. **Check my circuit** tests the loaded application on this wiring. Expect **2/2** for both layouts, with D2 low, D8 at **4.928 V** and LED current **2.899 mA** during a sustained press.
 
 **Extend the build.** Double R1 to `2k` in the inspector and hold the switch again. Predict the new current before reading **1.474 mA**. Why isn't it exactly half? The model adds 25 Ω at the output and a 10 Ω LED slope. Compare `3 V / 1035 Ω` with `3 V / 2035 Ω`. The [Lab 01 notebook cell](CircuitBench.ipynb) calculates both.
+
+### Compare Uno and ESP32-C3
+
+**Question:** A high pin lights the same red LED through the same resistor on both boards. Will it draw the same current?
+
+1. **Predict.** Write your prediction in [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16#notebook). Starting here gives you a labelled **Example** Uno reference. To measure both, run [Lab 01](https://dmoliveira.github.io/CircuitBench/?lab=1), hold SW1, release and pause. Select **Compare boards → Use my Uno press → Load C3 teaching model**. On a phone, look for **Compare** beside **Hold SW1**.
+2. **Measure.** Run the C3 and hold SW1. IO5 falls, then IO4 rises. Release. Ask which value is live and which belongs to the press. **Measured** in the guide shows a captured on-state. **Estimate the C3 current** assumes the output is high. A sketch that keeps IO4 low produces no such measurement. **Log comparison** appends both columns to the worksheet.
+3. **Control the variables.** If the two columns show different resistances or LED knees, match them first. Try a measured 2 kΩ Uno reference and choose **Match Uno load** on the C3. A load edit pauses the run and clears the previous C3 result. Run, press and log again.
+4. **Change one thing.** With a 2 V LED knee, choose **470 Ω** on the C3. Will its current reach the Uno value at 1 kΩ? Try it. Explain how the output voltage can decrease while the current increases.
+
+<details>
+<summary>Instructor key · current, pin voltage and the 470 Ω challenge</summary>
+
+![Three measured circuits, their LED currents and the voltage across each series element](images/boards.webp)
+
+| Board and model | R1 | Pin under load | LED current |
+|---|---:|---:|---:|
+| Uno · AVR8js | 1 kΩ | D8 4.928 V | 2.899 mA |
+| C3 · Teaching | 1 kΩ | IO4 3.269 V | 1.256 mA |
+| C3 · Teaching | 470 Ω | IO4 3.236 V | 2.574 mA |
+| Uno · AVR8js | 2 kΩ | D8 4.963 V | 1.474 mA |
+| C3 · Teaching | 2 kΩ | IO4 3.284 V | 0.639 mA |
+
+For a high output, `I = max(0, supply − knee) / (R1 + 25 Ω + 10 Ω)` and `Vpin = supply − I × 25 Ω`. The 25 Ω models the output and the 10 Ω models the LED slope. With matched loads the available voltage above the knee drops from 3 V to 1.3 V, so the C3 current is about 43% of the Uno current.
+
+At 470 Ω the C3 is still **0.324 mA** below the 1 kΩ Uno. Subtract the unrounded currents before rounding the difference. IO4 supplies **1.210 V** across R1 plus **2.026 V** across LED1. The 64 mV left between 3.3 V and the loaded pin drops inside the modelled driver. These are simulator predictions and measurements; C3 teaching ticks describe event order, not native execution speed.
+
+</details>
+
+**Python extension.** Keep the starter sockets and start each run with power off. After a press and release, pause and choose **Export trace JSON**. Save the Uno and C3 1 kΩ files as `uno-lamp.json` and `c3-lamp.json`. Power off the C3, change R1 to 470 Ω, repeat and save `c3-470.json`. Run Lab 16 in the [workbook](CircuitBench.ipynb) beside these files. It uses the last recorded low-input/high-output state to infer resistance and LED knee from the socket voltages and current. The guide additionally checks for a switch event.
 
 ### Find the metal inside a breadboard
 

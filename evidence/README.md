@@ -532,6 +532,22 @@ Three identically named **Button & LED** copies from `654a4b8` shared the same d
 
 Previously only the board selector opened the C3 circuit. The Lab 16 link, notebook and Next control opened the Uno with D2/D8, and the project list omitted 16. All five routes now give the same IO5/IO4 readings in the teaching model: **3.30 / 0.00 V** released, **0.00 / 3.27 V** pressed, **1.256 mA** through LED1 during the press and **0.000 mA** after release. This is a teaching-model check, independent of native compatibility below.
 
+## Cycle 30 · Compare boards
+
+[Comparison and recovery](../e2e/compare.pw.ts) · [Contact evidence](../tests/button.test.ts) · [Illustration generator](../tools/boards-chart.mjs) · [Exercise](../docs/teaching.md#compare-uno-and-esp32-c3)
+
+Build and serve the production site, then run `node tools/boards-chart.mjs http://127.0.0.1:4197/`. After the offline installer takes control, Chromium disconnects, runs Lab 01 and carries the Uno reading to Lab 16. It captures all three held lamps in WebGL, releases each switch, pauses and exports the scope trace. The script checks a retained low input and high output, agreement between R1 and LED1 currents within 1 pA, voltage balance within 1 nV, the guide's displayed values and zero current after release. It writes the [measurement plate](../docs/images/boards.webp) and the three JSON inputs for the Lab 16 Python cell in `build/boards/`.
+
+| Trace | Pin under load | LED1 | R1 inferred from the trace |
+|---|---:|---:|---:|
+| `uno-lamp.json` | D8 4.927536 V | 2.898551 mA | 1000.000 Ω |
+| `c3-lamp.json` | IO4 3.268599 V | 1.256039 mA | 1000.000 Ω |
+| `c3-470.json` | IO4 3.235644 V | 2.574257 mA | 470.000 Ω |
+
+The workbook recovered a 2.000000 V knee in all three traces. Subtracting unrounded readings gave **−1.643 mA** and **−0.324 mA** relative to the Uno. A separate 2 kΩ comparison with IndexedDB unavailable measured 1.474 and 0.639 mA. Returning to Uno and replaying the original two events recovered the same tick and current. A C3 LED knee of 3.5 V yielded **0.000 mA** with IO4 at **3.300 V**. A sketch that never raised IO4 had no qualifying measurement. Neither the series equation nor these teaching runs validate native C3 timing.
+
+Across 18 matched screens from 320 × 568 to 1587 × 1126, the C3 Hold control was immediately reachable at 1 size before the change and all 18 afterwards. Opening the guide showed both columns at all 18 sizes, including 568 × 320 landscape. All five Guided Lab 01 instrument buttons were reachable in 36/36 powered and unpowered views, up from 34/36. The [delayed project-list test](../e2e/startup.pw.ts) also verifies that a learner can type `C3` before either project panel downloads.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

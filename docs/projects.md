@@ -39,7 +39,13 @@ Editing stops the simulation. **Review → How to run my changes** explains the 
 
 **Use loaded version** returns to the last loaded program and keeps an eligible replay. **Restore example** reloads the lesson originals. When asked to replace a draft, you can download its source, keep editing, or confirm and then **Recover previous draft** in Code. That one-step recovery is in memory; use a snapshot or `.cbench` file before changing projects or closing the tab.
 
+### Compare boards in one tab
+
 The board selector opens a fresh circuit. To get back, select the previous board and choose **Return to …**. This restores its wiring, history, sketch, program and eligible recording with power off, even if browser storage is unavailable. Each tab keeps one return slot. Loading a fresh example for that board replaces the slot.
+
+In [Lab 01](https://dmoliveira.github.io/CircuitBench/?lab=1) choose **Compare boards** after lighting the LED with SW1. **Use my Uno press** carries a reading and a wiring thumbnail into the Lab 16 guide. The C3 starts with a 1 kΩ resistor and its own teaching sketch. A different load is flagged alongside the readings. Use **Return to Uno** below them to get back to your own work.
+
+The measured reference lives in this tab with the comparison. It is separate from browser snapshots and `.cbench` files. Reloading, reopening a project or visiting [Lab 16 directly](https://dmoliveira.github.io/CircuitBench/?lab=16) gives the labelled Uno **Example**. Choose **Log comparison** first to keep the readings, loads, tick numbers and program fingerprints in Lab 16 notes. **Download notes** saves a copy outside this browser.
 
 ### Share a display fault
 

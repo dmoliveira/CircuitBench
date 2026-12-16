@@ -37,6 +37,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | Level | Interactive experiments | What to measure |
 | --- | --- | --- |
 | 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
+| 🔌 Boards | [Arduino Uno R3](https://dmoliveira.github.io/CircuitBench/?lab=1) · [ESP32-C3 teaching model](https://dmoliveira.github.io/CircuitBench/?lab=16) | Compare 5 V and 3.3 V logic, loaded output voltage and LED current |
 | 🔢 Displays | [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) · [Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26) | Individual LED currents, hexadecimal masks and common polarity |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 🎛️ Motion | [Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27) · [Polling vs interrupts](https://dmoliveira.github.io/CircuitBench/?lab=28) · [Six replay challenges](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) | Gray code, contact chatter, missed counts and sampling aliasing |
@@ -44,7 +45,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Fourteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Fifteen lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
 
 🔎 **First breadboard?** Open [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) in **Guided** mode. Compare **One clip**, **Centre gap** and **Split rail** with the power off. Bridge the break by name, then undo the jumper. [Read the meter and try a resistor](docs/teaching.md#find-the-metal-inside-a-breadboard) with `470 Ω`, `2k` or `2,2 kΩ`. Expand the colour bands to see how to read the value.
 
@@ -53,6 +54,16 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 **Using a classroom laptop or phone?** Try **Lab settings → Lightweight 2D bench**. You can switch views during a run and keep probing the same circuit. [See the phone walkthrough](docs/teaching.md#build-the-button-lamp) · [Compare download sizes](evidence/#cycle-27--graphics-and-instruments).
 
 <p align="center"><img width="49%" src="docs/images/oblique.webp" alt="Oblique camera over the virtual breadboard"/><img width="49%" src="docs/images/low.webp" alt="Low-angle view of the Arduino and jumpers"/></p>
+
+## 🔌 Arduino Uno vs ESP32-C3: what changes at 3.3 V?
+
+1. Run [Lab 01](https://dmoliveira.github.io/CircuitBench/?lab=1), hold **SW1**, release and choose **Compare boards**. Leave **Use my Uno press** checked. The C3 opens with its own wiring and editable teaching sketch. **Return to Uno** brings your original circuit back.
+2. Run the C3, press and release. In the guide, compare D8 and IO4 under load. **Log comparison** records both readings in Lab 16. [Starting directly on the C3](https://dmoliveira.github.io/CircuitBench/?lab=16) gives you a labelled Uno example.
+3. Predict the effect of changing R1 to **470 Ω**, then try it. Why does IO4 fall slightly while the LED draws more current?
+
+[![Three simulated presses. At 1 kΩ the Uno and C3 draw 2.899 and 1.256 mA. At 470 Ω the C3 draws 2.574 mA and IO4 reads 3.236 V.](docs/images/boards.webp)](https://dmoliveira.github.io/CircuitBench/?lab=16#notebook)
+
+[Classroom exercise and calculations](docs/teaching.md#compare-uno-and-esp32-c3) · [Recover your Uno work](docs/projects.md#compare-boards-in-one-tab) · [Analyse your three traces in Python](docs/CircuitBench.ipynb) · [Measurement checks](evidence/#cycle-30--compare-boards)
 
 ## 🌿 Why does only one sensor report a fault?
 

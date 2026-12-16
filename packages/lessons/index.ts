@@ -264,6 +264,11 @@ export const lessons: Lesson[] = [
     board: 'c3',
     hardware: 'ESP32-C3 · Teaching',
     level: 'Advanced',
+    figure: {
+      image: 'boards',
+      caption:
+        'With 1 kΩ and a 2 V LED knee, the simulated Uno draws 2.899 mA and the C3 draws 1.256 mA. At 470 Ω the C3 draws 2.574 mA. The drops across R1 and LED1 add to 3.236 V at IO4.',
+    },
     question: 'What changes at 3.3 volts?',
     predict:
       'The Uno example draws 2.899 mA with a 1 kΩ resistor and a 2 V LED. Will the same parts draw more or less current at 3.3 V?',
