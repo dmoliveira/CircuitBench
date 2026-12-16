@@ -64,6 +64,8 @@ export function supplyFault(part: Part, t: Topology, board: Board) {
 type Branch = { a: string; b: string; g: number; offset: number }
 type Path = Branch & { id: string; from: string; to: string }
 
+export const outputOhms = 25
+export const ledOhms = 10
 export const rgbKnees = (red: number) => [red, 2.9, 3.1]
 export function segments(resistance: number, wiper = 50) {
   const fraction = Math.max(0, Math.min(1, wiper / 100))
@@ -248,7 +250,7 @@ export function solve(
     }
     // A legacy diode can be named D8 as well. Driver and component
     // currents must stay distinct even when they share a printed label.
-    branch(id, pin, 'GND', d === 'pull' ? 30000 : 25, v)
+    branch(id, pin, 'GND', d === 'pull' ? 30000 : outputOhms, v)
   }
   for (const [pin, d] of Object.entries(drive)) output(pin, d, `I:${pin}`)
   for (const part of c.parts) {
@@ -306,7 +308,7 @@ export function solve(
     switch (kind) {
       case 'led':
       case 'diode':
-        branch(id, a, b, kind === 'led' ? 10 : 2, value, true)
+        branch(id, a, b, kind === 'led' ? ledOhms : 2, value, true)
         break
       case 'rgb': {
         const [red, green, blue] = rgbKnees(value)

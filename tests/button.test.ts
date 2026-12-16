@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { observeButton, restartSteps } from '../packages/lessons/button'
+import { lessonSource } from '../packages/board-c3'
+import { lampPath, observeButton, restartSteps, unoReference } from '../packages/lessons/button'
 import { checkLamp } from '../packages/lessons/checkLamp'
 import { firstBuild } from '../packages/lessons/firstBuild'
 import { Lab } from '../packages/runtime'
@@ -8,6 +9,65 @@ import { compile, component } from '../packages/topology'
 import { example } from '../packages/topology/examples'
 
 const hex = readFileSync('fixtures/firmware/ButtonLamp.hex', 'utf8')
+
+test('a comparison follows real strips and part IDs, and retains an earlier light after a missed tap', () => {
+  const c = example('button')
+  const [resistor, led, button] = c.parts
+  resistor.pins = ['e12', 'd6']
+  resistor.value = 2000
+  led.id = 'L7'
+  button.id = 'B8'
+  c.wires[1].pins = ['b14', 'GND3']
+  c.wires[2].pins = ['h25', 'D2']
+  c.wires[3].pins = ['GND2', 'j22']
+  const lab = new Lab(c, hex)
+  lab.events = [
+    { id: button.id, cycle: 1600000, value: 1 },
+    { id: button.id, cycle: 2400000, value: 0 },
+    { id: button.id, cycle: 2600000, value: 1 },
+    { id: button.id, cycle: 2600000, value: 0 },
+  ]
+  lab.advance(2700000)
+  const steps = observeButton({ events: 0 }, c, lab.frame(true))
+  expect(steps.press?.response).toBeUndefined()
+  const ref = unoReference(c, lab.topology, steps, 'Alternate', 'ButtonLamp')
+  expect(ref).toMatchObject({ earlier: true, ohms: 2000, knee: 2, light: { id: 'L7' } })
+  expect(ref?.light.amps).toBeCloseTo(3 / 2035, 10)
+  expect(unoReference(c, lab.topology, restartSteps(steps), '', '')).toBeUndefined()
+  for (const key of ['open', 'reverse'] as const) {
+    const broken = example(key)
+    expect(lampPath(broken, compile(broken))).toBeUndefined()
+  }
+  const swapped = structuredClone(c)
+  swapped.wires[0].pins[0] = 'D7'
+  expect(unoReference(swapped, compile(swapped), steps, '', '')).toBeUndefined()
+})
+
+test('C3 press evidence separates a measured zero above the supply from a missed poll', () => {
+  for (const knee of [2, 3.3, 3.5]) {
+    const c = example('button', 'c3')
+    c.parts[0].value = 470
+    c.parts[1].value = knee
+    const lab = new Lab(c, lessonSource)
+    lab.events = [
+      { id: 'SW1', cycle: 1600000, value: 1 },
+      { id: 'SW1', cycle: 2400000, value: 0 },
+      { id: 'SW1', cycle: 2450000, value: 1 },
+      { id: 'SW1', cycle: 2450001, value: 0 },
+    ]
+    lab.advance(2430000)
+    const result = observeButton({ events: 0 }, c, lab.frame(true))
+    const amps = knee === 2 ? 1.3 / 505 : 0
+    expect(result.press?.response?.amps).toBeCloseTo(amps, 10)
+    expect(result.press?.response?.output).toBeCloseTo(3.3 - 25 * amps, 9)
+    expect(Boolean(result.light)).toBe(knee === 2)
+    expect(unoReference(c, lab.topology, result, '', '')).toBeUndefined()
+    lab.advance(2600000)
+    const next = observeButton(result, c, lab.frame(true))
+    expect(next.press?.response).toBeUndefined()
+    expect(next.light).toEqual(result.light)
+  }
+})
 
 test('a partially assembled circuit with alternate sockets and a reversed resistor can pass both patterns', () => {
   const c = example('empty')

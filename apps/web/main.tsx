@@ -62,7 +62,13 @@ import { example, examples, type Example } from '../../packages/topology/example
 import { lessons, type Lesson } from '../../packages/lessons'
 import { contactClass, type Experiment } from '../../packages/lessons/classroom'
 import type { CheckSummary, LampTrial } from '../../packages/lessons/lamp'
-import { observeButton, restartSteps, type ButtonSteps } from '../../packages/lessons/button'
+import {
+  observeButton,
+  restartSteps,
+  unoReference,
+  type ButtonSteps,
+  type LampReference,
+} from '../../packages/lessons/button'
 import { firstBuild, type BuildStep } from '../../packages/lessons/firstBuild'
 import { emptyFrame, type Frame, type Trigger } from '../../packages/runtime/frame'
 import { parseHex } from '../../packages/board-uno/hex'
@@ -204,6 +210,7 @@ const repo = 'https://github.com/dmoliveira/CircuitBench'
 const version = `v${import.meta.env.CB_VERSION}`
 const revision: string = import.meta.env.CB_REVISION
 const buildTag = revision.slice(0, 7)
+type BoardSlot = Opened & { unsaved: boolean; reference?: LampReference }
 
 function recording(f: Frame, initial?: Circuit): Recording | undefined {
   if (initial && f.cycle && f.replayable && f.cycle <= 16e6 * 1800)
@@ -264,7 +271,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [help, showHelp] = useState(false)
   const [previousDraft, keepDraft] = useState<string>()
   const [replacement, propose] = useState<{ program: Sketch; keepReplay: boolean }>()
-  const [previousBoard, rememberBoard] = useState<Opened & { unsaved: boolean }>()
+  const [previousBoard, rememberBoard] = useState<BoardSlot>()
+  const [reference, setReference] = useState<LampReference>()
+  const [carry, setCarry] = useState(true)
   const [leaving, setLeaving] = useState<{ name: string; source: string; proceed: () => void }>()
   const [f, F] = useState(emptyFrame),
     [running, Run] = useState(false),
@@ -714,8 +723,19 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     setLeaving({ name: lost.name ?? 'this bench', source: lost.source, proceed })
     P('leaveDraft')
   }
-  function load(k: Example, i: number, next: Circuit, prog: Sketch, opened?: Opened) {
+  function load(
+    k: Example,
+    i: number,
+    next: Circuit,
+    prog: Sketch,
+    opened?: Opened & { reference?: LampReference },
+  ) {
     ++opening.current
+    // Only a fresh board switch can capture a press. A saved project or
+    // worksheet must never inherit evidence from the bench it replaced.
+    setReference(
+      !opened && next.board === 'c3' && popup === 'migration' && carry ? measuredUno : opened?.reference,
+    )
     if (c.board !== next.board) {
       // Keep the exact draft, executable, inputs and history even if this tab
       // cannot write to IndexedDB. Returning opens a copy with power off.
@@ -727,6 +747,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         entry: undefined,
         unsaved,
         walkthrough,
+        reference,
       })
     }
     reset()
@@ -812,6 +833,15 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     const dest = c.board === 'uno' ? 'c3' : 'uno'
     startExample(lessons.findIndex((l) => matchesLesson(l, 'button', dest)))
   }
+  function boardDialog() {
+    setCarry(true)
+    P('migration')
+  }
+  function returnBoard() {
+    if (!previousBoard) return migrate()
+    const { project, program, timeline } = previousBoard
+    load(project.key, project.lesson, timeline.current, program, previousBoard)
+  }
   function editSource(text: string) {
     if (started.current) {
       Record(capture)
@@ -858,6 +888,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   }
   const capture = f.cycle ? recording(f, origin.current) : record
   const title = name.trim() || examples[key]
+  const measuredUno = useMemo(
+    () =>
+      key === 'button' && !stale && !f.error
+        ? unoReference(c, t, steps, title, `${executable(program)} · ${program.hash.slice(0, 12)}`)
+        : undefined,
+    [c, t, steps, title, program, stale, f.error, key],
+  )
   function snapshot(): Work {
     const saved = capture ? replayStart(timeline, capture.initial) : withSettings(timeline, f.inputs)
     return {
@@ -1002,7 +1039,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         ) ||
         (e.code === 'Space' &&
           (e.target as Element)?.closest(
-            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab',
+            '[role=switch],.rotor,.encoderPad,.turnPad,.diagnostics,.guide .fault,.checkCircuit,.contactInstrument button,.climateInstrument button,.reviewChanges,.partValue,summary,.continuity,.testOhms,.allParts,.moreTools,.buildStep,.buildTab,.compareBoards,.quickCompare,.boardComparison button',
           ))
       )
         return
@@ -1045,6 +1082,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     'Orbit'
   const lesson = lessons[num]
   const onLesson = matchesLesson(lesson, key, c.board)
+  const comparing = onLesson && lesson.board === 'c3' && key === 'button'
+  const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
   const checkingContacts = key === 'bounce' || key === 'debounce'
   const checkCircuit =
@@ -1518,6 +1557,26 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          compare={canCompare ? boardDialog : undefined}
+          comparison={
+            comparing
+              ? {
+                  reference,
+                  sketch: program.image,
+                  stale,
+                  returnName: previousBoard?.project.name,
+                  back: returnBoard,
+                  log: (text) => {
+                    const temporary = appendReading(num, text)
+                    Message(
+                      temporary
+                        ? 'Temporary notes · download from Notebook before reloading.'
+                        : 'Comparison added to Lab 16 notes.',
+                    )
+                  },
+                }
+              : undefined
+          }
           close={() => Right(false)}
           rotate={(p) => adjust(p, 0, 0, 1)}
           step={(id) => {
@@ -1543,11 +1602,31 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           )
         }
         quickHold={
-          firstGuide &&
+          (firstGuide || (comparing && level === 'Guided')) &&
           !right &&
           view === 'Bench' &&
           (!compactPlan || (powered && tab !== buildTab)) &&
-          buttons[0] && <Hold id={buttons[0].id} press={press} running={running} f={f} lamp={c} />
+          buttons[0] && (
+            <>
+              <Hold id={buttons[0].id} press={press} running={running} f={f} lamp={c} />
+              {!compactPlan && (
+                <button
+                  className="quickCompare"
+                  aria-label="Compare boards"
+                  title="Compare boards"
+                  onClick={() => {
+                    if (!comparing) return boardDialog()
+                    Side(false)
+                    Inspect(false)
+                    Right(true)
+                  }}
+                >
+                  <ArrowLeftRight />
+                  <span>Compare</span>
+                </button>
+              )}
+            </>
+          )
         }
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         starting={starting}
@@ -1622,7 +1701,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             'board',
             <>
               {(['uno', 'c3'] as const).map((board) => (
-                <button key={board} onClick={() => (board === c.board ? close() : P('migration'))}>
+                <button key={board} onClick={() => (board === c.board ? close() : boardDialog())}>
                   {profiles[board].name}
                   {board === 'c3' ? ' · Teaching' : ''}
                   {board === c.board && <Check />}
@@ -1906,20 +1985,14 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       {popup === 'migration' && (
         <Modal title="Change board" close={close}>
-          <div className="modalBody">
+          <div className="modalBody boardChange">
             {previousBoard && previousBoard.project.circuit.board !== c.board && (
-              <button
-                className="action returnBoard"
-                onClick={() => {
-                  const { project, program, timeline } = previousBoard
-                  load(project.key, project.lesson, timeline.current, program, previousBoard)
-                }}
-              >
+              <button className="action returnBoard" onClick={returnBoard}>
                 Return to {profiles[previousBoard.project.circuit.board].name} ·{' '}
                 {previousBoard.project.name}
               </button>
             )}
-            <p>Open a fresh Button & LED circuit with this mapping:</p>
+            <p>Start a fresh Button & LED circuit with these pins:</p>
             <div className="kv">
               Uno R3 · 5 V<strong>ESP32-C3 · 3.3 V</strong>
             </div>
@@ -1929,13 +2002,41 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <div className="kv">
               D8 / PB0 · lamp<strong>IO4 / MTMS</strong>
             </div>
+            {c.board === 'uno' && (
+              <div className="referenceChoice">
+                {measuredUno && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={carry}
+                      onChange={(e) => setCarry(e.target.checked)}
+                    />
+                    <span>
+                      Use my Uno press · {measuredUno.ohms} Ω ·{' '}
+                      <b>{(measuredUno.light.amps * 1000).toFixed(3)} mA</b>
+                    </span>
+                  </label>
+                )}
+                <p>
+                  {measuredUno && carry
+                    ? measuredUno.earlier
+                      ? 'Lab 16 will use the earlier press that lit the LED.'
+                      : 'Lab 16 will show this reading beside your C3 press.'
+                    : 'Lab 16 will use an Uno example: 1 kΩ, 2 V LED, 2.899 mA.'}{' '}
+                  The C3 starts with its own wiring and a 1 kΩ resistor.
+                </p>
+              </div>
+            )}
+            <details>
+              <summary>C3 teaching interpreter · model limits</summary>
+              <p>
+                JTAG is assumed inactive. No native GPIO, radios, boot straps or addressable RGB control.
+                Uno HEX files cannot run on the C3.
+              </p>
+            </details>
             <p>
-              The C3 uses a teaching interpreter with JTAG assumed inactive. No native GPIO, radios, boot
-              straps or addressable RGB control. Uno HEX files cannot run on this target.
-            </p>
-            <p>
-              Your current wiring, sketch and edit history stay available in this tab. Select this board
-              again to return with power off.
+              This tab keeps your wiring, sketch and history. Select this board again to return with
+              power off.
             </p>
             <button className="run" onClick={migrate}>
               Load {c.board === 'uno' ? 'C3 teaching model' : 'Uno firmware'}

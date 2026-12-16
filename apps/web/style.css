@@ -340,6 +340,66 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
 .lampBar .lampHold{height:36px;padding:2px 8px;font-size:12px}
 .lampBar .lampHold strong{font-size:12px;line-height:1.1}
 .lampBar .lampHold svg{display:none}
+.lampBar:has(.quickCompare){display:flex;gap:6px;flex-basis:295px;min-width:243px}
+.quickCompare,.compareBoards{font-size:12px;color:#b9ddd9;border:1px solid #405455;background:#222f32}
+.quickCompare{flex-shrink:0}
+.quickCompare svg{display:none}
+.compareBoards{width:100%;height:36px;margin:8px 0 1px;padding:0 11px}
+.compareBoards>span{margin-left:auto;color:#b7c5c8;font:500 11px var(--mono)}
+.pressEvidence+.compareBoards{margin-top:0}
+.referenceChoice{background:#192528;border:1px solid #395151;border-radius:8px;padding:12px}
+.modalBody .referenceChoice label{color:var(--mint);margin:0 0 8px;font-weight:600;cursor:pointer}
+.referenceChoice input{margin:0}
+.referenceChoice p{color:#c8d3d3}
+.referenceChoice b{white-space:nowrap;font-weight:inherit}
+.boardChange summary{color:#bddcdc;font-size:13px}
+.boardChange .kv{margin-bottom:5px}
+.boardChange .kv:has(+.referenceChoice),.boardChange .kv:has(+details){margin-bottom:14px}
+.boardChange .run{margin-bottom:0}
+.boardChange details p{margin-top:8px}
+.boardComparison{margin-top:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere}
+.pairedLamps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #3b4c50;border-radius:8px;background:#172023}
+.pairedLamps>div{display:grid;justify-items:center;align-content:start;font-size:11.5px;line-height:1.45;text-align:center;color:#cad5d5;padding:9px 4px}
+.pairedLamps>div+div{border-left:1px solid #3b4c50}
+.pairedLamps b{font-size:13px;color:#eff7f6}
+.pairedLamps small{color:var(--gold);margin-top:7px;font-weight:550}
+.pairedLamps strong{color:#fcdfb0;font:500 14px/1.5 var(--mono)}
+.pairedLamps>div+div small,.pairedLamps>div+div strong{color:var(--mint)}
+.boardComparison p{font-size:12px;line-height:1.5;color:#c6d1d3}
+.boardComparison p b{color:var(--mint)}
+.boardComparison p.changedLoad{color:#ffd291;margin-top:4px}
+.boardComparison details{padding:9px 10px;background:#252f32;border-radius:6px}
+.boardComparison summary{color:#dbe7e8;cursor:pointer;font-size:12px;font-weight:600}
+.boardComparison details p{margin-top:7px}
+.boardComparison code{font:500 12px/1.45 var(--mono);color:#ffd291;display:block;margin-top:5px}
+.compareActions>.action{color:var(--mint);background:#233833;border-color:#386055}
+.compareActions p{margin-block:10px 5px}
+.compareActions>div{display:flex;flex-wrap:wrap;gap:5px}
+.compareActions>div button{flex:1;font-size:12px;min-height:36px;background:#293236;color:#e0e9ea;border:1px solid #3a4649}
+.compareActions>div button[aria-pressed=true]{opacity:1;color:var(--gold);border-color:#876942;background:#372e21}
+.boardComparison .returnBoard{margin-top:4px}
+.contrast .boardComparison p,.contrast .pairedLamps span,.contrast .boardComparison summary{font-size:14px}
+@media(max-height:479px) and (max-width:560px){
+  .lampBar:has(.quickCompare){flex-basis:192px;min-width:0}
+  .quickCompare{width:34px;padding-inline:0}
+  .quickCompare svg{display:block}
+  .quickCompare span{display:none}
+}
+@media(max-width:370px) and (min-height:480px){
+  .lampBar:has(.quickCompare) .lampHold{padding-inline:9px}
+  .lampBar:has(.quickCompare) .lampHold svg{display:none}
+}
+@media(min-width:561px) and (max-width:640px){
+  .trayNav:has(.quickCompare){
+    gap:4px;padding-inline:6px;
+    .lampBar{flex-basis:252px}
+    .trayTabs{gap:2px}
+    .trayTabs button{padding-inline:7px}
+  }
+}
+@media(min-width:761px) and (max-width:850px){
+  .trayNav:has(.quickCompare) .trayTabs button:nth-child(2) span{display:none}
+}
 .trayTabs .moreTools{color:#c4d0d1;min-width:44px;justify-content:center}
 @media(max-height:820px){
   .lampIntro .paper .lampPath{max-height:77px}
@@ -347,7 +407,7 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
   .lampIntro .stepsLabel{margin:11px 0 8px}
   .lampIntro .paper+.hold{margin-top:9px}
 }
-@media(max-width:760px) and (min-height:601px){
+@media(max-width:760px) and (min-height:601px),(max-width:560px) and (min-height:480px){
   .trayNav:has(.lampBar){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:48px 40px;height:89px;gap:0 4px;padding-inline:8px}
   .trayNav:has(.lampBar) .trayTabs{height:40px}
   .lampBar{grid-column:1/-1;padding:5px 0 2px;display:flex;justify-content:center}
@@ -355,7 +415,8 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
   .lampBar .lampHold svg{display:block}
   .lampBar .lampHold strong{display:flex;align-items:baseline;gap:6px;font-size:13px}
   .lampBar .lampHold small{font-size:12px}
-  main:has(.lampBar):not(.expanded):not(.collapsed){--b:263px}
+  @media(min-height:601px){main:has(.lampBar):not(.expanded):not(.collapsed){--b:263px}}
+  @media(max-height:600px){main:has(.lampBar):not(.expanded){--b:90px}}
   main:has(.lampBar).collapsed{--b:90px}
 }
 @media(max-width:760px) and (min-height:670px){
@@ -1401,6 +1462,12 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 }
 @media(max-height:600px){
   main{--b:42px}
+  dialog:has(.boardChange) .dialogTitle{height:44px;padding-inline:14px}
+  .modalBody.boardChange{padding:11px 14px}
+  .boardChange p{font-size:12px;line-height:1.45}
+  .boardChange .kv{margin-bottom:0}
+  .boardChange>p:first-child{margin-bottom:3px}
+  .boardChange .referenceChoice{padding:9px 10px}
   main:not(.expanded) .trayBody:not(:has(>.buildStep)){visibility:hidden}
   main:not(.expanded):has(.trayBody>.buildStep){--b:242px}
   @media(min-width:561px){
@@ -1418,10 +1485,46 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
     .trayBody>.buildStep{padding:9px 12px;gap:6px}
     .trayBody>.buildStep>div{gap:6px}
     .trayBody>.buildStep p{line-height:1.35}
+  }
+  @media(max-width:560px) and (max-height:479px){
     .lampBar{flex:0 0 152px;min-width:0}
     .lampBar .lampHold{font-size:11px;gap:4px;padding-inline:6px}
     .lampBar .lampHold strong{font-size:11px}
     .lampBar .lampHold span span{display:none}
+  }
+}
+@media(max-height:770px) and (min-width:1000px){
+  .lampIntro:has(.pressEvidence,.boardComparison) .paper .lampPath{max-height:61px;margin-top:4px}
+  .lampIntro .pressEvidence{padding:8px;gap:3px}
+}
+@media(min-width:561px) and (max-width:999px) and (max-height:530px){
+  /* Put the contact next to the two readings on a landscape phone. */
+  .guide:has(.boardComparison){width:min(510px,90vw);top:56px;bottom:29px}
+  .guideBody:has(.boardComparison){
+    padding:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+    grid-template-rows:repeat(5,max-content) 1fr;gap:0 11px;align-items:start;
+    &>*{grid-column:1}
+    .paper,.paper:hover:not(:disabled){padding:8px 11px 6px}
+    .paper h2{font-size:15px;margin-top:5px}
+    .paper .lampPath{max-height:58px;margin-block:4px}
+    .lampHold{height:39px;font-size:12px;padding-inline:9px}
+    .lampHold strong{font-size:12px}
+    .lampHold svg{display:none}
+    .boardComparison{grid-row:1/7;grid-column:2;margin:0}
+    .pairedLamps>div{padding-block:6px}
+    .hintLinks{flex-wrap:wrap}
+  }
+  dialog:has(.boardChange){width:min(700px,96vw)}
+  .modalBody.boardChange{
+    display:grid;grid-template-columns:1fr 1.05fr;column-gap:18px;align-items:start;
+    &>*{grid-column:1}
+    .referenceChoice{grid-column:2;grid-row:1/5}
+    .run{grid-column:2;grid-row:5}
+    details{grid-column:1/-1;grid-row:6;margin:0}
+    .returnBoard{grid-row:1;grid-column:1/-1}
+    &:has(.returnBoard) .referenceChoice{grid-row:2/6}
+    &:has(.returnBoard) .run{grid-row:6}
+    &:has(.returnBoard) details{grid-row:7}
   }
 }
 @media(min-width:561px) and (max-height:375px){

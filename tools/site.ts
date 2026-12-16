@@ -233,11 +233,52 @@ else:
     print("Optional: export serial.csv in the Serial monitor and place it beside this notebook.")`,
   'for lux in (1,10,100): print(lux,5/(1+(lux/10)**-.7),"V")',
   'import math\nfor t in (0,25,50): print(t,5/(1+math.exp(3950*(1/(273.15+t)-1/298.15))),"V")',
-  `# Predictions for the two simulated boards. Include the output and LED slopes.
-for voltage, resistance in [(5, 1000), (3.3, 1000), (3.3, 470)]:
-    ideal = (voltage - 2) / resistance
-    amps = (voltage - 2) / (resistance + 25 + 10)
-    print(f"{voltage} V · {resistance} Ω: ideal {ideal*1000:.3f} mA, model {amps*1000:.3f} mA, loaded pin {voltage - 25*amps:.3f} V")`,
+  `# Lab 16 · Predict the loaded pin voltage. Then compare your own scope exports.
+import json, pathlib
+
+def lamp_current(supply, resistance, knee=2):
+    return max(0, supply - knee) / (resistance + 25 + 10)
+
+for supply, resistance in [(5, 1000), (3.3, 1000), (3.3, 470)]:
+    ideal = (supply - 2) / resistance
+    amps = lamp_current(supply, resistance)
+    print(f"{supply} V · {resistance} Ω: ideal {ideal*1000:.3f} mA, model {amps*1000:.3f} mA, loaded pin {supply - 25*amps:.3f} V")
+
+# Use the starter sockets and a new run for each resistance. A trace contains
+# electrical states, so this looks for a low/high interval, not a switch event.
+def lamp_reading(path, board, sense, drive):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["board"] != board:
+        raise ValueError(f"{path}: expected a {board} trace")
+    for row in reversed(data["signals"]):
+        bits, v = row["bits"], row["values"]
+        if bits.get(sense) != 0 or bits.get(drive) != 1:
+            continue
+        amps = v.get("LED1")
+        if amps is None or any(v.get(pin) is None for pin in ("b6", "b12", "d12", "d14")):
+            print(path, "· check the starter sockets and LED return")
+            return
+        print(f"{path} · {drive} {v[drive]:.6f} V, LED1 {amps*1000:.6f} mA")
+        if amps > 1e-9:
+            ohms = (v["b6"] - v["b12"]) / amps
+            knee = v["d12"] - v["d14"] - 10*amps
+            print(f"  Inferred series resistance {ohms:.3f} Ω, LED knee {knee:.6f} V")
+        return amps
+    print(path, "· no retained low-input/high-output state")
+
+readings = {}
+for name in ("uno-lamp", "c3-lamp", "c3-470"):
+    path = pathlib.Path(name + ".json")
+    pins = ("uno", "D2", "D8") if name == "uno-lamp" else ("c3", "IO5", "IO4")
+    if path.exists():
+        readings[name] = lamp_reading(path, *pins)
+if readings.get("uno-lamp") is not None:
+    for name in ("c3-lamp", "c3-470"):
+        if readings.get(name) is not None:
+            difference = readings[name] - readings["uno-lamp"]
+            print(f"{name} − Uno: {1000*difference:+.3f} mA")
+else:
+    print("Optional: put uno-lamp.json, c3-lamp.json and c3-470.json beside this notebook.")`,
   `# One resistor per die, common cathode. Driver 25 Ω, diode slope 10 Ω.
 for switches in range(8):
     currents = [1000*(5-knee)/1035 if switches & (1<<i) else 0

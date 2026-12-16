@@ -1,5 +1,5 @@
 import type { Frame } from '../runtime/frame'
-import { profiles, type Circuit } from '../topology'
+import { profiles, type Circuit, type Topology } from '../topology'
 
 type Response = {
   tick: number
@@ -23,6 +23,59 @@ export function restartSteps(previous: ButtonSteps, events = 0): ButtonSteps {
 export function buttonLamp(c: Circuit) {
   const lamps = c.parts.filter((p) => p.kind === 'led')
   return lamps.length === 1 ? lamps[0] : lamps.find((p) => p.id === 'LED1')
+}
+
+// The diagram and board comparison describe two specific branches. Match
+// their electrical connections (including equivalent sockets), not part IDs.
+export function lampPath(c: Circuit, t: Topology) {
+  if (c.parts.length !== 3 || c.wires.length !== 4) return
+  const sw = c.parts.find((p) => p.kind === 'button')
+  const led = c.parts.find((p) => p.kind === 'led')
+  const resistor = c.parts.find((p) => p.kind === 'resistor')
+  if (!sw || !led || !resistor) return
+  const { input, output } = profiles[c.board]
+  const same = (a: string, b: string) => t.net(a) === t.net(b)
+  if (
+    new Set([output, input, 'GND', led.pins[0]].map(t.net)).size === 4 &&
+    [0, 2].some((i) => same(sw.pins[i], input) && same(sw.pins[2 - i], 'GND')) &&
+    [0, 1].some((i) => same(resistor.pins[i], output) && same(resistor.pins[1 - i], led.pins[0])) &&
+    same(led.pins[1], 'GND')
+  )
+    return { sw, led, resistor }
+}
+
+export type LampReference = {
+  circuit: Circuit
+  ohms: number
+  knee: number
+  light: Response
+  earlier: boolean
+  name: string
+  program: string
+}
+
+// A measured reference is an immutable on-state from this revision. Never
+// infer it from a high output, the current power state or a completed check.
+export function unoReference(
+  circuit: Circuit,
+  topology: Topology,
+  steps: ButtonSteps,
+  name: string,
+  program: string,
+): LampReference | undefined {
+  const { light } = steps
+  if (circuit.board !== 'uno' || !light) return
+  const path = lampPath(circuit, topology)
+  if (!path || path.led.id !== light.id) return
+  return {
+    circuit,
+    ohms: path.resistor.value,
+    knee: path.led.value,
+    light,
+    earlier: light !== steps.press?.response,
+    name,
+    program,
+  }
 }
 
 // Observe the switch that the guide actually operates, not every part whose

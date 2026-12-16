@@ -28,13 +28,13 @@ export const BenchThumb = memo(function BenchThumb({ preview }: { preview: Previ
       <path d="M6 -23h80M6 23h80" stroke="#c16a59" strokeWidth="2" />
       <path d="M6 0h80" stroke="#9fa9a8" strokeWidth="4" />
       <path d="M9 -11h75M9 11h75" stroke="#aeb3ac" strokeWidth="12" strokeDasharray="2 3" />
-      {wires.map((wire) => (
+      {wires.map(({ id, pins, colour }) => (
         <polyline
-          key={wire.id}
-          points={route(wire, { holes })
+          key={id}
+          points={route({ id, pins, colour }, { holes })
             .map(([x, y]) => `${x},${y}`)
             .join(' ')}
-          stroke={wire.colour}
+          stroke={colour}
           strokeWidth="3.6"
           fill="none"
           strokeLinejoin="round"

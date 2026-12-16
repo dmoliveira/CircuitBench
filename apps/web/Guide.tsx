@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import {
+  ArrowLeftRight,
   BookOpen,
   Check,
   ChevronRight,
@@ -25,6 +26,8 @@ import { PartValue } from './PartValue'
 import { ClipDiagram, Continuity, type ContinuityTools } from './Continuity'
 import { Hold, type PressButton } from './Hold'
 import { LampPath } from './LampPath'
+import { panel } from './panel'
+import type { Comparison } from './BoardComparison'
 import { BuildInstruction, BuildLink } from './FirstBuild'
 import type { BuildPlan, BuildStep } from '../../packages/lessons/firstBuild'
 import { ranges, setting } from './LiveControl'
@@ -38,6 +41,7 @@ import { EncoderPad, swapPhases, type EncoderControls } from './Encoder'
 import { workMs, workSetting } from '../../packages/instruments/interrupts'
 import { findingKey, groupFindings, type Finding } from '../../packages/instruments/diagnostics'
 
+const BoardComparison = panel('board comparison', () => import('./BoardComparison'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
   c: Circuit
@@ -71,6 +75,8 @@ type Props = {
   changeLab: () => void
   trial?: LampTrial
   checkCircuit?: () => void
+  compare?: () => void
+  comparison?: Comparison
   continuity?: ContinuityTools
   investigate: (key: string) => void
 }
@@ -158,7 +164,7 @@ export default function Guide(props: Props) {
       {inspect ? (
         <Inspector {...props} />
       ) : (
-        <div className={'guideBody' + (props.firstGuide ? ' lampIntro' : '')}>
+        <div className={'guideBody' + (props.firstGuide || props.comparison ? ' lampIntro' : '')}>
           <button className="paper" onClick={open} title="Open lesson in notebook">
             <div className="paperMeta">
               LAB {String(num + 1).padStart(2, '0')} <i /> {l.level}
@@ -166,7 +172,7 @@ export default function Guide(props: Props) {
             <h2>{l.question}</h2>
             {props.continuity ? (
               <ClipDiagram active={props.continuity.active} />
-            ) : props.firstGuide ? (
+            ) : props.firstGuide || props.comparison ? (
               <LampPath c={c} t={props.t} f={f} />
             ) : (
               <div className="doodle">
@@ -300,13 +306,13 @@ export default function Guide(props: Props) {
               <strong>{mix(lamp, f.reading).name}</strong>
             </button>
           )}
-          {first && button && !trial && (!building || props.powered) && (
+          {(first || props.comparison) && button && !trial && (!building || props.powered) && (
             <Hold
               id={button.id}
               press={press}
               running={running}
               f={f}
-              lamp={props.firstGuide ? c : undefined}
+              lamp={props.firstGuide || props.comparison ? c : undefined}
             />
           )}
           {first && (attempt || (earlier && !light)) && (
@@ -345,13 +351,34 @@ export default function Guide(props: Props) {
               )}
             </div>
           )}
+          {props.compare && !building && (
+            <button
+              className="compareBoards"
+              aria-label="Compare boards"
+              aria-description="Uno 5 V to ESP32-C3 3.3 V"
+              onClick={props.compare}
+            >
+              <ArrowLeftRight /> Compare boards <span>5 → 3.3 V</span>
+            </button>
+          )}
+          {props.comparison && (
+            <BoardComparison
+              {...props.comparison}
+              c={c}
+              t={props.t}
+              steps={props.steps}
+              error={!!f.error}
+              edit={props.edit}
+            />
+          )}
           {!props.firstGuide && check}
-          {!props.continuity && (!building || props.powered) && (
+          {!props.comparison && !props.continuity && (!building || props.powered) && (
             <div className="stepsLabel">
               {first ? 'Steps observed' : 'Lab steps'} {first && <span>{progress} / 3</span>}
             </div>
           )}
-          {!props.continuity &&
+          {!props.comparison &&
+            !props.continuity &&
             !building &&
             steps.map(([title, sub], i) => (
               <div
@@ -365,7 +392,9 @@ export default function Guide(props: Props) {
                 </div>
               </div>
             ))}
-          {!first && button && !trial && <Hold id={button.id} press={press} running={running} f={f} />}
+          {!first && !props.comparison && button && !trial && (
+            <Hold id={button.id} press={press} running={running} f={f} />
+          )}
           {fault && <Warning item={fault} open={props.investigate} />}
           {props.firstGuide && (!building || (button && lamp)) && check}
           {props.firstGuide && !props.plan && <BuildLink />}
