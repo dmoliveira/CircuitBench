@@ -50,6 +50,34 @@ test('a delayed renderer picks up current edits; changing graphics preserves the
   await expect(page.getByTitle('Redo')).toHaveText('1')
 })
 
+test('a restored context repaints a paused bench without a camera move', async ({ page }) => {
+  await page.goto('./?lab=1')
+  const bench = page.getByTestId('bench')
+  await expect(bench).toHaveAttribute('data-graphics', '3d')
+  const canvas = bench.locator('canvas')
+  const extension = await canvas.evaluateHandle((el: HTMLCanvasElement) =>
+    el.getContext('webgl2')!.getExtension('WEBGL_lose_context'),
+  )
+  await extension.evaluate((gl) => gl!.loseContext())
+  await expect(bench).toHaveAttribute('data-graphics', 'lost')
+  await page.getByTitle('Step 1 ms').click()
+  await expect(page.locator('.power')).toHaveText('Paused')
+  const before = await trace(page)
+  await extension.evaluate((gl) => gl!.restoreContext())
+  await expect(bench).toHaveAttribute('data-graphics', '3d')
+  // Check the drawn board surfaces, not just the visibility of the canvas.
+  const alpha = await canvas.evaluate((el: HTMLCanvasElement) => {
+    const gl = el.getContext('webgl2')!
+    const pixel = new Uint8Array(4)
+    return [0.25, 0.75].map((x) => {
+      gl.readPixels(el.width * x, el.height / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return pixel[3]
+    })
+  })
+  expect(alpha).toEqual([255, 255])
+  expect(await trace(page)).toEqual(before)
+})
+
 test('the saved 2D view opens another lesson without requesting WebGL or allocating a context', async ({
   page,
 }) => {

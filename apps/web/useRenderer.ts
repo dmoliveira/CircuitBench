@@ -57,15 +57,11 @@ export function useRenderer(flat: boolean, scene: Scene) {
       setStatus('lost')
     }
     function restored() {
-      // Three.js rebuilds its GL state in its own context-restored listener.
-      queueMicrotask(() => {
-        if (!active || !renderer.current) return
-        renderer.current.render()
-        setStatus('3d')
-      })
+      if (!renderer.current) return
+      renderer.current.render()
+      setStatus('3d')
     }
     el.addEventListener('webglcontextlost', lost)
-    el.addEventListener('webglcontextrestored', restored)
     async function open(target: HTMLCanvasElement) {
       setStatus('loading')
       try {
@@ -79,6 +75,9 @@ export function useRenderer(flat: boolean, scene: Scene) {
         if (!active) return
         const gpu = new BenchRenderer(target, latest.current.c)
         renderer.current = gpu
+        // Register after Three.js. Even a microtask queued by an earlier
+        // listener can run before Three.js has rebuilt its drawing state.
+        target.addEventListener('webglcontextrestored', restored)
         paint(gpu, latest.current)
         setStatus(gl.isContextLost() ? 'lost' : '3d')
       } catch {
