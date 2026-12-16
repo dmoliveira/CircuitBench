@@ -31,7 +31,7 @@ import type { ButtonSteps } from '../../packages/lessons/button'
 import PartArt from './PartArt'
 import { ranges, setting } from './LiveControl'
 import { SwitchPad, latched, type Contact } from './Switches'
-import { branches, current, mix, voltage } from './branches'
+import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
 import { Palette } from './Palette'
 import { isDigit } from '../../packages/topology/digit'
 import { displayReading } from '../../packages/electrical/display'
@@ -71,11 +71,12 @@ type Props = {
   investigate: (key: string) => void
 }
 function Warning({ item, open }: { item: Finding; open: Props['investigate'] }) {
+  const analogue = item.code === 'INDETERMINATE' && /^A[0-5]$/.test(item.pins[0])
   return (
-    <button className="fault" onClick={() => open(findingKey(item))}>
-      {item.message}
+    <button className={analogue ? 'analogueInfo' : 'fault'} onClick={() => open(findingKey(item))}>
+      {analogue ? `${item.pins[0]} · Valid analogue reading` : item.message}
       <span>
-        See evidence <ChevronRight />
+        {analogue ? 'Why is the digital bit unknown?' : 'See evidence'} <ChevronRight />
       </span>
     </button>
   )
@@ -708,13 +709,30 @@ function Inspector({
             Voltage<strong>{!f.cycle ? 'Off' : u(id) == null ? 'Floating' : voltage(u(id))}</strong>
           </div>
           <div className="kv">
-            Logic<strong>{r.logic[id] ?? '—'}</strong>
+            Logic
+            <strong>
+              {!f.cycle ? 'Power off' : r.logic[id] == null ? '—' : levelLabel(r.logic[id])}
+            </strong>
           </div>
           {f.drive[id] != null && (
             <>
               <div className="kv">
-                Driver<strong>{f.drive[id]}</strong>
+                Driver<strong>{driverLabel(f.drive[id])}</strong>
               </div>
+              {f.drive[id] === 'Z' && (
+                <p>
+                  The pin listens without driving the wire.{' '}
+                  {u(id) == null
+                    ? 'Nothing sets a voltage here, so it floats.'
+                    : 'The connected circuit sets the voltage.'}
+                </p>
+              )}
+              {r.logic[id] === 'X' && (
+                <p>
+                  The voltage does not give a reliable digital 0 or 1. The simulator keeps the last known
+                  bit, initially 0.
+                </p>
+              )}
               <div className="kv">
                 Sample policy bit<strong>{f.samples[id] ?? 0}</strong>
               </div>

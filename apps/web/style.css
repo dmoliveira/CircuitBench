@@ -247,6 +247,9 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 .guide button.fault{display:block;white-space:normal;text-align:left;width:100%;font-weight:500}
 .guide button.fault span{display:flex;align-items:center;margin-top:4px;color:#ffda94;font-weight:650}
 .guide button.fault:hover{background:#59442b}
+.guide .analogueInfo{display:block;text-align:left;width:100%;white-space:normal;background:#223339;color:#cfeaf2;font-size:12px;padding:10px;line-height:1.45}
+.analogueInfo span{display:flex;align-items:center;color:#8dd8ff;gap:3px;margin-top:3px}
+.analogueInfo svg{width:14px;flex-shrink:0}
 .data,.data p{font:500 11px/1.8 var(--mono)}
 .inspector>*,.modalBody>*{margin-bottom:13px}
 .inspector h2,.dialogTitle h2{font-size:18px;font-weight:640;letter-spacing:-.5px}
@@ -367,9 +370,13 @@ kbd{font:500 10px var(--mono);margin-left:auto;padding:3px 6px;background:#1c222
 @container (max-width:320px){
   .measurements,.cursor{font-size:9px;gap:5px}
 }
-.readouts{min-width:190px;width:clamp(195px,17vw,292px);border-left:1px solid var(--line);padding:14px 21px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.readouts{min-width:190px;width:clamp(195px,17vw,292px);border-left:1px solid var(--line);padding:10px clamp(12px,1.3vw,21px);display:flex;flex-direction:column;justify-content:safe center;gap:4px;overflow:auto}
 .readouts .eyebrow{margin-bottom:6px}
-.readouts button{justify-content:flex-start;padding:4px 0;gap:9px;font:500 12px var(--mono)}
+.readouts button,.livePeriod,.liveMissing{display:flex;align-items:center;justify-content:flex-start;padding:4px 0;gap:6px;font:500 12px var(--mono);color:var(--muted)}
+.readouts button>span{display:flex;align-items:center;gap:7px}
+.livePeriod,.liveMissing{padding-left:14px}
+.readouts .liveMissing strong{color:var(--gold)}
+.livePeriod strong{white-space:nowrap}
 .readouts i,.power i{background:var(--mint);width:7px;height:7px}
 .readouts strong{font:500 15px var(--mono);margin-left:auto;color:#e2e8e7}
 .readouts small{color:var(--muted)}
@@ -1018,7 +1025,7 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
   .panelTabs{padding:0 10px;gap:5px}.guideBody{padding:14px}
   .trayTabs{gap:6px}.trayTabs button{font-size:12px}.trayNav{padding:0 10px;gap:7px}
   .parts{padding:0 12px 16px}.dock{gap:1px}.dock button{width:31px}
-  .viewportBase{justify-content:flex-end}.readouts{padding:10px 16px}
+  .viewportBase{justify-content:flex-end}.readouts{padding:10px}
   .viewRow nav button{padding:8px 10px}
 }
 @media(max-height:820px){main{grid-template-rows:56px minmax(0,1fr) var(--b) 29px}.panelTitle,.panelTabs{height:46px}.guideBody{padding:14px}.step{padding-bottom:12px}.stepsLabel{margin:15px 0 11px}.doodle{height:40px}.paper h2{font-size:18px}button.paper{padding:13px 15px 7px}.viewportBase{bottom:12px}.viewRow{top:12px}.scope{padding:10px 16px}.readouts{gap:0}.trayNav{height:41px}.category{padding:14px 0 9px}}
@@ -1071,6 +1078,19 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
   .buildLinks{gap:9px}
   .schematic{padding:10px}.schematic svg{min-width:410px}
   .modalBody{padding:14px}.examples button{font-size:12px}
+}
+@media(max-width:760px) and (min-height:670px){
+  main:has(.liveStrip){--b:260px}
+  main:not(.expanded):has(.liveStrip):has(.differential){--b:305px}
+  main:not(.expanded):has(.liveStrip):has(.intervalStats){--b:335px}
+  .trayBody:has(.liveStrip){flex-direction:column}
+  .trayBody:has(.liveStrip)>.scope{min-height:0}
+  .readouts.liveStrip{display:flex;flex:none;flex-direction:row;width:100%;min-width:0;padding:0 6px;height:45px;gap:0;border-left:0;border-top:1px solid var(--line);background:#161c1f}
+  .liveStrip .eyebrow,.liveStrip .compare{display:none}
+  .liveStrip button,.liveStrip .livePeriod,.liveStrip .liveMissing{flex:1 0 auto;flex-direction:column;justify-content:center;gap:1px;padding:1px 5px;font-size:10.5px}
+  .liveStrip button>span{gap:5px}
+  .liveStrip i{width:5px;height:5px}
+  .liveStrip strong,.contrast .liveStrip strong{margin:0;font-size:12px}
 }
 @media(max-width:464px){
   .boardName{display:none}.boardShort{display:inline}

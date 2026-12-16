@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Binary,
@@ -39,9 +39,6 @@ import {
 import { lineNote, serialNote } from '../../packages/instruments/serial'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { groupFindings, missingAck } from '../../packages/instruments/diagnostics'
-import { potential } from '../../packages/electrical'
-import { isDigit } from '../../packages/topology/digit'
-import { displayReading } from '../../packages/electrical/display'
 import { download } from './firmware'
 import type { MeterProps } from './Meter'
 import { Diagnostics, investigation, type ProbeAction } from './Diagnostics'
@@ -51,8 +48,8 @@ import { useSpi, useI2c, useQuadrature, useInterrupts, useDebounce, useGreenhous
 import type { EnvironmentControls } from './Greenhouse'
 import { markers, type Method } from '../../packages/instruments/interrupts'
 import { readMeter } from './multimeter'
-import { current, mix } from './branches'
-import { Scope, tones, probeName, cursorNote } from './Scope'
+import { LiveReadings } from './LiveReadings'
+import { Scope, tones, cursorNote } from './Scope'
 
 const tabs = [
   ['Oscilloscope', Activity],
@@ -139,26 +136,61 @@ export function Instruments({
   interruptReplays,
   select,
 }: Props) {
-  const profile = profiles[c.board],
-    analogue = c.board === 'uno' && t.used.has('A0')
-  const input = preset?.probes?.[0][0] ?? (analogue ? 'A0' : profile.input),
-    output = preset?.probes?.[1][0] ?? (analogue ? '5V' : profile.output)
-  const [a, A] = useState(input),
-    [b, B] = useState(output),
-    [scale, S] = useState(preset?.msPerDiv ?? 100)
+  const profile = profiles[c.board]
+  const [analogue] = useState(c.board === 'uno' && t.used.has('A0'))
+  const [overrides, setOverrides] = useState<[string, string][]>([])
+  const [scale, S] = useState(preset?.msPerDiv ?? 100)
+  const [defaults] = useState(
+    () =>
+      preset?.probes ?? [
+        [analogue ? 'A0' : !t.used.size ? '5V' : profile.input, 'GND'],
+        [analogue ? '5V' : !t.used.size ? '3V3' : profile.output, 'GND'],
+      ],
+  )
+  // Only suggestions follow components. Setting either terminal explicitly
+  // keeps that pair of sockets fixed through moves, reversals and undo.
+  const { suggested, across } = useMemo(() => {
+    const target = preset?.across
+    if (!target) return { suggested: defaults }
+    const part = c.parts.find((p) => p.id === target.part && p.pins.length === 2)
+    const suggested = defaults.slice()
+    // A missing LED leaves a real resistor to measure. With neither part
+    // present, park the unused lane on a labelled board rail.
+    const remaining = part ?? c.parts.find((p) => p.kind === 'resistor')
+    suggested[target.channel] = remaining?.pins ?? [target.channel === 0 ? '5V' : '3V3', 'GND']
+    if (preset.feed) {
+      const resistor = c.parts.find((p) => p.id === preset.feed && p.kind === 'resistor')
+      const feed = resistor?.pins.find((pin) => !part?.pins.some((p) => t.net(p) === t.net(pin)))
+      if (feed) {
+        const supply = t.headers.find((h) => t.used.has(h.id) && t.net(h.id) === t.net(feed))
+        suggested[0] = [supply?.id ?? feed, 'GND']
+      }
+    }
+    return { suggested, across: remaining && { channel: target.channel, part: remaining.id } }
+  }, [c.parts, t, defaults, preset])
+  const [a, refA] = overrides[0] ?? suggested[0]
+  const [b, refB] = overrides[1] ?? suggested[1]
+  const refs = [refA, refB]
+  function setProbe(i: number, pin: string, reference: string) {
+    const copy = overrides.slice()
+    copy[i] = [pin, reference]
+    setOverrides(copy)
+  }
+  useEffect(() => {
+    if (armed && armed.pin !== b) trigger()
+  }, [armed, b, trigger])
   const [monitor, Monitor] = useState<MonitorState>({ view: 'Text', line: '', ending: '\n' })
   const [adcIndex, chooseAdc] = useState<number>()
   const [edge, Edge] = useState<Trigger['edge']>('rising')
   const [marks, setMarks] = useState<number[]>([]),
     [detail, setDetail] = useState<{ cycle: number; window: Window }>(),
     [saved, V] = useState<Frame>(),
-    [refs, Refs] = useState(preset?.probes?.map((p) => p[1]) ?? ['GND', 'GND']),
     [additional, Additional] = useState(
       () =>
         preset?.logic ??
         t.headers
           .map(({ id }) => id)
-          .filter((s) => /^(D\d|IO\d)/.test(s) && s !== input && s !== output)
+          .filter((s) => /^(D\d|IO\d)/.test(s) && s !== a && s !== b)
           .sort((x, y) => Number(t.used.has(y)) - Number(t.used.has(x)))
           .slice(0, 6),
     )
@@ -191,23 +223,6 @@ export function Instruments({
   const caught = f.triggered?.pin === b && f.triggered.edge === edge
   const withRefs = !digital && (big || refs.some((pin) => pin !== 'GND'))
   const opts = [...new Set([...pins, ...traces, ...refs])].map((k) => <option key={k}>{k}</option>)
-  const volts = (id: string) => potential(f.reading, t, id)
-  const value = ({ pin, reference }: Probe) => {
-    if (!f.cycle) return '—'
-    const v = volts(pin),
-      ref = volts(reference ?? 'GND')
-    return v == null || ref == null ? 'Z' : (v - ref).toFixed(2)
-  }
-  const lamp =
-    c.parts.find((p) => p.kind === 'led' || p.kind === 'rgb' || isDigit(p.kind)) ??
-    c.parts.find((p) => p.kind !== 'dip') ??
-    c.parts[0]
-  const group =
-    lamp?.kind === 'rgb'
-      ? mix(lamp, f.reading)
-      : lamp && isDigit(lamp.kind)
-        ? displayReading(lamp, f.reading)
-        : undefined
   const [logged, setLogged] = useState(0)
   useEffect(() => {
     if (!logged) return
@@ -228,10 +243,10 @@ export function Instruments({
   const matchingHolds = scan && holds && adcMarker(f, scan.heat, holds.scale)
   function markHolds() {
     if (!holds || !matchingHolds) return
-    if (armed && b !== 'A5') trigger()
-    A('A4')
-    B('A5')
-    Refs(['GND', 'GND'])
+    setOverrides([
+      ['A4', 'GND'],
+      ['A5', 'GND'],
+    ])
     const view = windowAt(f.cycle, holds.scale * 160000)
     const offsets = [holds.hold, matchingHolds.hold]
     const interval = cursorWindow(view, offsets, f.trace[0].cycle)
@@ -282,9 +297,10 @@ export function Instruments({
         )
       : undefined
   function connectLogic(required: string[]) {
-    if (armed && b !== required[1]) trigger()
-    A(required[0])
-    B(required[1])
+    setOverrides([
+      [required[0], 'GND'],
+      [required[1], 'GND'],
+    ])
     Additional([...new Set([...required, ...additional, a, b, ...pins])].slice(2, 8))
   }
   function markEdges(pins: string[], ticks: [number, number], scale: number) {
@@ -367,7 +383,11 @@ export function Instruments({
     timing && f.paused && f.serial[byteIndex]
       ? locateEvent(f.trace, f.cycle, f.serial[byteIndex].cycle, scale, preset?.anchored)
       : undefined
-  const noCurrent = tab === 3 && meter.current && (!f.cycle || !paths.some((p) => p.id === meter.branch))
+  const unavailable =
+    tab === 3 &&
+    (meter.current
+      ? !f.cycle || !paths.some((p) => p.id === meter.branch)
+      : !!meter.follow && !paths.some((p) => p.id === meter.follow))
   function log() {
     if (diagnosis?.note) {
       logReading(diagnosis.note)
@@ -460,7 +480,7 @@ export function Instruments({
               }
               onClick={log}
               disabled={
-                noCurrent ||
+                unavailable ||
                 (tab === 1 && !serialReading) ||
                 (adcTab && !sample) ||
                 (encoderTab && !encoder.note) ||
@@ -515,11 +535,8 @@ export function Instruments({
                       value={pin}
                       onChange={(e) => {
                         const next = e.target.value
-                        if (i === 0) A(next)
-                        else if (i === 1) {
-                          if (armed) trigger()
-                          B(next)
-                        } else {
+                        if (i < 2) setProbe(i, next, refs[i])
+                        else {
                           const copy = additional.slice()
                           copy[i - 2] = next
                           Additional(copy)
@@ -534,11 +551,7 @@ export function Instruments({
                         <select
                           aria-label={`Channel ${i + 1} reference`}
                           value={refs[i]}
-                          onChange={(e) => {
-                            const next = refs.slice()
-                            next[i] = e.target.value
-                            Refs(next)
-                          }}
+                          onChange={(e) => setProbe(i, pin, e.target.value)}
                         >
                           {opts}
                         </select>
@@ -597,6 +610,7 @@ export function Instruments({
                       : undefined
                 }
                 supply={profile.logic}
+                periodPin={preset?.period}
                 initialChannel={preset?.channel ?? (analogue ? 0 : 1)}
                 cursors={cursor}
               />
@@ -702,8 +716,7 @@ export function Instruments({
               mark={
                 sample && adcCursor
                   ? (interval) => {
-                      A(sample.pin)
-                      Refs(['GND', refs[1]])
+                      setProbe(0, sample.pin, 'GND')
                       S(adcCursor.scale)
                       setDetail(undefined)
                       setMarks(interval ? [adcCursor.hold, adcCursor.ready] : [adcCursor.hold])
@@ -713,41 +726,15 @@ export function Instruments({
               }
             />
           ) : null}
-          {tab < 5 && !serialDetails && (
-            <div className="readouts">
-              <div className="eyebrow">
-                Live readings {f.gap && <span title="Older events outside display ring">· clipped</span>}
-              </div>
-              {probes.slice(0, 2).map((p, i) => (
-                <button key={i} onClick={() => select(p.pin)}>
-                  <i style={{ background: tones[i] }} />
-                  {probeName(p)}
-                  <strong>
-                    {value(p)} <small>V</small>
-                  </strong>
-                </button>
-              ))}
-              {lamp && (
-                <button onClick={() => select(lamp.id)} title={group && `Total current · ${group.name}`}>
-                  <i />
-                  {lamp.id}
-                  {group && ' ∑'}
-                  <strong>
-                    {f.cycle ? current(group?.sum ?? f.reading.amps[lamp.id]).split(' ')[0] : '—'}{' '}
-                    <small>mA</small>
-                  </strong>
-                </button>
-              )}
-              {(advanced || big) && (
-                <button
-                  className="compare"
-                  disabled={!f.cycle && !saved}
-                  onClick={() => V(saved ? undefined : f)}
-                >
-                  {saved ? 'Clear reference' : 'Pin reference trace'}
-                </button>
-              )}
-            </div>
+          {tab < 5 && !serialDetails && (tab !== 3 || c.parts.length > 0) && (
+            <LiveReadings
+              {...{ c, t, f, probes, window, select, saved }}
+              across={!digital && across && !overrides[across.channel] ? across : undefined}
+              branch={preset?.branch ?? preset?.across?.part}
+              period={preset?.period}
+              compact={(tab === 0 || tab === 3) && !big}
+              compare={advanced || big ? () => V(saved ? undefined : f) : undefined}
+            />
           )}
         </div>
       )}

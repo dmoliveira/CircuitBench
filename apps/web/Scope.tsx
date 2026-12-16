@@ -96,6 +96,7 @@ type Props = {
   zoomed: boolean
   zoom?: () => void
   supply: number
+  periodPin?: string
   saved?: Frame
   initialChannel: number
   cursors: number[]
@@ -110,6 +111,7 @@ export function Scope({
   zoomed,
   zoom,
   supply,
+  periodPin,
   saved,
   initialChannel,
   cursors,
@@ -439,6 +441,19 @@ export function Scope({
                 High <strong>{elapsed(pulse.fall - pulse.rise)}</strong>
               </button>
               {digital && <span>{edges} edges</span>}
+            </>
+          ) : probe.pin === periodPin && probe.reference === 'GND' && range && edges <= 3 ? (
+            <>
+              <strong>
+                {edges} {edges === 1 ? 'edge' : 'edges'}
+              </strong>
+              <span title="A period needs two rising edges with a falling edge between them. A steady level has no measured period.">
+                {recorded < w.span
+                  ? 'Run longer · need two rises'
+                  : !edges && range.low === range.high
+                    ? 'Steady in view · no period'
+                    : 'Widen the timebase · need two rises'}
+              </span>
             </>
           ) : edgeSpan ? (
             <>

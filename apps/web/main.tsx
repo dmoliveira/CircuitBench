@@ -82,7 +82,7 @@ import { Palette } from './Palette'
 import { setting } from './LiveControl'
 import { Instruments } from './Instruments'
 import type { ProbeAction } from './Diagnostics'
-import { initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
+import { followPart, initialMeter, meterPaths, meterTerminals, type Tip } from './multimeter'
 import { appendReading } from './notes'
 import { download, firmware, sha, type Program as Sketch } from './firmware'
 import { archiveLimit, pack, unpack, validateProject } from '../../packages/schema/project'
@@ -516,6 +516,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     // experiment, discharge its capacitors or invalidate replay.
     if (next.parts !== c.parts || next.wires !== c.wires) {
       setTrial(undefined)
+      setMeter((m) => followPart(next, m))
       clearHolds()
       updateSteps((previous) => restartSteps(previous))
       origin.current = undefined
@@ -613,7 +614,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       return seat(p, target.pins)
     }
     if (tool === 'probe') {
-      setMeter({ ...meter, current: false, [tip]: s })
+      setMeter({ ...meter, follow: undefined, current: false, [tip]: s })
       setTip(tip === 'positive' ? 'negative' : 'positive')
       Tab(3)
       return true

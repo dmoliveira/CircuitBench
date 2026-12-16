@@ -11,12 +11,22 @@ export type MeterState = {
   branch: string
   current: boolean
   flipped: boolean
+  follow?: string
+}
+// A lesson probe can follow a part as it moves. Once the learner picks a
+// socket, the probes belong to the sockets, even if the part is lifted.
+export function followPart(c: Circuit, m: MeterState): MeterState {
+  if (!m.follow) return m
+  const part = c.parts.find((p) => p.id === m.follow && p.pins.length === 2)
+  if (!part || (part.pins[0] === m.positive && part.pins[1] === m.negative)) return m
+  return { ...m, positive: part.pins[0], negative: part.pins[1] }
 }
 export function initialMeter(c: Circuit, preset?: Lesson['meter']): MeterState {
   const input = c.wires.some((w) => w.pins.includes('A0')) ? 'A0' : profiles[c.board].input
-  return {
+  return followPart(c, {
     positive: c.board === 'uno' && preset ? preset.pins[0] : input,
     negative: c.board === 'uno' && preset ? preset.pins[1] : 'GND',
+    follow: preset?.follow ? preset.branch : undefined,
     branch:
       preset?.branch ??
       c.parts.find((p) => p.kind === 'resistor')?.id ??
@@ -24,7 +34,7 @@ export function initialMeter(c: Circuit, preset?: Lesson['meter']): MeterState {
       `I:${profiles[c.board].output}`,
     current: false,
     flipped: false,
-  }
+  })
 }
 
 export function meterPaths(c: Circuit, t: Topology) {
@@ -50,7 +60,8 @@ export function meterPaths(c: Circuit, t: Topology) {
 }
 
 export function meterTerminals(m: MeterState, paths: ReturnType<typeof meterPaths>) {
-  if (!m.current) return [m.positive, m.negative]
+  if (!m.current)
+    return m.follow && !paths.some((p) => p.id === m.follow) ? [] : [m.positive, m.negative]
   const path = paths.find((p) => p.id === m.branch)
   if (!path) return []
   return m.flipped ? [path.to, path.from] : [path.from, path.to]
@@ -100,6 +111,12 @@ export function readMeter(
       branch,
     }
   }
+  if (!from)
+    return {
+      display: 'Removed',
+      mode: f.cycle ? 'DC voltage' : 'Resistance',
+      detail: `${m.follow} · Choose a probe`,
+    }
   if (f.cycle) {
     const a = potential(f.reading, t, from),
       b = potential(f.reading, t, to)

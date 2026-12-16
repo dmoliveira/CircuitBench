@@ -39,7 +39,9 @@ export default function Meter({
   const sockets = useMemo(() => Object.keys(t.holes).map((id) => <option key={id}>{id}</option>), [t])
   const swap = () =>
     change(
-      m.current ? { ...m, flipped: !m.flipped } : { ...m, positive: m.negative, negative: m.positive },
+      m.current
+        ? { ...m, flipped: !m.flipped }
+        : { ...m, follow: undefined, positive: m.negative, negative: m.positive },
     )
   const swapButton = (
     <button
@@ -65,7 +67,7 @@ export default function Meter({
         <select
           value={m[which]}
           aria-label={plus ? 'Positive probe' : 'Negative probe'}
-          onChange={(e) => change({ ...m, [which]: e.target.value })}
+          onChange={(e) => change({ ...m, follow: undefined, [which]: e.target.value })}
         >
           {sockets}
         </select>

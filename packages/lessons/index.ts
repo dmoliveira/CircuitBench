@@ -26,9 +26,13 @@ export type Lesson = {
   interrupts?: boolean
   contacts?: boolean
   classroom?: Classroom
-  meter?: { pins: [string, string]; branch?: string }
+  meter?: { pins: [string, string]; branch?: string; follow?: boolean }
   scope?: {
     probes?: [[string, string], [string, string]]
+    across?: { channel: 0 | 1; part: string }
+    feed?: string
+    branch?: string
+    period?: string
     logic?: string[]
     msPerDiv?: number
     anchored?: boolean
@@ -59,10 +63,18 @@ export const lessons: Lesson[] = [
   {
     key: 'first',
     name: 'First light',
-    meter: { pins: ['d12', 'd14'], branch: 'LED1' },
+    meter: { pins: ['d12', 'd14'], branch: 'LED1', follow: true },
+    scope: {
+      probes: [
+        ['5V', 'GND'],
+        ['d12', 'd14'],
+      ],
+      across: { channel: 1, part: 'LED1' },
+      feed: 'R1',
+    },
     level: 'Beginner',
     question: 'Which way does current flow?',
-    test: 'Run. The meter reads across LED1. Swap the probes and check the sign. Choose Branch current and compare LED1 with R1.',
+    test: 'Run. Compare the supply with LED1 ΔV (anode minus cathode). Swap the meter probes and check the sign. Choose Branch current and compare LED1 with R1.',
     why: 'The model needs a forward voltage above 2 V. With 1 kΩ and a 10 Ω diode slope, I = (5 − 2) / 1010 A.',
     change:
       'Reverse LED1 and repeat. Then restore it and try a 2 kΩ resistor. Predict the ratio before measuring.',
@@ -162,7 +174,15 @@ export const lessons: Lesson[] = [
     why: 'The loop checks millis() without blocking. Each 400 ms interval changes the state, so one full cycle takes about 800 ms.',
     change:
       'Rewrite the interval and rebuild. How would you keep polling a second input in the same loop?',
-    scope: { msPerDiv: 200 },
+    scope: {
+      probes: [
+        ['d12', 'd14'],
+        ['D8', 'GND'],
+      ],
+      across: { channel: 0, part: 'LED1' },
+      period: 'D8',
+      msPerDiv: 200,
+    },
   },
   {
     key: 'pwm',
@@ -182,6 +202,7 @@ export const lessons: Lesson[] = [
         ['A0', 'GND'],
         ['D9', 'GND'],
       ],
+      period: 'D9',
       msPerDiv: 1,
       channel: 1,
     },
@@ -274,6 +295,7 @@ export const lessons: Lesson[] = [
         ['b15', 'b21'],
         ['5V', 'D8'],
       ],
+      across: { channel: 0, part: 'R1' },
       channel: 0,
       msPerDiv: 10,
     },
@@ -298,6 +320,7 @@ export const lessons: Lesson[] = [
         ['A0', 'GND'],
         ['A1', 'GND'],
       ],
+      branch: 'R5',
       msPerDiv: 50,
     },
   },
@@ -359,6 +382,7 @@ export const lessons: Lesson[] = [
         ['A1', 'GND'],
       ],
       channel: 0,
+      period: 'D9',
       msPerDiv: 1,
     },
   },

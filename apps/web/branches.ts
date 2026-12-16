@@ -1,9 +1,24 @@
 import type { Part } from '../../packages/topology'
 import { displayPaths } from '../../packages/topology/digit'
-import { rgbKnees, segments, type Reading } from '../../packages/electrical'
+import { rgbKnees, segments, type Driver, type Level, type Reading } from '../../packages/electrical'
 
 export const voltage = (u: number | null | undefined) => (u == null ? '—' : `${u.toFixed(3)} V`)
 export const current = (i: number | undefined) => (i == null ? '—' : `${(i * 1000).toFixed(3)} mA`)
+
+// A driver can be high impedance while the *net* has a precise voltage.
+// Likewise, a digital input in the undefined band can be sampled by the ADC.
+export const levelLabel = (bit: Level) =>
+  bit === 'Z' ? 'Floating · Z' : bit === 'X' ? 'Unknown · X' : bit ? 'High · 1' : 'Low · 0'
+export const driverLabel = (driver: Driver) =>
+  driver === 'Z'
+    ? 'High impedance'
+    : driver === 'open'
+      ? 'Released'
+      : driver === 'pull'
+        ? 'Input · pull-up'
+        : driver
+          ? 'Driving high'
+          : 'Driving low'
 
 // The solver names the first path after the component. Extra paths have
 // their own current and, for the RGB LED, a different forward knee.

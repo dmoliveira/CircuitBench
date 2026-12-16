@@ -1,0 +1,137 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const live = (p: Page) => p.getByRole('group', { name: 'Live readings' })
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+
+test.describe('phone readings', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('First light follows the actual LED leads until the learner places their own probes', async ({
+    page: p,
+  }) => {
+    await p.goto('./?lab=3')
+    const readings = live(p)
+    const values = readings.locator('strong')
+    const plus = p.getByLabel('Positive probe', { exact: true })
+    const minus = p.getByLabel('Negative probe', { exact: true })
+    await expect(readings).toBeInViewport({ ratio: 1 })
+    await expect(values).toHaveText(['Power off', 'Power off', 'Power off'])
+    await expect(readings.locator('small')).toHaveCount(0)
+    await p.getByTitle('Step 1 ms').tap()
+    await expect(values).toHaveText(['5.00 V', '2.030 V', '2.970 mA'])
+    await expect(readings).not.toContainText(/D2|D8/)
+    await readings.getByText('LED1 ΔV').tap()
+    await button(p, 'Reverse leads').tap()
+    await p.getByTitle('Hide inspector').tap()
+    await expect(plus).toHaveValue('d14')
+    await expect(minus).toHaveValue('d12')
+    await expect(p.locator('.lcd')).toHaveText('-5.000 V')
+    await expect(values).toHaveText(['5.00 V', '-5.000 V', '0.000 mA'])
+    await plus.selectOption('5V')
+    await p.getByTitle('Undo').tap()
+    await expect(plus).toHaveValue('5V')
+    await expect(minus).toHaveValue('d12')
+    await expect(p.locator('.lcd')).toHaveText('2.970 V')
+    await p.getByTitle('Oscilloscope').tap()
+    const ch = p.getByLabel('Channel 2', { exact: true })
+    const ref = p.getByLabel('Channel 2 reference')
+    await expect(ch).toHaveValue('d12')
+    await expect(ref).toHaveValue('d14')
+    await ref.selectOption('5V')
+    await p.getByTitle('Redo').tap()
+    await expect(ch).toHaveValue('d12')
+    await expect(ref).toHaveValue('5V')
+    await expect(readings).toContainText('d12−5V')
+    expect(await readings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  })
+})
+
+test('the supply tracks the wired feed and a removed LED has no stale probes or log entry', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=3')
+  await p.getByTitle('Step 1 ms').click()
+  await button(p, 'Schematic').click()
+  await p.getByRole('button', { name: /W1 · 5V/ }).click()
+  await button(p, 'Disconnect wire').click()
+  await expect(live(p)).not.toContainText('5V')
+  await button(p, 'Bench').click()
+  await p.getByTitle('Wire', { exact: true }).click()
+  await button(p, 'By name').click()
+  await p.getByLabel('Start socket').fill('3V3')
+  await p.getByLabel('End socket').fill('a6')
+  await button(p, 'Connect').click()
+  await expect(live(p)).toContainText('3V3')
+  await expect(live(p).locator('strong')).toHaveText(['3.30 V', '2.013 V', '1.287 mA'])
+  await live(p).getByText('LED1 ΔV').click()
+  await button(p, 'Remove part').click()
+  await expect(p.locator('[data-probe]')).toHaveCount(0)
+  await expect(p.locator('.lcd')).toHaveText('Removed')
+  await expect(live(p)).toContainText('Removed')
+  await expect(button(p, 'Log reading')).toBeDisabled()
+  await button(p, 'Undo').click()
+  await expect(p.locator('.lcd')).toHaveText('2.013 V')
+  await expect(button(p, 'Log reading')).toBeEnabled()
+  await expect(p.locator('[data-probe]')).toHaveCount(2)
+})
+
+test('Blink and PWM distinguish a short capture from a measured period', async ({ page: p }) => {
+  for (const n of [11, 23, 10]) {
+    await p.goto(`./?lab=${n}`)
+    await p.getByTitle('Step 1 ms').click()
+    await expect(p.locator('.measurements')).toContainText('Run longer')
+    await expect(p.locator('.measurements')).not.toContainText('Hz')
+  }
+  await expect(live(p)).not.toContainText('D2')
+  await expect(live(p).locator('strong')).toHaveText(['4.93 V', '2.899 mA', 'Need 2 rises'])
+  await p.getByLabel('Simulation speed').selectOption('2')
+  await button(p, 'Run').click()
+  await expect(p.locator('.livePeriod')).toContainText('ms', { timeout: 18000 })
+  await button(p, 'Pause').click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  const download = p.waitForEvent('download')
+  await p.getByTitle('Export trace JSON').click()
+  const { signals } = JSON.parse(readFileSync(await (await download).path(), 'utf8'))
+  const rises: number[] = []
+  for (let i = 1; i < signals.length; i++) {
+    if (signals[i - 1].bits.D8 === 0 && signals[i].bits.D8 === 1)
+      rises.push(Number(signals[i].tPs) / 1e9)
+  }
+  const ms = rises.at(-1)! - rises.at(-2)!
+  expect(Math.abs(ms - 800)).toBeLessThan(2)
+  await expect(p.locator('.livePeriod strong')).toHaveText(`${ms.toFixed(2)} ms`)
+})
+
+test('a high-impedance input can have a valid voltage, a floating net or a pull-up', async ({
+  page: p,
+}) => {
+  const values = live(p).locator('strong')
+  const inspector = p.locator('.inspector')
+  await p.goto('./?lab=5')
+  await p.getByTitle('Step 1 ms').click()
+  await expect(p.locator('.analogueInfo')).toContainText('Valid analogue reading')
+  await expect(values.first()).toHaveText('2.50 V')
+  await live(p).getByText('A0').click()
+  await expect(inspector).toContainText('High impedance')
+  await expect(inspector).toContainText('Unknown · X')
+  await expect(inspector).toContainText('2.500 V')
+  await p.getByTitle('Select board').click()
+  await button(p, 'ESP32-C3 · Teaching').click()
+  await button(p, 'Load C3 teaching model').click()
+  await p.getByTitle('Step 1 ms').click()
+  await expect(values).toHaveText(['3.30 V', '0.00 V', '0.000 mA'])
+  await live(p).getByText('IO5').click()
+  await expect(inspector).toContainText('Input · pull-up')
+  await button(p, 'Code').click()
+  await p.locator('.cm-content').click()
+  await p.keyboard.press('ControlOrMeta+a')
+  await p.keyboard.insertText(
+    'void setup() { pinMode(4, OUTPUT); }\nvoid loop() { digitalWrite(4, HIGH); delay(1); }',
+  )
+  await button(p, 'Apply teaching sketch').click()
+  await p.getByTitle('Step 1 ms').click()
+  await expect(values).toHaveText(['Floating', '3.27 V', '1.256 mA'])
+  await expect(values.first().locator('small')).toHaveCount(0)
+  await expect(inspector).toContainText('High impedance')
+  await expect(inspector).toContainText('Floating · Z')
+})

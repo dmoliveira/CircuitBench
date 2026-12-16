@@ -18,6 +18,12 @@ Before class, check each device under [**Lab settings → Check files**](project
 4. **10 min · Fault.** Try the [LED mysteries](#led-mysteries). Assign one case to each group. Have them defend a diagnosis with a meter reading, then repair the circuit.
 5. **5 min · Explain.** Collect one prediction, one measurement with units, one change and a supported explanation. Accept alternative breadboard placements when they resolve to equivalent conductors.
 
+### Reading a live circuit
+
+* **[03 · First light](https://dmoliveira.github.io/CircuitBench/?lab=3).** Step 1 ms. Read **5.00 V** at the supply, **2.030 V** across LED1 and **2.970 mA** through it. The difference, **2.970 V**, drops across R1. Replace W1 with a jumper from 3V3 to a6. What changed? The suggested supply follows the feed to R1. LED1 ΔV follows the anode and cathode. If you place or swap your own meter probes, they stay on those sockets while you move parts.
+* **[05 · Voltage divider](https://dmoliveira.github.io/CircuitBench/?lab=5).** Step once and select A0 in Live readings. **High impedance** describes the pin: it listens without driving the net. The resistors set a definite **2.500 V**. The digital level is **Unknown (X)** between the low and high thresholds. The ADC can still measure it. **Floating (Z)** means the model has no defined net voltage. Neither state means zero volts. **Power off** means there is no live sample.
+* **[10 · Time without delay](https://dmoliveira.github.io/CircuitBench/?lab=10).** Compare D8 with the LED current. Why is there no period after one step? Run for two simulated seconds, pause and choose **T**. Measure from one rising edge to the next, with a falling edge between them. The live period uses the observed edges in the visible window. Change the time per division and see when there is too little evidence.
+
 ## LED mysteries
 
 **[04 · Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4)** · [Run the four cases](https://dmoliveira.github.io/CircuitBench/?lab=4#notebook) · [Evidence and probe conventions](models.md#diagnostic-evidence)
