@@ -14,7 +14,6 @@ export type Lesson = {
   alternatives?: Example[]
   board?: Board
   name: string
-  hardware?: string
   level: 'Beginner' | 'Intermediate' | 'Advanced'
   figure?: { image: string; caption: string }
   question: string
@@ -262,7 +261,6 @@ export const lessons: Lesson[] = [
     key: 'button',
     name: 'Board migration',
     board: 'c3',
-    hardware: 'ESP32-C3 · Teaching',
     level: 'Advanced',
     figure: {
       image: 'boards',

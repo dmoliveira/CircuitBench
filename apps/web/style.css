@@ -1240,6 +1240,7 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .pattern th:first-child{text-align:left}
 .pattern th{font:550 12px 'Inter Variable',sans-serif}
 .pattern th span,.pattern thead th{color:var(--muted);font:500 11px var(--mono)}
+.pattern td small{display:block;white-space:nowrap;font:500 10px/1.5 var(--mono);color:#b4c4c6}
 .pattern .skipped{color:var(--muted)}
 .pattern .skipped td{font:500 11px 'Inter Variable',sans-serif}
 .checkSheet .locateFault{color:var(--gold);white-space:normal}
@@ -1251,6 +1252,12 @@ dialog:has(.checkSheet) .dialogTitle{position:sticky;top:0;z-index:1;background:
 .checkSheet .retry,.pattern h3 .retry{color:#ffca7a}
 .checkSheet summary{font-size:12px;color:#d1dcde}
 .checkSheet details p{font-size:12px;margin-top:6px}
+.returnTest{border:1px solid #42675f;border-radius:10px;background:#182c2b;padding:10px 12px}
+.checkSheet .returnTest summary{color:var(--mint);font-size:13px;font-weight:600}
+.returnTest>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr));gap:8px;margin:10px 0}
+.returnTest>div>div{display:grid;gap:4px;background:#122120;border-radius:7px;padding:10px;color:var(--muted);font:500 11px/1.45 var(--mono)}
+.returnTest b,.returnTest strong{font-size:12px;color:var(--mint)}
+.returnTest>div>div+div :is(b,strong){color:var(--gold)}
 .checkActions{gap:8px;border-top:1px solid #384144;padding-top:13px}
 .checkActions button{background:#323e42;color:#dce6e8;min-height:38px;padding:8px 12px}
 .checkActions button:first-child{background:var(--mint);color:#112d25}

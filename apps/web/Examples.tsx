@@ -1,20 +1,22 @@
 import { Check } from 'lucide-react'
 import { labNumber, lessons } from '../../packages/lessons'
 import { lessonFilter, words } from '../../packages/lessons/search'
+import { boardLabel } from '../../packages/topology'
 import { examples, type Example } from '../../packages/topology/examples'
 
 // The same circuit can teach two different lessons, and one lesson can have
 // several starters. Keep both identities all the way through to navigation.
 const choices = lessons.flatMap((lesson, i) =>
   [lesson.key, ...(lesson.alternatives ?? [])].map((key) => {
-    const { name, hardware, level } = lesson
+    const { name, board, level } = lesson
+    const hardware = boardLabel(board ?? 'uno')
     const alias = examples[key]
     return {
       i,
       key,
       name,
-      subtitle: hardware ?? (alias !== name ? alias : ''),
-      tokens: words([name, alias, hardware ?? 'Uno R3', level, key].join(' '), true),
+      subtitle: board ? hardware : alias !== name ? alias : '',
+      tokens: words([name, alias, hardware, level, key].join(' '), true),
     }
   }),
 )

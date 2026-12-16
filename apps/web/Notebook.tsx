@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Download, Play, Printer } from 'lucide-react'
 import { labNumber, lessons } from '../../packages/lessons'
+import { boardLabel } from '../../packages/topology'
 import type { Experiment } from '../../packages/lessons/classroom'
 import { download } from './firmware'
 import { readNotebook, saveNote } from './notes'
@@ -83,7 +84,7 @@ export default function Notebook({
       </nav>
       <article key={page}>
         <div className="eyebrow">
-          Lab {labNumber(page)} · {lesson.name} · {lesson.level} · {lesson.hardware ?? 'Uno R3'}
+          Lab {labNumber(page)} · {lesson.name} · {lesson.level} · {boardLabel(lesson.board ?? 'uno')}
         </div>
         <h2>{lesson.question}</h2>
         <h3>Predict</h3>

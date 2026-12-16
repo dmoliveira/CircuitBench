@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+import { lessonSource } from '../packages/board-c3'
 import { checkLamp } from '../packages/lessons/checkLamp'
 import { contactClass, lampClass } from '../packages/lessons/classroom'
 import { Lab } from '../packages/runtime'
@@ -36,6 +37,59 @@ test('two cold boots exercise the real button, distinguish the three dark loads 
       expect(r.changes[0]).toMatchObject({ input: 0, output: 1, amps: 0 })
     }
   }
+})
+
+test('C3 measures the same teaching press with and without the actual cathode jumper', () => {
+  const c = example('button', 'c3')
+  c.parts[0].value = 470
+  c.parts[1].id = 'L2'
+  c.parts[2].setting = 1
+  c.wires[1] = { ...c.wires[1], id: 'W6', pins: ['c14', 'GND8'] }
+  const before = structuredClone(c)
+  const result = checkLamp(c, lessonSource)
+  if ('unavailable' in result) throw Error(result.unavailable)
+  expect(c).toEqual(before)
+  expect(result.attempts.map((a) => a.issue)).toEqual([undefined, undefined])
+  const currents = result.attempts.flatMap((a) => a.changes)
+  expect(currents).toHaveLength(6)
+  for (const e of currents) {
+    expect(e.input).toBe(Number(!e.down))
+    expect(e.output).toBe(Number(e.down))
+    expect(e.amps).toBeCloseTo(e.down ? 1.3 / 505 : 0, 10)
+    expect(e.outputVolts).toBeCloseTo(e.down ? 3.3 - 25 * e.amps : 0, 9)
+    if (e.down) expect(e.disconnectedAmps).toBe(0)
+  }
+  expect(result.openReturn).toMatchObject({
+    wire: 'W6',
+    pins: ['c14', 'GND8'],
+    change: { input: 0, output: 1, amps: 0, response: currents[0].response },
+  })
+  expect(result.openReturn?.change.outputVolts).toBeCloseTo(3.3, 10)
+  const missing = { ...c, wires: c.wires.filter((w) => w.id !== 'W6') }
+  const broken = checkLamp(missing, lessonSource)
+  if ('unavailable' in broken) throw Error(broken.unavailable)
+  expect(broken.openReturn).toBeUndefined()
+  expect(broken.attempts.map((a) => a.fault?.code)).toEqual(['OPEN_RETURN', 'OPEN_RETURN'])
+  expect(broken.attempts[0].changes[0]).toEqual(result.openReturn?.change)
+  expect(broken.repair).toEqual({ kind: 'return', pins: ['GND', 'a14'] })
+})
+
+test('C3 checks the applied sketch, rejects false positives and keeps debounce on Uno', () => {
+  const c = example('button', 'c3')
+  for (const [source, why] of [
+    [lessonSource.replace('INPUT_PULLUP', 'INPUT'), 'IO5 must be a high input'],
+    [lessonSource.replace('!digitalRead(5)', 'HIGH'), 'drive IO4 low'],
+    [lessonSource.replace('delay(1)', 'delay(250)'), 'IO4 did not drive high within 2 ms'],
+  ]) {
+    const check = checkLamp(c, source)
+    if ('unavailable' in check) throw Error(check.unavailable)
+    expect(check.openReturn).toBeUndefined()
+    expect(check.repair).toBeUndefined()
+    for (const pattern of check.attempts) expect(pattern.issue).toContain(why)
+  }
+  expect(checkLamp(c, lessonSource, 'debounce')).toHaveProperty('unavailable')
+  c.parts[1].pins.reverse()
+  expect(checkLamp(c, lessonSource)).toMatchObject({ repair: { kind: 'reverse', pins: ['d12', 'd14'] } })
 })
 
 test('the negative control never reads D2 but matches the entire first schedule', () => {

@@ -103,6 +103,7 @@ import { useGraphics } from './useRenderer'
 import { useMomentary } from './useMomentary'
 import { Hold } from './Hold'
 import { useSimulation } from './useSimulation'
+import { useDigest } from './useRevision'
 import { ProjectLibrary } from './ProjectLibrary'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
@@ -175,13 +176,14 @@ function matchesLesson(l: Lesson, key: Example, board: Circuit['board']) {
 }
 function lessonTab(num: number, key: Example, board: Circuit['board']) {
   const lesson = matchesLesson(lessons[num], key, board) ? lessons[num] : undefined
+  const profile = profiles[board]
   if (key === 'greenhouse' && board === 'uno') return 11
   if (lesson?.contacts && board === 'uno') return 10
   if (lesson?.interrupts && board === 'uno') return 9
   if (lesson?.quadrature) return 8
-  if (lesson?.i2c && board === 'uno') return 7
-  if (lesson?.spi && board === 'uno') return 6
-  if (lesson?.adc && board === 'uno') return 5
+  if (lesson?.i2c && profile.i2c) return 7
+  if (lesson?.spi && profile.spi) return 6
+  if (lesson?.adc && profile.adc) return 5
   return lesson?.serial ? 1 : lesson?.meter ? 3 : 0
 }
 const initialUrl = new URL(location.href)
@@ -388,7 +390,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     stale = draft !== program.source
   const [epoch, Epoch] = useState(0)
   const [services, Services] = useState({ uno: false, c3: false })
-  const modeLabel = codeMode(c.board === 'c3', services.uno)
+  const modeLabel = codeMode(profile.teaching, services.uno)
+  const teachingHash = useDigest(profile.teaching ? program.image : undefined)
+  const imageHash = profile.teaching ? teachingHash : program.hash
   useEffect(() => {
     if (local)
       request<typeof services>('capabilities')
@@ -1085,11 +1089,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
   const lampLesson = key === 'button' || key === 'open' || key === 'reverse'
-  const checkingContacts = key === 'bounce' || key === 'debounce'
+  const checkingContacts = c.board === 'uno' && (key === 'bounce' || key === 'debounce')
+  const customLamp = key === 'empty' && c.parts.some((p) => p.kind === 'button')
   const checkCircuit =
-    c.board === 'uno' &&
-    (!trial || trial.choice) &&
-    (checkingContacts || lampLesson || (key === 'empty' && c.parts.some((p) => p.kind === 'button')))
+    (!trial || trial.choice) && (checkingContacts || lampLesson || customLamp)
       ? () => P('check')
       : undefined
   const probe: ProbeAction = ([positive, negative], branch, current = false) => {
@@ -1330,7 +1333,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   <span className="codeTab">
                     <span>Code</span>
                     <small>{modeLabel}</small>
-                    <small>{c.board === 'c3' ? 'Teach' : services.uno ? 'Build' : 'HEX'}</small>
+                    <small>{profile.teaching ? 'Teach' : services.uno ? 'Build' : 'HEX'}</small>
                   </span>
                 ) : (
                   String(name)
@@ -1501,7 +1504,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               )
             }}
             write={editSource}
-            c3={c.board === 'c3'}
+            c3={profile.teaching}
             load={() => input.current?.click()}
             reset={() => void whenReady(firmware(key, c.board), (starter) => replaceSource(starter))}
             revert={() => replaceSource(program, true)}
@@ -1562,7 +1565,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             comparing
               ? {
                   reference,
-                  sketch: program.image,
+                  revision: imageHash.slice(0, 12),
                   stale,
                   returnName: previousBoard?.project.name,
                   back: returnBoard,
@@ -1640,7 +1643,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         }
         contacts={lesson.contacts && lesson.key === key && c.board === 'uno'}
         probe={probe}
-        hash={program.hash}
+        hash={imageHash}
         logReading={(text) => {
           if (appendReading(num, text))
             Message('Temporary notes · download from Notebook before reloading.')
@@ -1694,16 +1697,16 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <button onClick={() => P('board')} title="Select board" aria-label={profile.name}>
             <Cpu />
             <span className="boardName">{profile.name}</span>
-            <span className="boardShort">{c.board === 'uno' ? 'Uno R3' : profile.name}</span>
+            <span className="boardShort">{profile.short}</span>
             <ChevronDown />
           </button>
           {menu(
             'board',
             <>
-              {(['uno', 'c3'] as const).map((board) => (
+              {(Object.keys(profiles) as Circuit['board'][]).map((board) => (
                 <button key={board} onClick={() => (board === c.board ? close() : boardDialog())}>
                   {profiles[board].name}
-                  {board === 'c3' ? ' · Teaching' : ''}
+                  {profiles[board].teaching ? ' · Teaching' : ''}
                   {board === c.board && <Check />}
                 </button>
               ))}
@@ -1905,6 +1908,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <LampCheck
             circuit={c}
             program={program}
+            hash={imageHash}
             checked={checked}
             probe={probe}
             lesson={num}

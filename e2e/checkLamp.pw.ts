@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { lessonSource } from '../packages/board-c3'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const dialog = (p: Page) => p.getByRole('dialog', { name: 'Button & LED check' })
@@ -207,8 +208,114 @@ test('the loaded HEX runs both checks, a clock-only sketch fails the double and 
   expect(timed.attempts[1].changes[0].response).toBeUndefined()
 })
 
+test('C3 checks follow W2, Undo and the applied source rather than the lesson default', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=16')
+  const check = button(p, 'Check my circuit')
+  const status = p.locator('.guide .versionCheck')
+  await button(p, 'Schematic').click()
+  await p.getByRole('button', { name: /W2 · GND/ }).click()
+  await button(p, 'Disconnect wire').click()
+  await button(p, 'Diagnostics').click()
+  await button(p, 'Check repair').click()
+  await expect(dialog(p)).toContainText('0/2 patterns passed')
+  await expect(dialog(p)).not.toContainText(/D2|D8|AVR8js|HEX/)
+  await expect(dialog(p)).toContainText('Open return')
+  await expect(dialog(p).locator('.skipped')).toHaveCount(4)
+  const open = JSON.parse(await capture(p, 'Check JSON'))
+  expect(open.attempts[0].changes[0]).toMatchObject({
+    input: 0,
+    output: 1,
+    amps: 0,
+  })
+  expect(open.attempts[0].changes[0].outputVolts).toBeCloseTo(3.3, 10)
+  expect(open.openReturn).toBeUndefined()
+  await button(p, 'Locate LED1 cathode on bench').click()
+  await p.locator('.meterHint summary').click()
+  await expect(p.locator('.meterHint')).toContainText('from GND to a14')
+  await button(p, 'Lab guide').click()
+  await expect(status).toContainText('Needs repair')
+  await button(p, 'Undo').click()
+  await expect(status).toContainText('Not checked')
+  await check.click()
+  await expect(dialog(p)).toContainText('2/2 patterns passed')
+  expect(JSON.parse(await capture(p, 'Check JSON')).openReturn.change).toEqual(
+    open.attempts[0].changes[0],
+  )
+  await p.keyboard.press('Escape')
+  await button(p, 'Code').click()
+  const draft = lessonSource.replace('!digitalRead(5)', 'LOW')
+  await p.locator('.cm-content').click()
+  await p.keyboard.press('ControlOrMeta+a')
+  await p.keyboard.insertText(draft)
+  await expect(status).toContainText('Not checked')
+  await check.click()
+  await expect(dialog(p)).toContainText('apply the teaching sketch')
+  await expect(dialog(p)).not.toContainText('HEX')
+  await expect(button(p, 'Check JSON')).toHaveCount(0)
+  await p.keyboard.press('Escape')
+  await button(p, 'Apply teaching sketch').click()
+  await check.click()
+  await expect(dialog(p)).toContainText('IO4 did not drive high')
+  const failed = JSON.parse(await capture(p, 'Check JSON'))
+  expect(failed.sourceSha256).toBe(createHash('sha256').update(draft).digest('hex'))
+  expect(failed.passed).toBe(0)
+  expect(failed.repair).toBeUndefined()
+})
+
 test.describe('offline lamp repair', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('the C3 open-return comparison runs offline without changing the paused bench', async ({
+    page: p,
+    context,
+  }) => {
+    await p.setViewportSize({ width: 320, height: 568 })
+    await p.goto('./?lab=16')
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    await p.getByTitle('Step 1 ms').tap()
+    await expect(p.locator('.power')).toHaveText('Paused')
+    const before = await capture(p, 'Export trace JSON')
+    const identity = {
+      board: 'c3',
+      target: 'esp32-c3-devkitm-1',
+      engine: 'C3 teaching',
+      engineVersion: '1',
+      timeBase: 'ordered teaching events',
+      sourceSha256: createHash('sha256').update(lessonSource).digest('hex'),
+    }
+    expect(JSON.parse(before)).toMatchObject(identity)
+    await button(p, 'Compare boards').tap()
+    await button(p, 'Check my circuit').tap()
+    await expect(dialog(p)).toContainText('2/2 patterns passed')
+    await expect(dialog(p)).toContainText('ESP32-C3 · Teaching model')
+    await expect(dialog(p)).toContainText('IO4 → R1 → LED1 → GND')
+    const whatIf = p.locator('.returnTest')
+    await whatIf.locator('summary').tap()
+    await expect(whatIf.locator('strong')).toHaveText(['LED1 1.256 mA', 'LED1 0.000 mA'])
+    await expect(whatIf).toContainText('IO4 3.269 V')
+    await expect(whatIf).toContainText('IO4 3.300 V')
+    expect(await dialog(p).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const report = JSON.parse(await capture(p, 'Check JSON'))
+    expect(report).toMatchObject({ ...identity, passed: 2, input: 'IO5', output: 'IO4' })
+    expect(report.hexSha256).toBeUndefined()
+    expect(report.clockHz).toBeUndefined()
+    expect(report.openReturn.change.response).toBe(report.attempts[0].changes[0].response)
+    await button(p, 'Log check').tap()
+    await p.getByTitle('Close', { exact: true }).tap()
+    await expect(p.locator('.guide .versionCheck')).toContainText('Passed · 2/2')
+    await expect(p.locator('.boardComparison')).toContainText('Awaiting press')
+    await p.getByTitle('Hide inspector').tap()
+    expect(await capture(p, 'Export trace JSON')).toBe(before)
+    await p.getByTitle('Lab notebook').tap()
+    const note = await p.getByLabel('Lab notes').inputValue()
+    expect(note).toContain(identity.sourceSha256)
+    expect(note).toMatch(
+      /IO5 0 · IO4 1.*3\.269 V.*1\.256 mA.*Open return on a copy without W2.*3\.300 V.*0\.000 mA/s,
+    )
+  })
+
   test('requires a prediction, preserves the paused trace and tests actual undo/redo revisions', async ({
     page,
     context,

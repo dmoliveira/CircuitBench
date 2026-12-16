@@ -88,6 +88,9 @@ try {
     if (board === 'c3') {
       assert.equal(trace.engine, 'C3 teaching')
       assert.equal(trace.hash, 'interpreted')
+      assert.equal(trace.target, 'esp32-c3-devkitm-1')
+      assert.equal(trace.timeBase, 'ordered teaching events')
+      assert.equal(trace.sourceSha256, sha(lessonSource))
       assert.equal(sha(archive['Sketch.ino']), sha(lessonSource))
       assert.equal(sha(archive['teaching.txt']), sha(lessonSource))
       assert.ok(!archive['application.hex'])

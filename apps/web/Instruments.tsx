@@ -155,7 +155,7 @@ export function Instruments({
         ? 'Simulation stopped · retry'
         : undefined
   const profile = profiles[c.board]
-  const [analogue] = useState(c.board === 'uno' && t.used.has('A0'))
+  const [analogue] = useState(profile.adc && t.used.has('A0'))
   const [overrides, setOverrides] = useState<[string, string][]>([])
   const [scale, S] = useState(preset?.msPerDiv ?? 100)
   const [defaults] = useState(
@@ -286,7 +286,7 @@ export function Instruments({
       : undefined
   const spi = useSpi(f, spiTab)
   const hasCBT = c.parts.some((p) => p.kind === 'cbt')
-  const monitorI2c = c.board === 'uno' && (hasCBT || (t.used.has('SDA') && t.used.has('SCL')))
+  const monitorI2c = profile.i2c && (hasCBT || (t.used.has('SDA') && t.used.has('SCL')))
   const i2c = useI2c(f, i2cTab || monitorI2c, hasCBT)
   const nack = monitorI2c ? missingAck(f.trace, i2c.config, i2c.capture.transfers.at(-1)) : undefined
   const findings = trial && !trial.choice ? [] : f.reading.diagnostics
@@ -478,7 +478,9 @@ export function Instruments({
           )}
           {tabs.map(([name, Icon], i) =>
             (firstGuide && !allTools && i !== tab && (i === 2 || i >= 5)) ||
-            (i >= 5 && i <= 7 && c.board !== 'uno') ||
+            (i === 5 && !profile.adc) ||
+            (i === 6 && !profile.spi) ||
+            (i === 7 && !profile.i2c) ||
             (i === 9 && !interruptReplays) ||
             (i === 10 && !contacts) ||
             (i === 11 && !environment) ? null : (
@@ -537,7 +539,7 @@ export function Instruments({
           )}
           <button
             title={digital ? 'Export VCD' : 'Export trace JSON'}
-            disabled={!f.trace.length}
+            disabled={!f.trace.length || (!digital && hash === '…')}
             onClick={() =>
               digital
                 ? download('logic.vcd', vcd(f.trace, [...new Set(traces)], f.cycle))
@@ -694,7 +696,7 @@ export function Instruments({
             <Serial
               idleHint={idleHint}
               f={f}
-              uno={c.board === 'uno'}
+              uno={!profile.teaching}
               state={monitor}
               change={Monitor}
               send={send}

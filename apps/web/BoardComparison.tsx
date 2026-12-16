@@ -4,12 +4,11 @@ import { lampPath, type ButtonSteps, type LampReference } from '../../packages/l
 import { buttonCircuit, profiles, type Circuit, type Topology } from '../../packages/topology'
 import { BenchThumb } from './BenchThumb'
 import { current, voltage } from './branches'
-import { useRevision } from './useRevision'
 
 export type Comparison = {
   reference?: LampReference
   returnName?: string
-  sketch: string
+  revision: string
   stale: boolean
   back: () => void
   log: (text: string) => void
@@ -48,13 +47,12 @@ export default function BoardComparison({
   returnName,
   back,
   log,
-  sketch,
+  revision,
   stale,
   steps,
   error,
   edit,
 }: Props) {
-  const revision = useRevision(sketch)
   const uno = reference ?? example
   const baseline = reference?.light ?? exampleReading
   const path = lampPath(c, t)

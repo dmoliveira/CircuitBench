@@ -1,5 +1,5 @@
 import { ps, type Frame, type Sample } from '../runtime/frame'
-import type { Topology } from '../topology'
+import { profiles, type Board, type Topology } from '../topology'
 import { intervalStats, series, type Probe, type Window } from './measurement'
 export * from './measurement'
 
@@ -28,7 +28,8 @@ export function vcd(trace: Sample[], pins: string[], end?: number) {
   return out
 }
 type ScopeCapture = { probes: Probe[]; window: Window; cursors: number[] }
-export function capture(frame: Frame, board: string, hash: string, scope?: ScopeCapture) {
+export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeCapture) {
+  const profile = profiles[board]
   // A removed component can still appear in the recorded history. Voltage
   // keys are the terminal names that also have receiver levels.
   const units: Record<string, 'V' | 'A'> = {}
@@ -37,8 +38,16 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
   return JSON.stringify({
     schema: 1,
     board,
-    hash,
-    engine: board === 'uno' ? 'avr8js-0.21.1' : 'C3 teaching',
+    // Keep schema 1's HEX field and marker. A teaching sketch is identified
+    // by its applied text; clockHz is the time base, never a C3 clock claim.
+    hash: profile.teaching ? 'interpreted' : hash,
+    engine: profile.traceEngine,
+    ...(profile.teaching && {
+      target: profile.target,
+      engineVersion: profile.version,
+      timeBase: profile.timeBase,
+      sourceSha256: /^[a-f0-9]{64}$/.test(hash) ? hash : undefined,
+    }),
     origin: 'power on',
     clockHz: 16000000,
     endPs: ps(frame.cycle),
@@ -68,22 +77,21 @@ export function capture(frame: Frame, board: string, hash: string, scope?: Scope
     signalGap: frame.gap,
     signals: frame.trace.map(({ cycle, values, bits }, id) => ({ id, tPs: ps(cycle), values, bits })),
     units,
-    adc: board === 'uno' ? frame.adc : undefined,
-    adcMeta:
-      board === 'uno'
-        ? {
-            timeUnit: 'cycle',
-            voltageUnit: 'V',
-            cycle: 'sample and hold',
-            source: 'A0–A5 manual single conversion',
-            floating: 'null voltage; last valid code on that pin, initially zero',
-            dropped: frame.adcDropped,
-          }
-        : undefined,
+    adc: profile.adc ? frame.adc : undefined,
+    adcMeta: profile.adc
+      ? {
+          timeUnit: 'cycle',
+          voltageUnit: 'V',
+          cycle: 'sample and hold',
+          source: 'A0–A5 manual single conversion',
+          floating: 'null voltage; last valid code on that pin, initially zero',
+          dropped: frame.adcDropped,
+        }
+      : undefined,
     serial: frame.serial,
     serialMeta: {
       timeUnit: 'cycle',
-      source: board === 'uno' ? 'USART transmit callback' : 'teaching print',
+      source: profile.serial,
       dropped: frame.serialDropped,
       formats: frame.serialFormats,
       portAtEnd: frame.serialPort && { ...frame.serialPort, baud: frame.baud },

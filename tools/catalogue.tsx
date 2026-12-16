@@ -3,7 +3,7 @@ import { ReadingFigure } from '../apps/web/ReadingFigure'
 import { markKey } from '../apps/web/notes'
 import { partTerms } from '../apps/web/partTerms'
 import { lessons } from '../packages/lessons'
-import { catalogue as parts } from '../packages/topology'
+import { boardLabel, catalogue as parts } from '../packages/topology'
 import { example, examples } from '../packages/topology/examples'
 
 // Serve all lessons as HTML, even with JavaScript turned off. Search and
@@ -49,7 +49,7 @@ export function catalogue(html: string) {
       ...(lesson.alternatives ?? []).map((key) => examples[key]),
       ...kinds.flatMap((kind) => [kind, partTerms[kind]]),
       ...circuit.parts.map((p) => p.id),
-      lesson.hardware ?? 'Uno R3',
+      boardLabel(circuit.board),
       lesson.serial && 'UART serial',
       lesson.scope && 'oscilloscope',
       lesson.meter && 'multimeter',

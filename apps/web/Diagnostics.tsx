@@ -379,9 +379,8 @@ export function Diagnostics({
         {profiles[c.board].engine} · {f.cycle} ticks · {f.trace.length} states{' '}
         {f.gap ? '· older events outside history' : ''} · KCL {f.reading.residual.toExponential(2)} A
         {' · '}
-        Nominal supply · generic components ·{' '}
-        {c.board === 'uno' ? 'instruction boundaries' : 'teaching steps'} · ideal voltage probes · serial
-        callbacks
+        Nominal supply · generic components · {profiles[c.board].timeBase} · ideal voltage probes ·{' '}
+        {profiles[c.board].serial}
       </p>
     </div>
   )

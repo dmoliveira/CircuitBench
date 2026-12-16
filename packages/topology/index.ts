@@ -2,7 +2,7 @@ import fixture from '../../fixtures/circuits/button.json'
 import { isDigit } from './digit'
 import { positions } from './encoder'
 
-export type Board = 'uno' | 'c3'
+export type Board = keyof typeof profiles
 export const catalogue = {
   resistor: ['Resistor', 'R', 1000, 'Ω', 2],
   led: ['LED', 'LED', 2, 'V', 2],
@@ -40,9 +40,47 @@ export const buttonCircuit: Circuit = {
   parts: fixture.parts as Part[],
   wires: fixture.wires,
 }
+// Hosted targets only. The native C3 pad fixture has its own engine and
+// capabilities; its presence never changes the meaning of a saved C3 bench.
 export const profiles = {
-  uno: { name: 'Arduino Uno R3', logic: 5, input: 'D2', output: 'D8', engine: 'AVR8js · 16 MHz' },
-  c3: { name: 'ESP32-C3', logic: 3.3, input: 'IO5', output: 'IO4', engine: 'Teaching model' },
+  uno: {
+    target: 'uno-r3.atmega328p',
+    name: 'Arduino Uno R3',
+    short: 'Uno R3',
+    logic: 5,
+    input: 'D2',
+    output: 'D8',
+    engine: 'AVR8js · 16 MHz',
+    traceEngine: 'avr8js-0.21.1',
+    version: '0.21.1',
+    timeBase: 'instruction boundaries',
+    teaching: false,
+    serial: 'USART transmit callback',
+    adc: true,
+    spi: true,
+    i2c: true,
+  },
+  c3: {
+    target: 'esp32-c3-devkitm-1',
+    name: 'ESP32-C3',
+    short: 'ESP32-C3',
+    logic: 3.3,
+    input: 'IO5',
+    output: 'IO4',
+    engine: 'Teaching model',
+    traceEngine: 'C3 teaching',
+    version: '1',
+    timeBase: 'ordered teaching events',
+    teaching: true,
+    serial: 'teaching print',
+    adc: false,
+    spi: false,
+    i2c: false,
+  },
+}
+export function boardLabel(board: Board) {
+  const profile = profiles[board]
+  return profile.short + (profile.teaching ? ' · Teaching' : '')
 }
 export const rows = 'abcdefghij'
 export const pitch = 2.54
