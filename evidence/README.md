@@ -874,6 +874,10 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Browser checks.** `ffbec7e` passed 197 unit and all 155 non-native browser checks. The 31 offline one-step traces matched `a17fd2a` (620,847 bytes). Lightweight startup increased by 327 / 328 gzip bytes in Labs 01 / 29 with the same requested module groups. The interrupted upgrade fetched 55 of 161 files (251,669 of 3,636,253 gzip bytes).
 
+**Playback clock.** The 15 ms cap per 8 ms callback in `ffbec7e` limited 2× to **1.875×** even with a perfect timer. The [controlled-clock test](../tests/playback.test.ts) advanced 30,000,000 ticks in one second instead of 32,000,000. A 20 ms cap fixed that but raised p95 control response for the dense filter above 54 ms. The new clock uses a 5 ms interval at 2×, a 12 ms live cap and no polling interval while idle. The same test now gives the requested ticks at 2×, 0.01× and 1×. It also checks a one-minute interruption, a trigger, a guided stop and a same-tick replay.
+
+**Real timers.** Run each pair of built workers side by side in Chromium at 0.01×, 1× and 2×. From the first rate reading, measure ticks over 5.5 seconds, alternating RV1 between 75% and 25% (or pressing and releasing SW1) about ten times per second. At a requested 2× the C3 dial went from **1.754 to 2.000×**, the dial with 1 kHz IO4 PWM from **1.765 to 2.000×**, and Uno ButtonLamp from **1.796 to 2.000×**. The filter remained compute-limited: **0.457 to 0.467×**. At 1× / 2× its p95 command-to-reply times went from 34.9 / 36.4 to 28.5 / 28.2 ms. These short local trials measure worker responses, not frame paint times or performance on school hardware.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

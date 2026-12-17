@@ -1,4 +1,5 @@
 import { Lab, emptyFrame, crossed, type Frame, type Stimulus, type Trigger } from './index'
+import { ticksPerSecond } from './clock'
 import { FrameSender } from './transport'
 import type { Circuit } from '../topology'
 
@@ -30,72 +31,85 @@ export type WorkerFrame = Frame & Update & { runId: number; changeId: number }
 let lab: Lab,
   runId = 0,
   changeId = 0,
-  run = false,
+  timer: ReturnType<typeof setInterval> | undefined,
   speed = 1,
   trigger: Trigger | undefined,
   last = 0,
   wall = 0,
   origin = 0,
+  target = 0,
   rate = 0
 let replayEnd = Infinity
-// Longer guided advances yield between slices so Pause, triggers and
-// wiring edits can interrupt them even on a slow classroom machine.
-const stepSlice = 20 * 16000
+const ticksPerMs = ticksPerSecond / 1000
+// Keep free-running slices short enough to service controls on dense circuits.
+// Fixed lesson targets can use a longer slice and still yield between steps.
+const liveSlice = 12 * ticksPerMs
+const stepSlice = 20 * ticksPerMs
 let stepEnd = Infinity
 const sender = new FrameSender()
 function publish(update: Update = {}) {
   if (update.error) {
-    run = false
+    halt()
     trigger = undefined
     postMessage(sender.packet({ ...emptyFrame, runId, changeId, error: update.error, paused: true }))
     return
   }
-  postMessage(sender.packet({ ...lab.frame(!run), runId, changeId, rate, ...update }))
+  postMessage(sender.packet({ ...lab.frame(!timer), runId, changeId, rate, ...update }))
 }
 function stopOnEdge() {
   const fired = trigger
   trigger = undefined
-  run = false
+  halt()
   publish({ triggered: fired })
 }
-function clock() {
+function halt() {
+  clearInterval(timer)
+  timer = undefined
+}
+function startClock() {
+  halt()
   last = wall = performance.now()
-  origin = lab.cpu.cycles
+  target = origin = lab.cpu.cycles
   rate = 0
+  // At 2× an 8 ms interval needs 16 simulated ms even without timer jitter.
+  timer = setInterval(tick, stepEnd === Infinity && speed > 1 ? 5 : 8)
 }
 // A paused click can span an entire revolution. Show the LED over the
 // final millisecond, so earlier clicks do not leave a frozen afterimage.
 function finishTurn(end: number) {
-  if (lab.advance(end - 16000, trigger)) return true
+  if (lab.advance(end - ticksPerMs, trigger)) return true
   lab.beginExposure()
   return lab.advance(end, trigger)
 }
 function tick() {
-  if (!run) return
+  if (!timer) return
   try {
     const start = performance.now()
-    const cycles =
-      stepEnd !== Infinity
-        ? stepSlice
-        : Math.max(1, Math.min(240000, Math.round((start - last) * 16000 * speed)))
+    let until = Math.min(stepEnd, replayEnd, lab.cpu.cycles + stepSlice)
+    if (stepEnd === Infinity) {
+      // Carry fractional ticks and short scheduling delays across callbacks.
+      // After a suspended tab, keep at most one extra slice to catch up.
+      const limit = lab.cpu.cycles + liveSlice
+      target = Math.min(limit + liveSlice, target + (start - last) * ticksPerMs * speed)
+      until = Math.min(replayEnd, limit, Math.round(target))
+    }
     last = start
-    const until = Math.min(stepEnd, replayEnd, lab.cpu.cycles + cycles)
     const stop =
       until === replayEnd && lab.c.parts.some((p) => p.kind === 'encoder')
         ? finishTurn(until)
         : lab.advance(until, trigger)
     if (stop) return stopOnEdge()
     if (lab.cpu.cycles >= replayEnd) {
-      run = false
+      halt()
       replayEnd = Infinity
     }
-    if (lab.cpu.cycles >= stepEnd) run = false
+    if (lab.cpu.cycles >= stepEnd) halt()
     if (start - wall > 250) {
-      rate = (lab.cpu.cycles - origin) / 16000 / (start - wall)
+      rate = (lab.cpu.cycles - origin) / ticksPerMs / (start - wall)
       origin = lab.cpu.cycles
       wall = start
     }
-    if (!run || start - lastPost >= 32) {
+    if (!timer || start - lastPost >= 32) {
       publish()
       lastPost = start
     }
@@ -104,14 +118,13 @@ function tick() {
   }
 }
 let lastPost = 0
-setInterval(tick, 8)
 self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
   try {
     if (cmd.changeId !== undefined) changeId = cmd.changeId
     switch (cmd.type) {
       case 'load':
         runId = cmd.runId
-        run = false
+        halt()
         rate = 0
         replayEnd = Infinity
         lab = new Lab(cmd.c, cmd.firmware)
@@ -120,31 +133,29 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         return
       case 'edit':
         runId = cmd.runId
-        run = false
+        halt()
         replayEnd = Infinity
         lab.edit(cmd.c)
         return publish({ edited: true })
       case 'play':
         stepEnd = Infinity
-        clock()
-        run = true
+        startClock()
         break
       case 'pause':
-        run = false
+        halt()
         break
       case 'powerOff':
-        run = false
+        halt()
         trigger = undefined
         return publish({ poweredOff: true })
       case 'step':
       case 'stepTo':
         if (cmd.type === 'stepTo' && cmd.until > lab.cpu.cycles + stepSlice) {
           stepEnd = cmd.until
-          clock()
-          run = true
+          startClock()
           return tick()
         }
-        run = false
+        halt()
         // An absolute lesson target is idempotent, including two quick taps
         // before the first paused frame has reached the browser.
         if (lab.advance(cmd.type === 'stepTo' ? cmd.until : lab.cpu.cycles + cmd.cycles, trigger))
@@ -155,7 +166,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         if (!end) return publish({ notice: 'Turn queue full. Let the encoder finish this revolution.' })
         // A paused turn is a bounded step, leaving 4 ms for the last
         // contact to settle and the sketch to respond. Triggers still win.
-        if (!run && finishTurn(end)) return stopOnEdge()
+        if (!timer && finishTurn(end)) return stopOnEdge()
         break
       }
       case 'set':
@@ -170,6 +181,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
       }
       case 'speed':
         speed = cmd.speed
+        if (timer && stepEnd === Infinity) startClock()
         return
       case 'send':
         return publish({ notice: lab.send(cmd.text) })
@@ -180,8 +192,7 @@ self.onmessage = ({ data: cmd }: MessageEvent<Request>) => {
         stepEnd = Infinity
         lab.events = cmd.events.slice()
         replayEnd = cmd.end
-        clock()
-        run = true
+        startClock()
         break
     }
     publish()
