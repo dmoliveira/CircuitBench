@@ -137,6 +137,12 @@ In **Interrupts**, **CSV** writes one row per A:B change to `interrupts.csv`. Ea
 
 Live control changes are timestamped inputs. **Reset and power off** stops the processor, releases momentary buttons and retains the final dial, sensor and latching switch settings. A normal **Run** starts from those positions, including after reopening the project. **Replay from reset** instead uses the original controls and applies the recorded changes at their simulation cycles. Editing the circuit never rewinds the processor. Rewiring or accepting host serial input, even while paused, invalidates that run's replay. Rejected input and observing serial output do not. CPU registers, capacitor charge and instrument displays are not restored as a running process.
 
+**Inspect a recording.** Pause and open **Projects → Replay details**. **At reset** lists the original controls. The numbered rows show the actual input order, including changes made while paused at the same tick. Browse eight inputs at a time with the arrows or drag the page slider. The stop tick and engine version appear above the table. Both boards use 16,000 ticks per simulated millisecond. A C3 teaching tick orders statements and inputs; it does not measure a chip instruction.
+
+Try [Lab 30](https://dmoliveira.github.io/CircuitBench/?lab=30). Choose **Step 1 ms**, then **75**, **76** and **100** without stepping between them. Choose **Step 12 ms**. The recording starts at 50% and shows three events at tick 16000. Only 100% lasts until the next ADC read. **SHA-256 fingerprints** identifies the wiring and the actual HEX or applied teaching sketch. Compare those values with a one-page result. An edited draft stays separate.
+
+When replay is unavailable, the project menu explains whether the circuit changed, a serial write was accepted or the recording exceeded a limit. You can still save the current work. Reset and run again for a new recording. Save a snapshot **before** changing the circuit or sending serial input to keep the earlier run.
+
 Each powered rotary encoder click records **4 events**, or **20 with Bounce**. Each is a brush index from 0 through 95. Only events reached by the stop tick are saved. The replay includes chatter even when the checkbox is off after reopening. For example, [open lab 27](https://dmoliveira.github.io/CircuitBench/?lab=27), step 1 ms, enable Bounce, tap CW and export `.cbench`. After import, you should see **15°** with power off. **Replay from reset · 20 events** runs from 0° and stops on `CW 1`.
 
 ## Portable `.cbench` format
@@ -146,10 +152,12 @@ Use **Export .cbench** (`Ctrl/⌘ Shift S`) on one device and **Import .cbench**
 | Entry | Contents |
 | --- | --- |
 | `project.json` | Version, project name, board, placement, parts, jumpers, lesson and eligible input sequence |
-| `part-lock.json` | Board and part model identifiers, SHA-256 of the compiled topology, project document, source and firmware |
+| `part-lock.json` | Board and part model identifiers, replay engine requirements, SHA-256 of the compiled topology, project document, source and firmware |
 | `Sketch.ino` | Editor text, including a draft that has not been compiled |
 | `application.hex` or `teaching.txt` | Uno application or bounded C3 teaching program |
 
 Version 2 checks all four entries before replacing the bench. The reader also accepts version 1 archives with their original topology and image checks. Hashes detect accidental changes; they are not signatures. Import never starts the program or invokes a compiler. For an unassociated source draft, review **Code** before choosing a saved image.
+
+New recordings include an `execution` entry in the lock and in local drafts and snapshots. It specifies the required board target, engine, engine version, time base and ticks per second. A mismatch stops the import before it replaces the open project. Earlier files without this entry use the available engine; re-exporting records that engine requirement. Update an older offline copy of CircuitBench before importing a new recording.
 
 The [reader](../packages/schema/project.ts) bounds the archive at 600,000 bytes, the manifest at 380,000 bytes and the source at 180,000 bytes. It rejects extra or repeated entries, invalid UTF-8, unknown device fields, invalid sockets, conflicting placements, invalid firmware and out-of-range or unordered inputs. The replay limit is 4,096 events and 30 virtual minutes.

@@ -807,6 +807,16 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Upgrade from `dfb544c`.** All 30 starters opened offline. The one-step trace matched all 28 Uno digests (609,633 bytes). Replacing just `"engineVersion":"2"` with version 1 in the 4,438-byte C3 lamp trace recovered its earlier digest. The new IO0 trace was 2,627 bytes. Lab 01 / 29 lightweight starts used 219,948 / 229,615 gzip bytes, up 2,117 / 2,135 with the same requested module groups. After interruption the successful upgrade fetched 64 of 155 assets (336,444 of 3,621,634 gzip bytes).
 
+## Cycle 44 · Inspect a saved replay
+
+**[Replay details](../docs/projects.md#history-and-replay) · [version checks](../tests/project.test.ts) · [browser recovery](../e2e/projects.pw.ts).** The replay requirement in `part-lock.json` identifies the target, engine, version, time base and ticks per second. The existing image and source hashes still identify the executable and editor draft separately. The [reader](../packages/schema/project.ts) accepts a legacy lock without an execution requirement and checks all five fields when present. The same check applies to local recordings. The wiring fingerprint shown beside the program uses the [one-page result definition](../apps/web/inventory.ts); the lock’s topology digest also covers starting part settings.
+
+**Matched projects.** 62 previously written archives opened, exported and reopened: one schema 1 Uno, 59 schema 2 Uno and two schema 2 C3. The 47 distinct simulations matched the previous input log and trace hashes (272 applied inputs, 3,315,100 trace bytes). Runs without a recording used a 1 ms step. The added lock data took 150–155 uncompressed bytes for each of 60 recordings. A different engine, version, board, clock unit or tick rate failed validation. A snapshot with a mismatched C3 version left the open Uno’s 1 ms trace byte-identical.
+
+**Paused serial recovery.** On `11ed078`, stepping Lab 13 for 1 ms, sending `abc` while paused and reloading changed the number of replay actions from 1 → 0 → 1. The accepted send changed neither the pause tick nor a physical setting, so the browser still had the earlier recording. Including replay eligibility and event count in the recovery trigger produced 1 → 0 → 0. The separate snapshot taken before sending still replayed, with zero pending or transmitted bytes.
+
+**Input order and limits.** In [Lab 30](../e2e/c3-adc.pw.ts) nine paused changes at tick 16000 survived reloading. The last position was 100%, the start was 50%, and replay reproduced the ADC CSV. The [runtime checks](../tests/runtime.test.ts) accepted exactly 4,096 changes and exactly 30 simulated minutes. One extra event or tick disabled replay, while the last applied setting remained available.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
