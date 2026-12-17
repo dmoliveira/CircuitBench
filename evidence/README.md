@@ -850,6 +850,30 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Hosted comparison.** Fourteen hosted files matched the retained release, including all 161 digests in the service worker (5,478,456 raw bytes). With the browser disconnected after installation, the hosted lightweight bench reproduced the local WebGL and lightweight results: 26 illustrations, 16 logged intervals, 36 guide layouts per run, two one-page print formats and identical replay. All **19 downloads** matched byte for byte (463,831 bytes) with the clocks set to 1970 in Pago Pago, 2101 in Kiritimati and 2036 in UTC. The 1,197-byte **Fast pulses** project had SHA-256 `f57543a251f1763a6b306a89f79bfdd73443247b23ee13fb6a468bdbc31e22c2` in each case.
 
+## Cycle 46 · Simulation history and playback
+
+**Reproduce.** Run `node --import tsx tools/frames.mjs path/to/previous/dist dist > build/frames.json` after building both versions. With only `dist`, the [benchmark](../tools/frames.mjs) checks repeatability. Each case runs a fresh production worker in Chromium. After an initial run and eight warm-up requests, time each command through reconstruction of the complete frame on the main thread. Count rows across the scope, ADC, serial bytes, serial formats and recorded controls. After timing, hash the UTF-8 JSON for every reconstructed frame. The script checks those hashes across builds and three repetitions in alternating order.
+
+**Results.** `a17fd2a` → `ffbec7e`, Chromium 160.0.8195.19, Apple M5 Pro. All **988 frames** per repetition matched (1,404,144,379 bytes of reconstructed JSON). Worker traffic went from **2,454,975 to 111,112 history rows**, 95.47% fewer. This counts rows, not network or memory bytes. Times below are the median of the three run medians in milliseconds, excluding React, painting and hashing.
+
+| Workload | Requests | Rows before → after | Median ms before → after |
+|---|---:|---:|---:|
+| Uno button · 1 ms | 96 | 1,437 → 3 | 0.300 → 0.315 |
+| Uno PWM · 1 ms | 96 | 143,673 → 104 | 10.565 → 0.510 |
+| Uno SPI · 1 ms | 96 | 288,772 → 336 | 21.905 → 0.450 |
+| Uno filter · 1 ms | 96 | 197,988 → 9,804 | 20.555 → 3.217 |
+| Uno filter · 32 ms | 12 | 25,332 → 24,624 | 77.902 → 71.588 |
+| C3 dial · 32 ms | 96 | 386,260 → 2,023 | 0.880 → 0.065 |
+| C3 UTF-8 and ADC · 32 ms | 96 | 386,969 → 42,221 | 0.967 → 0.215 |
+| C3 1 kHz · 32 ms | 112 | 229,376 → 7,168 | 12.882 → 1.207 |
+| C3 2 kHz · 64 ms | 96 | 196,608 → 24,576 | 14.922 → 3.990 |
+| C3 1 kHz · 0.32 ms | 96 | 196,608 → 61 | 12.217 → 0.190 |
+| C3 paused dial changes | 96 | 401,952 → 192 | 1.312 → 0.105 |
+
+**Limits.** The small button trace added 0.015 ms in this run. A 32 ms filter step replaces the entire electrical window, so the [sender](../packages/runtime/transport.ts) must still provide 2,048 states. The [transport tests](../tests/transport.test.ts) cover complete and partial eviction, paused inputs at the same tick, frozen readings and discarded packets during wiring edits. The [filter test](../e2e/filter.pw.ts) checks that two non-overlapping scope windows still have a common ADC and serial prefix.
+
+**Browser checks.** `ffbec7e` passed 197 unit and all 155 non-native browser checks. The 31 offline one-step traces matched `a17fd2a` (620,847 bytes). Lightweight startup increased by 327 / 328 gzip bytes in Labs 01 / 29 with the same requested module groups. The interrupted upgrade fetched 55 of 161 files (251,669 of 3,636,253 gzip bytes).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
