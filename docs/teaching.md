@@ -482,7 +482,7 @@ Measured examples: [Wiper](images/sweep-07.svg) · [Light](images/sweep-14.svg) 
 
 1. **Watch a pulse.** In **Lab guide** (on phones, **PWM**) choose **Step 8 ms**. Note **IO4 now**, **IO4 mean** and **LED1 mean**. Choose **Next edge**, then **Log PWM**. The instantaneous voltage has fallen to zero. The mean still describes the last complete cycle. Step to the next edge again. Choose **Mark cycle** and check the channel 2 mean between the scope cursors.
 2. **Explain half duty.** The simulated output and LED add 25 Ω and 10 Ω to R1; the red LED has a 2 V knee. While high, the current is `(3.3 − 2) / 1035 = 1.256 mA`. The loaded high voltage is `3.3 − 25 × 0.001256 = 3.269 V`. At 50% duty, each mean is half its high value. The LED is drawing pulses of current, even when the display looks steady.
-3. **Find the limit.** Each new preset loads a 1 kHz sketch and powers off. Step 8 ms again. Compare codes 254 and 255. For 254, choose **Next edge** twice and subtract the two teaching ticks in the notes after logging each one. The low interval is just 125 ticks, or **7.8125 µs**. Code 255 holds IO4 high. **Mark level** then selects a 1 ms observation, with no measured period.
+3. **Find the limit.** Each new preset loads a 1 kHz sketch and powers off. Step 8 ms again. Compare codes 254 and 255. For 254, the guide shows **High 992.1875 µs · Low 7.8125 µs**. Check the low interval yourself: choose **Next edge → Log PWM** twice and subtract the two stop ticks in the notes. Divide the difference of 125 ticks by 16 ticks per microsecond. Code 255 holds IO4 high. **Mark level** then selects a 1 ms observation, with no measured period.
 
 | 8-bit code | Observed high time | Mean IO4 | Mean LED1 |
 |---:|---:|---:|---:|

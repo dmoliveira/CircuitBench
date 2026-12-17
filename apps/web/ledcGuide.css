@@ -1,6 +1,8 @@
 .ledcGuide,.ledcControls,.ledcMeasured{display:grid;gap:6px;min-width:0}
 .ledcGuide{margin-top:10px;color:#dce6e9;font-size:12px;overflow-wrap:anywhere}
-.ledcGuide small,.ledcGuide p{font-size:11px;line-height:1.4;color:#b9cacc}
+.ledcGuide p{font-size:11px;line-height:1.4;color:#b9cacc}
+.ledcGuide .pulseTimes{display:block;color:#dce6e9;font-size:12px;font-variant-numeric:tabular-nums}
+.ledcGuide .peak{white-space:nowrap}
 .ledcControls>div,.ledcActions,.ledcGuide dl{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0}
 .ledcGuide button{min-width:0;min-height:36px;flex:1;background:#283439;border:1px solid #425154;padding:4px 1px;gap:4px;font-size:12px}
 .ledcGuide button:hover:not(:disabled,[aria-disabled=true]){border-color:var(--gold)}
@@ -12,15 +14,36 @@
 .ledcGuide dl>div:last-child{flex:1.13}
 .ledcGuide dd{margin:3px 0 0;font:500 13px var(--mono);color:var(--mint)}
 .ledcGuide dl>div:first-child dd{color:#8bceff}
-.contrast .ledcGuide :is(p,small,button){font-size:13px}
+.contrast .ledcGuide :is(p,.pulseTimes,button){font-size:13px}
 .guideBody:has(.ledcGuide) .paper h2{margin:5px 0}
 @media(max-height:800px) and (min-width:1000px),(max-height:620px) and (max-width:560px){
   .guideBody:has(.ledcGuide){padding-block:7px}
-  .guideBody:has(.ledcGuide) .paper{padding-block:6px}
+  .guideBody:has(.ledcGuide) button.paper{padding-block:6px}
   .guideBody:has(.ledcGuide) .paper h2{font-size:16px;margin-bottom:0}
   .ledcGuide{margin-top:5px}
   .ledcGuide,.ledcControls,.ledcMeasured{gap:4px}
   .ledcGuide button{min-height:32px}
+}
+/* The expanded scope can leave less room than a phone in portrait.
+   Fit the controls to the actual height of the remaining guide. */
+@media(min-width:1000px){
+  .guideBody:has(.ledcGuide){container:ledc / size}
+  @container ledc (max-height:350px){
+    .guideBody:has(.ledcGuide) button.paper{padding:6px 24px 6px 8px}
+    .guideBody:has(.ledcGuide) .paper h2{font-size:14px;margin:0}
+    .ledcGuide{margin-top:5px}
+    .ledcGuide,.ledcControls,.ledcMeasured{gap:4px}
+    .ledcGuide button{min-height:32px}
+    .ledcGuide dl>div{padding-block:3px}
+  }
+  @container ledc (max-height:270px){
+    .paperMeta{display:none}
+    .ledcGuide{margin-top:3px}
+    .ledcGuide,.ledcControls,.ledcMeasured{gap:3px}
+    .ledcGuide dl>div{padding-block:2px}
+    .ledcMeasured strong{margin-top:0}
+    .ledcGuide p{line-height:1.2}
+  }
 }
 @media(min-width:561px) and (max-width:999px) and (max-height:530px){
   .guideBody:has(.ledcGuide){grid-template-columns:repeat(2,minmax(0,1fr));padding-block:5px}

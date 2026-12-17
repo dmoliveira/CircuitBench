@@ -4,7 +4,7 @@ import { ticksPerSecond } from '../../packages/runtime/clock'
 import type { Frame } from '../../packages/runtime/frame'
 import type { Circuit } from '../../packages/topology'
 import { current, voltage } from './branches'
-import { ledcResult } from './ledc'
+import { ledcResult, pulseTimes } from './ledc'
 import { ReadingLog, waiting, type ReadingTools } from './ReadingLog'
 import './ledcGuide.css'
 
@@ -51,7 +51,7 @@ export default function LedcGuide({
     <section className="ledcGuide readingGuide" aria-label="IO4 PWM experiment">
       <div className="ledcControls">
         <div>
-          <b>IO4 · Load code</b>
+          <b>1 kHz presets reset the run</b>
           <span>{setting}</span>
         </div>
         <div role="group" aria-label="8-bit duty presets">
@@ -60,6 +60,7 @@ export default function LedcGuide({
               key={code}
               disabled={busy}
               aria-label={`Load duty ${code}`}
+              title={`Load an 8-bit, 1 kHz sketch with duty code ${code}`}
               aria-pressed={selected?.code === code}
               onClick={() => {
                 if (selected?.code !== code) load(source)
@@ -69,7 +70,6 @@ export default function LedcGuide({
             </button>
           ))}
         </div>
-        <small>Presets load a 1 kHz sketch and reset the run.</small>
         <div className="ledcStep">
           <button
             aria-disabled={busy}
@@ -123,10 +123,11 @@ export default function LedcGuide({
         </div>
         {reading && (
           <p>
+            {reading.hz && <span className="pulseTimes">{pulseTimes(reading)}</span>}
             {reading.hz
-              ? `High ${reading.high} of ${reading.end - reading.start} ticks`
+              ? `High ${reading.high}/${reading.end - reading.start} ticks`
               : 'No measured period'}{' '}
-            · peak {voltage(reading.peak)}
+            · <span className="peak">peak {voltage(reading.peak)}</span>
             {reading.meanAmps == null && ' · LED1 missing'}
             {timer &&
               timer.pending &&
