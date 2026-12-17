@@ -71,6 +71,9 @@ export function catalogue(html: string) {
       lesson.board === 'c3' &&
         lesson.adc &&
         'GPIO0 IO0 ADC1 CH0 12-bit raw clipping attenuation saturation',
+      lesson.board === 'c3' &&
+        lesson.key === 'pwm' &&
+        'GPIO4 IO4 ledcAttach ledcWrite pulse width modulation duty cycle timer frequency resolution',
       lesson.classroom && 'replay',
     ].filter(Boolean)
     return (

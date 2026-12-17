@@ -1,19 +1,24 @@
 import { useState } from 'react'
-import { ArrowLeftRight, Binary, Cpu, Lightbulb, SquareTerminal } from 'lucide-react'
-import { dialSketches, sketches } from '../../packages/board-c3/examples'
+import { ArrowLeftRight, Binary, Cpu, Lightbulb, SquareTerminal, Activity } from 'lucide-react'
+import { dialSketches, pwmSketches, sketches } from '../../packages/board-c3/examples'
 import { profiles } from '../../packages/topology'
+import type { Example } from '../../packages/topology/examples'
 
 export default function TeachingExamples({
-  dial,
+  starter,
   loaded,
   apply,
 }: {
-  dial: boolean
+  starter: Example
   loaded?: string
   apply: (source: string, name: string) => void
 }) {
-  const choices = dial ? dialSketches : sketches
-  const icons = dial ? [SquareTerminal, Cpu, Binary] : [Lightbulb, ArrowLeftRight, SquareTerminal]
+  const { choices, icons, lab } =
+    starter === 'pwm'
+      ? { choices: pwmSketches, icons: [Lightbulb, Activity, ArrowLeftRight], lab: 31 }
+      : starter === 'pot'
+        ? { choices: dialSketches, icons: [SquareTerminal, Cpu, Binary], lab: 30 }
+        : { choices: sketches, icons: [Lightbulb, ArrowLeftRight, SquareTerminal], lab: 16 }
   const [chosen, choose] = useState(() =>
     Math.max(
       0,
@@ -37,7 +42,7 @@ export default function TeachingExamples({
       </div>
       <section key={chosen} aria-label={sketch.name}>
         <div className="eyebrow">
-          {profiles.c3.engine} · {profiles.c3.logic} V · Lab {dial ? '30' : '16'}
+          {profiles.c3.engine} · {profiles.c3.logic} V · Lab {lab}
         </div>
         <h3>{sketch.question}</h3>
         <p>{sketch.tryIt}</p>

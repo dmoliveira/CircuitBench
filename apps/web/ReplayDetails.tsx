@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { emptyFrame } from '../../packages/runtime/frame'
-import { ticksPerSecond } from '../../packages/runtime/replay'
+import { replayEngine, ticksPerSecond } from '../../packages/runtime/replay'
 import { profiles, type Part } from '../../packages/topology'
 import { ranges, setting } from './LiveControl'
 import { circuitIdentity, inventory } from './inventory'
@@ -22,12 +22,15 @@ const pageSize = 8
 
 export default function ReplayDetails({
   capture: { initial, end, events },
+  image,
   imageHash,
 }: {
   capture: Recording
+  image: string
   imageHash: string
 }) {
   const profile = profiles[initial.board]
+  const { ledc } = useMemo(() => replayEngine({ circuit: initial, image }), [initial, image])
   const wiring = useDigest(useMemo(() => circuitIdentity(initial), [initial]))
   const inputs = useMemo(
     () => new Map(initial.parts.filter((p) => position(p) !== undefined).map((p) => [p.id, p])),
@@ -41,6 +44,7 @@ export default function ReplayDetails({
   return (
     <section className="replayDetails" aria-label="Replay details">
       <strong>{profile.name}</strong> · {profile.engine} v{profile.version}
+      {ledc && ` · ${ledc}`}
       <p>
         {inventory(initial)} · {profile.timeBase}
         <br />

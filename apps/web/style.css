@@ -401,6 +401,8 @@ button.paper,button.paper:hover:not(:disabled){display:block;position:relative;w
   .trayNav:has(.quickCompare) .trayTabs button:nth-child(2) span{display:none}
 }
 .trayTabs .moreTools{color:#c4d0d1;min-width:44px;justify-content:center}
+.quickPwm{flex-shrink:0;color:var(--mint);border:1px solid #477369;background:#203d37;font-size:12px;padding:6px 9px;gap:4px}
+@media(max-width:560px){.quickPwm span{display:none}}
 @media(max-height:820px){
   .lampIntro .paper .lampPath{max-height:77px}
   .lampIntro .step{padding-bottom:5px}

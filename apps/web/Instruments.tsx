@@ -106,6 +106,7 @@ type Props = {
   show: (i: number) => void
   adcIndex?: number
   openDial?: () => void
+  openPwm?: () => void
   chooseAdc: (index?: number) => void
   hash: string
   multimeter: MeterProps
@@ -148,6 +149,7 @@ export function Instruments({
   show,
   adcIndex,
   openDial,
+  openPwm,
   chooseAdc,
   hash,
   multimeter,
@@ -532,6 +534,11 @@ export function Instruments({
     <section className="tray">
       <div className="trayNav">
         {quickHold && <div className="lampBar">{quickHold}</div>}
+        {openPwm && (
+          <button className="quickPwm" aria-label="PWM controls" onClick={openPwm}>
+            PWM<span>controls</span>
+          </button>
+        )}
         <div className="trayTabs" ref={tabStrip}>
           {quickBuild && (
             <button

@@ -39,6 +39,7 @@ import type { ChargeTools } from './ChargeGuide'
 import type { DriverTools } from './DriverGuide'
 import type { BridgeTools } from './BridgeGuide'
 import type { FilterTools } from './FilterGuide'
+import type { LedcTools } from './LedcGuide'
 import type { LatencyTools } from './LatencyGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
@@ -58,6 +59,7 @@ const ChargeGuide = panel('charging experiment', () => import('./ChargeGuide'))
 const DriverGuide = panel('GPIO voltage drops', () => import('./DriverGuide'))
 const BridgeGuide = panel('bridge balance', () => import('./BridgeGuide'))
 const FilterGuide = panel('PWM filter', () => import('./FilterGuide'))
+const LedcGuide = panel('IO4 PWM', () => import('./LedcGuide'))
 const LatencyGuide = panel('serial delay', () => import('./LatencyGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
@@ -101,6 +103,7 @@ type Props = {
   driver?: DriverTools
   bridge?: BridgeTools
   filter?: FilterTools
+  ledc?: LedcTools
   latency?: LatencyTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
@@ -206,6 +209,7 @@ export default function Guide(props: Props) {
               props.driver ||
               props.bridge ||
               props.latency ||
+              props.ledc ||
               props.filter ? null : (
               <div className="doodle">
                 <PartArt
@@ -266,6 +270,7 @@ export default function Guide(props: Props) {
           {props.driver && <DriverGuide {...props.driver} c={c} t={props.t} f={f} edit={props.edit} />}
           {props.bridge && <BridgeGuide {...props.bridge} c={c} t={props.t} f={f} edit={props.edit} />}
           {props.filter && <FilterGuide {...props.filter} c={c} t={props.t} f={f} set={props.set} />}
+          {props.ledc && <LedcGuide {...props.ledc} c={c} f={f} />}
           {props.latency && <LatencyGuide {...props.latency} c={c} t={props.t} f={f} />}
           {control && props.sampling && (
             <SampleGuide

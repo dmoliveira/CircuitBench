@@ -29,11 +29,13 @@ export function ReplayUnavailable({ issue }: { issue: ReplayIssue }) {
 
 export function ReplayControl({
   capture,
+  image,
   imageHash,
   stale,
   replay,
 }: {
   capture: Recording
+  image: string
   imageHash: string
   stale: boolean
   replay: () => void
@@ -51,7 +53,7 @@ export function ReplayControl({
       </button>
       <details className="saveGuide" onToggle={(e) => show(e.currentTarget.open)}>
         <summary>Replay details</summary>
-        {open && <ReplayDetails capture={capture} imageHash={imageHash} />}
+        {open && <ReplayDetails capture={capture} image={image} imageHash={imageHash} />}
       </details>
     </>
   )

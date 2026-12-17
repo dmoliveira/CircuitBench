@@ -20,6 +20,9 @@ test.describe('lesson discovery', () => {
     await expect(cards.getByRole('heading')).toHaveText(['Analogue input', 'C3 ADC saturation'])
     await page.getByLabel('Search lessons').fill('GPIO0 12-bit')
     await expect(cards.getByRole('heading')).toHaveText('C3 ADC saturation')
+    await page.getByLabel('Search lessons').fill('IO4 PWM')
+    await expect(cards.getByRole('heading')).toHaveText('C3 LEDC dimmer')
+    await expect(cards.locator('.kit')).toHaveText('Resistor · LED')
     await page.getByLabel('Search lessons').fill('7-segment')
     await expect(cards.getByRole('heading')).toHaveText([
       'Seven-segment display',

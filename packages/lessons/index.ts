@@ -666,4 +666,31 @@ export const lessons: Lesson[] = [
     change:
       'In Code → Examples apply Raw and bit. Run from 0% to 50%, then from 100% to 50%. Why can the same ADC code accompany a different digital bit?',
   },
+  {
+    key: 'pwm',
+    board: 'c3',
+    name: 'C3 LEDC dimmer',
+    level: 'Intermediate',
+    figure: {
+      image: 'c3-ledc.svg',
+      caption:
+        'Code 128 holds IO4 high for 500 µs each millisecond. LED1 draws 1.256 mA while high and averages 0.628 mA. Code 254 still pulses; 255 stays high.',
+    },
+    question: 'Does half duty mean half voltage?',
+    predict: 'IO4 drives a red LED through 1 kΩ. What will a single reading show at 50% duty?',
+    test: 'In Lab guide choose Step 8 ms. Compare IO4 now with the mean. Tap Next edge twice. Log PWM, then Mark cycle. Try codes 0, 254 and 255, stepping each time. Which have a measurable period?',
+    why: 'LEDC switches IO4 between low and high while the sketch waits. At code 128 it is high for 128 of 256 counts. The LED draws current then, so the pin falls slightly below 3.3 V. Its mean is half the loaded high voltage. The largest code, 255, holds the pin high continuously.',
+    change:
+      'In Code → Examples apply Fast pulses. What changes when both the period and high time halve? Then try Two levels and compare two successive 8 ms steps.',
+    scope: {
+      probes: [
+        ['3V3', 'GND'],
+        ['IO4', 'GND'],
+      ],
+      period: 'IO4',
+      branch: 'LED1',
+      msPerDiv: 0.5,
+      channel: 1,
+    },
+  },
 ]

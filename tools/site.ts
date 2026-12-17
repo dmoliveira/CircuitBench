@@ -1474,6 +1474,105 @@ if path.exists():
         print("Distinct measured voltages giving 4095:", len(top))
 else:
     print("Save the C3 ADC export as lab30.csv. Compare teaching ticks with your notes.")`,
+  `# Lab 31 · IO4 PWM. Predict the mean for a red LED with the starter load.
+import json, math, pathlib
+
+def pwm_fraction(code, bits):
+    levels = 2**bits
+    return 1 if code == levels - 1 else code / levels
+
+on_A = (3.3 - 2) / (25 + 1000 + 10)  # pad, R1 and LED slope in Ω
+for code in (0, 64, 128, 192, 254, 255):
+    d = pwm_fraction(code, 8)
+    print(f"{code:3} · {100*d:7.3f}% · mean IO4 {d*(3.3-25*on_A):.6f} V · LED1 {1000*d*on_A:.6f} mA")
+
+def teaching_tick(ps):
+    if not isinstance(ps, str) or not ps.isdecimal() or int(ps) % 62500:
+        raise ValueError("Expected whole teaching ticks (62500 ps each).")
+    return int(ps) // 62500
+
+def io4_interval(data):
+    # The timer describes intent. Use electrical events, not a cursor label,
+    # to measure how long the pin was high and how much current flowed.
+    if (data["schema"], data["board"], data["engine"], data["engineVersion"], data["clockHz"],
+        data["interpolation"], data["units"]["IO4"], data["units"]["LED1"]) != (
+        1, "c3", "C3 teaching", "2", 16000000, "hold", "V", "A"):
+        raise ValueError("Choose Export trace JSON in the C3 dimmer with LED1 fitted.")
+    timer = data["ledc"]
+    if timer["model"] != "LEDC-1" or timer["pin"] != "IO4":
+        raise ValueError("Expected the IO4 teaching timer.")
+    bits, code, hz = timer["resolutionBits"], timer["duty"], timer["frequencyHz"]
+    origin, since = timer["startTick"], timer.get("activeSinceTick")
+    end = teaching_tick(data["endPs"])
+    period, high = timer["periodTicks"], timer["highTicks"]
+    if (not all(type(x) is int for x in (bits, code, hz, origin, since, period, high))
+        or not 4 <= bits <= 10 or not 0 <= code < 2**bits or hz not in (500,1000,2000)
+        or period*hz != 16000000 or not 0 <= origin < since <= end or (since-origin) % period):
+        raise ValueError("Check the IO4 timer or step until after the first rollover.")
+    ideal = pwm_fraction(code, bits)
+    if high != math.floor(period*ideal + 0.5):
+        raise ValueError("The duration in the timer record disagrees with the duty code.")
+
+    # Reassemble by event ID. At a shared tick only the final state lasts.
+    rows = sorted(data["signals"], key=lambda r: r["id"])
+    states, previous, after = {}, -1, since
+    for i, r in enumerate(rows):
+        t = teaching_tick(r["tPs"])
+        if type(r["id"]) is not int or r["id"] != i or not previous <= t <= end:
+            raise ValueError("Missing event or reversed time.")
+        if r.get("rewired"):
+            after = max(after, t + 1)
+        states[t] = (r["bits"]["IO4"], r["values"])
+        previous = t
+    times = list(states)
+    if not times or end - max(after, times[0]) < period:
+        raise ValueError("Step again for a complete interval with this code and wiring.")
+    if 0 < ideal < 1:
+        rises = [b for a,b in zip(times, times[1:]) if b >= after
+                 and (states[a][0], states[b][0]) == (0,1)]
+        if len(rises) < 2:
+            raise ValueError("Need two observed IO4 rises.")
+        a, b = rises[-2:]
+        if (b-a != period or (a-origin) % period or end-b >= period):
+            raise ValueError("Check pulse spacing and the most recent rise.")
+        measured_hz = 16000000 / (b-a)
+    else:
+        a, b, measured_hz = end-period, end, None  # observe a level; no measured frequency
+
+    high_time = volt_ticks = amp_ticks = 0
+    for t, stop in zip(times, times[1:] + [end]):
+        left, right = max(a, t), min(b, stop)
+        if right <= left:
+            continue
+        bit, values = states[t]
+        v, amps = values["IO4"], values["LED1"]
+        if (type(bit) is not int or bit not in (0,1) or
+            not all(type(x) in (int,float) and math.isfinite(x) for x in (v,amps))):
+            raise ValueError("Missing or ambiguous IO4 / LED1 reading.")
+        if (bit and right > a + high) or (not bit and left < a + high):
+            raise ValueError("The measured IO4 levels do not follow the requested pulse.")
+        dt = right - left
+        high_time += bit * dt
+        volt_ticks += v * dt
+        amp_ticks += amps * dt
+    return dict(start=a, end=b, code=code, bits=bits, hz=measured_hz, high=high_time,
+                mean=volt_ticks/(b-a), meanAmps=amp_ticks/(b-a), ideal=ideal)
+
+files = sorted(pathlib.Path().glob("lab31-*.json"))
+if not files:
+    print("Optional: save trace exports as lab31-half.json, lab31-fast.json and lab31-open.json.")
+for path in files:
+    try:
+        r = io4_interval(json.loads(path.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as error:
+        print("Skipped", path, "·", error)
+        continue
+    ticks = r["end"] - r["start"]
+    observed = r["high"]/ticks
+    timing = f'{r["hz"]:.0f} Hz · high {r["high"]/16:.4f} µs' if r["hz"] else "steady · no period"
+    print(f'{path} · code {r["code"]} at {r["bits"]} bits · ticks {r["start"]}–{r["end"]}')
+    print(f'  {timing} · {100*observed:.4f}% · rounding {r["high"]-ticks*r["ideal"]:+.4f} ticks')
+    print(f'  mean IO4 {r["mean"]:.6f} V · mean LED1 {1000*r["meanAmps"]:.6f} mA')`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -1512,6 +1611,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'filter'
           ? `\n\n**Check your data:** With the starter values, use **Mark cycle → Export trace JSON** at each settled S1 position. Name the files \`filter-a.json\` and \`filter-b.json\`. The cell uses the raw voltages and currents to identify the switch and fit τ independently on each half of the pulse. It compares one pair per A0 setting. It can check agreement of adjacent cycles, but a clipped trace alone cannot verify the whole settling wait. Why does the fitted τ exceed the component prediction by about half a simulation step?`
+          : '') +
+        (l.board === 'c3' && l.key === 'pwm'
+          ? `\n\n**Check your data:** On the starter choose **Step 8 ms → Export trace JSON**. Save as \`lab31-half.json\`. Try **Fast pulses** and save \`lab31-fast.json\`. Restore the example, disconnect W2, step again and save \`lab31-open.json\`. The cell integrates the last complete IO4 cycle from the raw events. Which two experiments have the same duty and different currents? Try code 254 at 2000 Hz. Why does the model round the width by half a tick? [Compare 26 simulated and ngspice readings](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/c3-ledc.csv).`
           : '') +
         (l.sweep
           ? l.board === 'c3'

@@ -5,6 +5,7 @@ import { lampPath, type ButtonSteps, type LampReference } from '../../packages/l
 import { dividerPair, dividerReading, type DividerState } from '../../packages/lessons/divider'
 import { chargePath, chargePoint } from '../../packages/lessons/charging'
 import { filterExperiment, filterPath } from '../../packages/lessons/filter'
+import { ledcExperiment } from '../../packages/lessons/ledc'
 import {
   latencyPath,
   latencyReading,
@@ -22,6 +23,7 @@ import { dividerResult, loadEffect } from './divider'
 import { driverExperiment } from './driver'
 import { filterCircuit, filterDifference, filterResult } from './filter'
 import { latencyCircuit, latencyResult } from './latency'
+import { ledcResult } from './ledc'
 import { ranges } from './LiveControl'
 import { format, readMeter, type MeterState, type meterPaths } from './multimeter'
 import { rgbReading } from './rgb'
@@ -154,6 +156,13 @@ export function measurements({
   latency,
 }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string; circuit?: Circuit }[] = []
+  if (f.ledc) {
+    const { reading, reason } = ledcExperiment(c, f)
+    if (reading) {
+      const item = ledcResult(reading)
+      options.push({ source: item.source, reading: item })
+    } else options.push({ source: 'IO4 · LEDC', reason })
+  }
   if (latency && latencyPath(c, t)) {
     const { reading: r, reason } = latencyReading(f)
     if (r) {

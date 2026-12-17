@@ -1,14 +1,79 @@
 import { expect, test } from 'vitest'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { lessonSource, pwmSource, TeachingC3 } from '../packages/board-c3'
+import { ledcSource, lessonSource, pwmSource, TeachingC3 } from '../packages/board-c3'
+import { pwmSketches } from '../packages/board-c3/examples'
 import { capture, measure, series } from '../packages/instruments'
+import { ledcExperiment, nextPwmEdge } from '../packages/lessons/ledc'
 import { Lab } from '../packages/runtime'
 import { pack, sha, unpack, type Project } from '../packages/schema/project'
 import { example } from '../packages/topology/examples'
 
 const dimmer = () => example('pwm', 'c3')
-const program = (hz: number, bits: number, code: number) =>
-  pwmSource.replace('1000, 8', `${hz}, ${bits}`).replace('4, 128', `4, ${code}`)
+
+test('next edge follows the delayed attachment and rounded timer phase', () => {
+  const c = dimmer()
+  const lab = new Lab(c, ledcSource(254, 2000).replace('ledcAttach', 'pinMode(0, INPUT); ledcAttach'))
+  lab.advance(8159)
+  expect(nextPwmEdge(lab.frame(true))).toBeUndefined()
+  lab.advance(8160)
+  expect(nextPwmEdge(lab.frame(false))).toBeUndefined()
+  for (const [tick, bit] of [
+    [16098, 0],
+    [16160, 1],
+    [24098, 0],
+    [24160, 1],
+  ]) {
+    const edge = nextPwmEdge(lab.frame(true))!
+    expect(edge).toBe(tick)
+    lab.advance(edge)
+    expect(lab.reading.logic.IO4).toBe(bit)
+  }
+  expect(ledcExperiment(c, lab.frame(true)).reading).toMatchObject({
+    start: 16160,
+    end: 24160,
+    high: 7938,
+  })
+})
+
+test.each(pwmSketches)('$name uses observed intervals after the current write', ({ name, source }) => {
+  const c = dimmer()
+  const lab = new Lab(c, source)
+  const observe = () => ledcExperiment(c, lab.frame(true)).reading
+  lab.advance(16000 * 8)
+  const first = observe()!
+  expect(first.hz).toBe(name === 'Fast pulses' ? 2000 : 1000)
+  const fraction = name === 'Two levels' ? 0.25 : 0.5
+  expect(first.high / (first.end - first.start)).toBe(fraction)
+  expect(first.meanAmps).toBeCloseTo((fraction * 1.3) / 1035, 12)
+  expect(first.mean).toBeCloseTo(fraction * (3.3 - (25 * 1.3) / 1035), 12)
+  if (name === 'Two levels') {
+    lab.advance(16000 * 11)
+    expect(observe()).toBeUndefined()
+    lab.advance(16000 * 16)
+    expect(observe()).toMatchObject({ high: 12000, code: 192, hz: 1000 })
+  }
+  // The setting alone does not prove there were observable levels.
+  const frame = lab.frame(true)
+  for (const sample of frame.trace) sample.bits.IO4 = 'X'
+  expect(ledcExperiment(c, frame).reading).toBeUndefined()
+})
+
+test('the last interval must belong to this wiring, even for a constant level', () => {
+  const c = dimmer()
+  const lab = new Lab(c, ledcSource(255))
+  const observe = () => ledcExperiment(lab.c, lab.frame(true)).reading
+  lab.advance(128000)
+  expect(observe()?.hz).toBeUndefined()
+  expect(observe()?.meanAmps).toBeCloseTo(1.3 / 1035, 12)
+  lab.edit({ ...c, wires: [c.wires[0]] })
+  expect(observe()).toBeUndefined()
+  lab.advance(256000)
+  expect(observe()).toMatchObject({ meanAmps: 0, high: 16000, hz: undefined })
+  expect(observe()?.mean).toBeCloseTo(3.3, 12)
+  lab.edit({ ...c, parts: [c.parts[0]] })
+  lab.advance(384000)
+  expect(observe()).toMatchObject({ meanAmps: undefined, high: 16000 })
+})
 
 test('the scope observes a loaded IO4 waveform; a cut return changes voltage and LED current, not timing', () => {
   const c = dimmer()
@@ -45,7 +110,7 @@ test.each([500, 1000, 2000])(
       let previous = -1
       const top = 2 ** bits - 1
       for (let code = 0; code <= top; code++) {
-        const lab = new Lab(c, program(hz, bits, code))
+        const lab = new Lab(c, ledcSource(code, hz, bits))
         lab.advance(4 * period)
         const w = { start: 2 * period, end: 4 * period, span: 2 * period }
         const signal = series(lab.trace, w, { pin: 'IO4', reference: 'GND' })
@@ -114,7 +179,7 @@ test('a coincident ADC sample sees the new drive, even when a step ends at that 
 test('fractional high widths do not accumulate phase error under unrelated worker, serial and solver boundaries', () => {
   const c = dimmer()
   c.parts.push({ id: 'C1', kind: 'capacitor', pins: ['c12', 'c14'], value: 0.1 })
-  const source = program(2000, 10, 513).replace('delay(10);', 'Serial.println("Ω"); delay(3);')
+  const source = ledcSource(513, 2000, 10).replace('delay(10);', 'Serial.println("Ω"); delay(3);')
   const whole = new Lab(c, source)
   const split = new Lab(c, source)
   const stop = 80 * 8000
@@ -161,7 +226,7 @@ test('only the applied program sets the replay timer requirement, which must agr
   const p: Project = {
     schema: 2,
     key: 'pwm',
-    lesson: 15,
+    lesson: 30,
     circuit: dimmer(),
     source: draft,
     image: pwmSource,

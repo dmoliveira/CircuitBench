@@ -7,6 +7,7 @@ import { codeMode, download, executable, teachingProgram, type Program } from '.
 import { request } from './companionApi'
 import { parseHex } from '../../packages/board-uno/hex'
 import { TeachingC3, TeachingError, teachingPinRange } from '../../packages/board-c3'
+import { c3Ledc } from '../../packages/board-c3/ledc'
 import { profiles, type Board } from '../../packages/topology'
 import { sha } from '../../packages/schema/project'
 import { useRevision } from './useRevision'
@@ -56,8 +57,14 @@ function Instructions({ board, compiler }: Pick<Props, 'board' | 'compiler'>) {
             <code>Serial.println(analogRead(0))</code> to print it too. Raw 12-bit codes, 0–2.5 V at
             fixed 11 dB. No millivolt calibration.
           </li>
+          <li>
+            Lab 31: call <code>ledcAttach(4, 1000, 8)</code> once in setup, then{' '}
+            <code>ledcWrite(4, 128)</code> for half duty. IO4 only, {c3Ledc.frequencies.join(', ')} Hz,{' '}
+            {c3Ledc.minBits}–{c3Ledc.maxBits} bits. At 8 bits, 0 is off and 255 is fully on. Omit pinMode
+            for IO4.
+          </li>
         </ul>
-        <p>Teaching events only. No variables, control blocks, libraries, PWM or wireless APIs.</p>
+        <p>Teaching events only. No variables, control blocks, libraries or wireless APIs.</p>
       </>
     )
   return (
@@ -234,7 +241,8 @@ export default function Code({
           <div className="sourceIssue" role="alert">
             <button onClick={() => highlight(issue)}>Line {issue.line}</button> {issue.reason}
             <div>
-              Use pinMode, digitalWrite, analogRead(0), delay or Serial.println. Your draft is intact.
+              Use pinMode, digitalWrite, analogRead(0), LEDC, delay or Serial.println. Your draft is
+              intact.
             </div>
           </div>
         )}

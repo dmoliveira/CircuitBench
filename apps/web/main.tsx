@@ -1197,6 +1197,12 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const charging = onLesson && key === 'rc'
   const bridging = onLesson && key === 'bridge'
   const filtering = onLesson && key === 'filter'
+  const dimming = onLesson && profile.teaching && key === 'pwm'
+  function openLessonGuide() {
+    Side(false)
+    Inspect(false)
+    Right(true)
+  }
   const latency = onLesson && key === 'latency'
   const comparing = onLesson && lesson.board === 'c3' && key === 'button'
   const canCompare = c.board === 'uno' && key === 'button'
@@ -1678,6 +1684,21 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          ledc={
+            dimming
+              ? {
+                  ...readingTools,
+                  source: program.image,
+                  load: (source) => replaceSource(teachingProgram(source)),
+                  stepTo: (until) => run({ until }),
+                  mark: (start, end) => {
+                    if (!scopeRef.current?.markInterval(start, end))
+                      return Message('Interval no longer visible. Pause and measure again.')
+                    if (narrow()) Right(false)
+                  },
+                }
+              : undefined
+          }
           bridge={bridging ? { ...readingTools, probe, step: () => run('step') } : undefined}
           latency={
             latency
@@ -1825,7 +1846,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        scopeRef={charging || filtering || latency ? scopeRef : undefined}
+        scopeRef={charging || filtering || dimming || latency ? scopeRef : undefined}
         firstGuide={firstGuide}
         quickBuild={
           compactPlan && (
@@ -1867,15 +1888,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         }
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         starting={starting}
-        openDial={
-          onLesson && lesson.adc && profile.teaching
-            ? () => {
-                Side(false)
-                Inspect(false)
-                Right(true)
-              }
-            : undefined
-        }
+        openDial={onLesson && lesson.adc && profile.teaching ? openLessonGuide : undefined}
+        openPwm={dimming && (!right || inspect) && view === 'Bench' ? openLessonGuide : undefined}
         adcIndex={adcIndex}
         chooseAdc={chooseAdc}
         stale={stale}
@@ -2090,7 +2104,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       {popup === 'sketches' && profile.teaching && (
         <Modal title="ESP32-C3 examples" close={close}>
           <TeachingExamples
-            dial={key === 'pot'}
+            starter={key}
             loaded={stale ? undefined : program.image}
             apply={(source, name) => replaceSource(teachingProgram(source), false, name)}
           />
@@ -2232,7 +2246,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               <button onClick={() => projectFile.current?.click()}>Import .cbench</button>
             </div>
             {capture && (
-              <ReplayControl capture={capture} imageHash={imageHash} stale={stale} replay={replay} />
+              <ReplayControl
+                capture={capture}
+                image={program.image}
+                imageHash={imageHash}
+                stale={stale}
+                replay={replay}
+              />
             )}
             {stale && (
               <>
@@ -2323,6 +2343,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             )}
             <details>
               <summary>C3 teaching interpreter · model limits</summary>
+              <p>
+                Try the IO5 button and IO4 lamp in Lab 16, the 12-bit IO0 dial in Lab 30 or the IO4 LEDC
+                dimmer in Lab 31. Use Projects and examples to find each starter. Timing follows teaching
+                events.
+              </p>
               <p>
                 JTAG is assumed inactive. No native GPIO, radios, boot straps or addressable RGB control.
                 Uno HEX files cannot run on the C3.
