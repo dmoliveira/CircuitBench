@@ -930,6 +930,26 @@ arduino-cli compile --fqbn esp32:esp32:esp32c3 --output-dir build/print-c3 fixtu
 QEMU_C3=/path/to/qemu-system-riscv32 python3 tools/c3_print.py
 ```
 
+**Teaching run.** The [interpreter checks](../tests/c3Print.test.ts) matched all 65 bytes from 18 calls. Raw writes covered every byte from 0 to 255. A split run with a live dial change, clipped serial history and IO4 PWM matched the replay trace and CSV. Older sketches without `begin` kept their original escaping, waits and replay requirements. The [UTF-8 inspector](../packages/instruments/serial.ts) resolved all 1,112,064 Unicode scalar values from their final encoded byte. [Line checks](../tests/printLines.test.ts) distinguish a raw `ff` from a valid replacement character `ef bf bd`, even though both display as `�`.
+
+**[Lab 32](https://dmoliveira.github.io/CircuitBench/?lab=32) · one step from reset.** Each row compares the two last complete lines of the indicated sketch. Calls count distinct contributing teaching ticks. Δ is the last byte's tick minus the first byte's tick. [Illustrated practical](../docs/teaching.md#esp32-c3-serial-practical).
+
+| Sketch | Earlier → latest, bytes | Calls | Δ ticks | Comparison |
+|---|---|---|---|---|
+| Split message | 8 → 8 | 3 → 1 | 9600 → 0 | Identical, including CRLF |
+| Line endings | 4 → 5 | 2 → 1 | 4800 → 0 | Same message, LF → CRLF |
+| Text vs byte | 4 → 3 | 1 → 2 | 0 → 1600 | Decimal digits → ASCII A |
+
+**Browser proof.** [Production Chromium checks](../e2e/c3-print.pw.ts) cover keyboard navigation, reset, expired selections, lesson discovery, local results and offline phone replay. An initial search for `C3 UTF-8` included Uno because `c3` occurred in its hex explanation. Lab 13 now uses the `0xc3` notation. Short-screen replay had a selected but hidden terminal; a running serial-only lesson now reveals it. All 72 guide and Timing checks passed across 18 viewport sizes, both contrast settings and both renderers.
+
+After installing the offline copy, each renderer decoded all 27 illustrations and checked the three examples, the compiled fixture source and a malformed-versus-valid UTF-8 pair. The two runs matched on ten logged lines and all 28 downloads (46,852 bytes each run). Each of five replays reproduced its CSV and JSON exactly. A `Print-2` import was rejected and the active trace stayed identical. Each downloaded result made zero external requests and fit on one A4 and one Letter page. The starter `.cbench` SHA-256 was `52c9ff24186796029fbafcdefdfee3848db40f0a961c1406443100b53f38c892`.
+
+**Workbook.** Validated 99 cells. Ran all 33 Python cells together both without downloads and with 60 traces, including exact statement boundaries, partial lines, raw bytes and overwritten buffers. The last complete lines matched on absolute byte ranges, hex, code point counts, line endings, calls and endpoint ticks. The [standalone cell](../docs/CircuitBench.ipynb) read 11 browser exports and rejected 56 inconsistent captures and five malformed or wrong files. Workbook SHA-256 `ac003c28524a69f169d716b4a4c5ae256b9c49e07838d5bcbcfe0467b143d0e7`.
+
+**Compatibility.** All 62 earlier projects opened and re-exported; their 47 distinct runs, 272 input events and 3,315,100 trace bytes matched the baseline. All 31 earlier offline starter traces matched (`620,847` bytes). The new starter adds 2,342 bytes. On the test build the interrupted upgrade from `61aff11` fetched 69/165 files (382,312 of 3,648,591 gzip bytes). Cold lightweight startup on Labs 01 and 29 retained the same requests at 226,500 and 236,164 gzip bytes (+2,654 and +2,655).
+
+**Release checks.** 225 unit tests and all 160 non-native browser scenarios passed (8.0 minutes for the latter). The workbook also matched all 11 WebGL exports. The local Docker server did not answer the bounded version check, so the combined native-service scenario remains unverified.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
