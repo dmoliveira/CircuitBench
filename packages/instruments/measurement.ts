@@ -79,7 +79,7 @@ export function readAt(points: Point[], w: Window, cycle: number) {
 // Integrate the actually recorded, piecewise-constant waveform. The right
 // edge starts the next interval: it can change ΔV without contributing any
 // time, energy or peaks to this one. Cursor order only matters for ΔV.
-export function intervalStats(points: Point[], w: Window, cursors: number[]) {
+export function intervalStats(points: Pick<Point, 'cycle' | 'value'>[], w: Window, cursors: number[]) {
   if (cursors.length !== 2) return
   const start = w.start + Math.min(...cursors)
   const end = w.start + Math.max(...cursors)

@@ -29,15 +29,23 @@ void loop() {
   delay(10);
 }`
 
-export const pwmSource = `// ESP32-C3 teaching model · IO4 · 1 kHz, 8 bits
+export function ledcSource(duty: number, hz = 1000, bits = 8) {
+  return `// ESP32-C3 teaching model · IO4 · ${hz} Hz, ${bits} bits
 void setup() {
-  ledcAttach(4, 1000, 8);
-  ledcWrite(4, 128);
+  ledcAttach(4, ${hz}, ${bits});
+  ledcWrite(4, ${duty});
 }
 
 void loop() {
   delay(10);
 }`
+}
+
+export const pwmSource = ledcSource(128)
+export const dutyPresets = [0, 64, 128, 192, 254, 255].map((code) => ({
+  code,
+  source: ledcSource(code),
+}))
 
 export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
 export const teachingPinRange = '0–10, 18 or 19'

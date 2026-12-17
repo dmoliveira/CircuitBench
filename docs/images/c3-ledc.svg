@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="544" viewBox="0 0 900 544" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 31 · Duty and LED current on IO4</title>
+  <desc id="desc">At code 128 the high time is 500 microseconds and the mean LED current is 0.628 milliamps. Code 254 has a narrow low interval. Codes 0 and 255 are constant levels.</desc>
+  <rect width="900" height="544" rx="16" fill="#182326"/>
+  <g font-family="system-ui, sans-serif" fill="#ecf4f3" font-size="18">
+    <text x="28" y="43" font-size="26" font-weight="bold"><tspan fill="#ffc782">Lab 31</tspan> · How does duty change the current?</text>
+    <text x="29" y="79" fill="#c7d8da">ESP32-C3 teaching model · 1 kHz · 8 bits · IO4 → 1 kΩ → red LED → GND</text>
+    <g font-weight="600" fill="#b5d6d9" font-size="16">
+      <text x="30" y="119">Code</text><text x="120" y="119">IO4 · 2 ms view</text>
+      <text x="500" y="119">Duty / level</text><text x="630" y="119">Mean IO4</text><text x="756" y="119">Mean LED1</text>
+    </g>
+    <path d="M28 132H872M28 482H872M295 136V473" fill="none" stroke="#47575b"/>
+  <g transform="translate(0 147)">
+    <text x="31" y="22" font-weight="bold">0</text>
+    <path d="M121 30H469" stroke="#47575b" stroke-dasharray="3 4"/>
+    <path d="M121 30H469" fill="none" stroke="#ffca85" stroke-width="3"/>
+    <text x="501" y="22" fill="#ffca85">Low</text>
+    <text x="630" y="22">0.000 V</text>
+    <text x="756" y="22">0.000 mA</text>
+  </g>
+  <g transform="translate(0 204)">
+    <text x="31" y="22" font-weight="bold">64</text>
+    <path d="M121 30H469" stroke="#47575b" stroke-dasharray="3 4"/>
+    <path d="M121 0h43.5v30H295V0h43.5v30H469" fill="none" stroke="#84ebd1" stroke-width="3"/>
+    <text x="501" y="22" fill="#84ebd1">25%</text>
+    <text x="630" y="22">0.817 V</text>
+    <text x="756" y="22">0.314 mA</text>
+  </g>
+  <g transform="translate(0 261)">
+    <text x="31" y="22" font-weight="bold">128</text>
+    <path d="M121 30H469" stroke="#47575b" stroke-dasharray="3 4"/>
+    <path d="M121 0h87v30H295V0h87v30H469" fill="none" stroke="#84ebd1" stroke-width="3"/>
+    <text x="501" y="22" fill="#84ebd1">50%</text>
+    <text x="630" y="22">1.634 V</text>
+    <text x="756" y="22">0.628 mA</text>
+  </g>
+  <g transform="translate(0 318)">
+    <text x="31" y="22" font-weight="bold">192</text>
+    <path d="M121 30H469" stroke="#47575b" stroke-dasharray="3 4"/>
+    <path d="M121 0h130.5v30H295V0h130.5v30H469" fill="none" stroke="#84ebd1" stroke-width="3"/>
+    <text x="501" y="22" fill="#84ebd1">75%</text>
+    <text x="630" y="22">2.451 V</text>
+    <text x="756" y="22">0.942 mA</text>
+  </g>
+  <g transform="translate(0 375)">
+    <text x="31" y="22" font-weight="bold">254</text>
+    <path d="M121 30H469" stroke="#47575b" stroke-dasharray="3 4"/>
+    <path d="M121 0h172.640625v30H295V0h172.640625v30H469" fill="none" stroke="#84ebd1" stroke-width="3"/>
+    <text x="501" y="22" fill="#84ebd1">99.22%</text>
+    <text x="630" y="22">3.243 V</text>
+    <text x="756" y="22">1.246 mA</text>
+  </g>
+  <g transform="translate(0 432)">
+    <text x="31" y="22" font-weight="bold">255</text>
+    <path d="M121 30H469" stroke="#47575b" stroke-dasharray="3 4"/>
+    <path d="M121 0H469" fill="none" stroke="#ffca85" stroke-width="3"/>
+    <text x="501" y="22" fill="#ffca85">High</text>
+    <text x="630" y="22">3.269 V</text>
+    <text x="756" y="22">1.256 mA</text>
+  </g>
+    <text x="29" y="519" fill="#ffca85">Code 254 goes low for 7.8125 µs per cycle. Code 255 stays high.</text>
+  </g>
+</svg>

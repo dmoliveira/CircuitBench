@@ -1,4 +1,4 @@
-import { dialSource } from '.'
+import { dialSource, ledcSource, pwmSource } from '.'
 
 // These are actual interpreter inputs, also executed by the teaching tests.
 // Each example keeps its own lesson's wiring and changes only the program.
@@ -105,6 +105,42 @@ void loop() {
 void loop() {
   Serial.println(analogRead(0));
   Serial.println(digitalRead(0));
+  delay(10);
+}`,
+  },
+]
+
+export const pwmSketches = [
+  {
+    name: 'Half duty',
+    question: 'When is half of 3.3 V visible?',
+    tryIt: 'Step 8 ms. Compare the instantaneous reading on IO4 with the mean of one complete cycle.',
+    explain:
+      'IO4 alternates between low and high. Its high voltage is a little below 3.3 V under load, so the mean is a little below 1.65 V.',
+    source: pwmSource,
+  },
+  {
+    name: 'Fast pulses',
+    question: 'Can a smaller code give the same duty?',
+    tryIt: 'Step 8 ms. Compare code 8 at 4 bits and 2000 Hz with code 128 at 8 bits and 1000 Hz.',
+    explain:
+      'Both codes select half of the timer counts. The period and high time halve together. The mean current stays the same.',
+    source: ledcSource(8, 2000, 4),
+  },
+  {
+    name: 'Two levels',
+    question: 'When does the next pulse width take effect?',
+    tryIt: 'Step 8 ms twice. Log each cycle. Compare the 25% and 75% pulses at the same frequency.',
+    explain:
+      'The timer keeps running while loop waits. A write takes effect at the next rollover. It does not cut a high pulse short.',
+    source: `void setup() {
+  ledcAttach(4, 1000, 8);
+}
+
+void loop() {
+  ledcWrite(4, 64);
+  delay(10);
+  ledcWrite(4, 192);
   delay(10);
 }`,
   },
