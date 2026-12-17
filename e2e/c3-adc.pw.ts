@@ -104,6 +104,48 @@ test('the C3 distinguishes a floating pin from zero and rejects unsupported ADC 
   await expect(p.getByTitle('Step 1 ms')).toBeDisabled()
 })
 
+test('Replay details keep the initial dial and the order of changes on a single teaching tick', async ({
+  page: p,
+}) => {
+  await p.goto('./?lab=30')
+  await p.getByTitle('Step 1 ms').click()
+  await expect(guide(p)).toContainText('2703')
+  const values = [75, 76, 100, 0, 25, 50, 75, 76, 100]
+  for (const value of values) {
+    const preset = button(p, `Set ${value} %`)
+    await preset.click()
+    await expect(preset).toHaveAttribute('aria-pressed', 'true')
+  }
+  await step(p).click()
+  await expect(guide(p)).toContainText('→ 4095')
+  const csv = await download(p, 'Export ADC CSV')
+  await expect(p.locator('.saveState')).toHaveText('Saved locally')
+  await p.reload()
+  await expect(button(p, 'Set 100 %')).toHaveAttribute('aria-pressed', 'true')
+  await p.getByTitle('Projects and examples').click()
+  await p.getByText('Replay details', { exact: true }).press('Enter')
+  const details = p.getByRole('region', { name: 'Replay details' })
+  await expect(details).toContainText('ESP32-C3 · Teaching model v2')
+  await expect(details).toContainText('Ends at teaching tick 208000')
+  await expect(details).toContainText('RV1 50%')
+  const rows = details.getByRole('table', { name: 'Recorded inputs' }).locator('tbody tr')
+  await expect(rows.locator('td:first-of-type')).toHaveText(Array(8).fill('16000'))
+  await expect(rows.locator('td:last-child')).toHaveText(values.slice(0, 8).map((v) => `${v}%`))
+  await button(p, 'Next inputs').press('Space')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('th')).toHaveText('9')
+  await expect(rows.locator('td')).toHaveText(['16000', 'RV1', '100%'])
+  await p.getByLabel('Input page').press('Home')
+  await expect(rows).toHaveCount(8)
+  await p.getByText('SHA-256 fingerprints').click()
+  await expect(details.locator('code').last()).toHaveText(
+    createHash('sha256').update(dialSource).digest('hex'),
+  )
+  await p.getByRole('button', { name: /Replay from reset · 9 events/ }).click()
+  await expect(p.locator('.power')).toHaveText('Paused')
+  expect(await download(p, 'Export ADC CSV')).toBe(csv)
+})
+
 test.describe('offline C3 dial', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 568 } })
   test('find GPIO0 from the catalogue and replay a saved sweep with identical CSV', async ({
@@ -140,6 +182,11 @@ test.describe('offline C3 dial', () => {
     await (await chooser).setFiles(path)
     await expect(p.locator('.toast')).toContainText('Project opened')
     await p.getByTitle('Projects and examples').tap()
+    await p.getByText('Replay details', { exact: true }).tap()
+    const details = p.getByRole('region', { name: 'Replay details' })
+    await expect(details).toContainText('RV1 75%')
+    await expect(details.locator('tbody td')).toHaveText(['192000', 'RV1', '76%'])
+    expect(await details.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     await p.getByRole('button', { name: /Replay from reset · 1 event/ }).tap()
     await expect(p.locator('.power')).toHaveText('Paused')
     await p.getByTitle('ADC samples').tap()

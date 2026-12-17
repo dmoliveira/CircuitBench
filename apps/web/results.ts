@@ -43,16 +43,6 @@ export type Bench = {
   latency?: LatencyHistory
 }
 
-// The same wiring can be measured at different input positions. Layout,
-// colours, live controls and instrument settings aren't wiring revisions.
-export function circuitIdentity({ board, parts, wires }: Circuit) {
-  return JSON.stringify([
-    board,
-    parts.map(({ id, kind, value, pins }) => [id, kind, value, pins]),
-    wires.map(({ id, pins }) => [id, pins]),
-  ])
-}
-
 type Reading = { source: string; value: string; detail: string; tick: number }
 export type Observation = Reading & {
   circuit: Circuit

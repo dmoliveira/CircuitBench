@@ -121,7 +121,14 @@ import { useMomentary } from './useMomentary'
 import { Hold } from './Hold'
 import { useSimulation } from './useSimulation'
 import { useDigest } from './useRevision'
-import { ProjectLibrary, SaveGuide, UnsavedWork, type Leaving } from './ProjectLibrary'
+import {
+  ProjectLibrary,
+  ReplayControl,
+  ReplayUnavailable,
+  SaveGuide,
+  UnsavedWork,
+  type Leaving,
+} from './ProjectLibrary'
 import { drawer, panel } from './panel'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -238,8 +245,7 @@ const buildTag = revision.slice(0, 7)
 type BoardSlot = Opened & { unsaved?: Leaving['kind']; reference?: LampReference }
 
 function recording(f: Frame, initial?: Circuit): Recording | undefined {
-  if (initial && f.cycle && f.replayable && f.cycle <= 16e6 * 1800)
-    return { end: f.cycle, events: f.log, initial }
+  if (initial && f.cycle && f.replayable) return { end: f.cycle, events: f.log, initial }
 }
 
 function Modal({
@@ -1017,7 +1023,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     program,
     draft,
     name,
-    JSON.stringify(f.inputs),
+    // An accepted serial write can invalidate a paused run without changing
+    // any control. Several same-tick changes may also end where they began.
+    JSON.stringify([f.inputs, f.log.length, f.replayIssue]),
     f.paused ? f.cycle : !f.cycle && record ? record.end : 0,
     meter,
     scope,
@@ -2224,10 +2232,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               <button onClick={() => projectFile.current?.click()}>Import .cbench</button>
             </div>
             {capture && (
-              <button className="action" disabled={stale} onClick={replay}>
-                Replay from reset · {capture.events.length}{' '}
-                {capture.events.length === 1 ? 'event' : 'events'} · {(capture.end / 16e6).toFixed(3)} s
-              </button>
+              <ReplayControl capture={capture} imageHash={imageHash} stale={stale} replay={replay} />
             )}
             {stale && (
               <>
@@ -2248,12 +2253,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                 </button>
               </>
             )}
-            {!f.replayable && (
-              <p>
-                Replay needs a fresh run without rewiring or serial input. The circuit and source can
-                still be saved.
-              </p>
-            )}
+            {f.replayIssue && <ReplayUnavailable issue={f.replayIssue} />}
             <SaveGuide
               resetProbes={() => {
                 setMeter(initialMeter(c, onLesson ? lesson.meter : undefined))

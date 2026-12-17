@@ -4,10 +4,9 @@ import { labNumber, lessons } from '../../packages/lessons'
 import { profiles } from '../../packages/topology'
 import { BenchThumb } from './BenchThumb'
 import { download } from './firmware'
-import { inventory } from './inventory'
+import { circuitIdentity, inventory } from './inventory'
 import {
   blankResult,
-  circuitIdentity,
   limits,
   measurements,
   observe,

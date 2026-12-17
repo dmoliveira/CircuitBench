@@ -1,13 +1,61 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
 import { draftLimit } from '../../packages/schema/library'
+import { ticksPerSecond, type ReplayIssue } from '../../packages/runtime/replay'
 import type { Project } from '../../packages/schema/project'
 import type { Starters } from './Examples'
 import { download } from './firmware'
-import { downloadProject } from './workspace'
+import { downloadProject, type Recording } from './workspace'
 import { panel } from './panel'
 
 const Examples = panel('lab examples', () => import('./Examples'))
+const ReplayDetails = panel('replay details', () => import('./ReplayDetails'))
+
+const reasons: Record<ReplayIssue, string> = {
+  duration: 'The recording exceeded 30 simulated minutes.',
+  events: 'The recording exceeded 4,096 input changes.',
+  serial: 'Serial input was queued during this run.',
+  rewired: 'The circuit changed after power on.',
+}
+
+export function ReplayUnavailable({ issue }: { issue: ReplayIssue }) {
+  return (
+    <p>
+      {reasons[issue]} You can still save the circuit and sketch. Reset and run again to start a new
+      recording.
+    </p>
+  )
+}
+
+export function ReplayControl({
+  capture,
+  imageHash,
+  stale,
+  replay,
+}: {
+  capture: Recording
+  imageHash: string
+  stale: boolean
+  replay: () => void
+}) {
+  const [open, show] = useState(false)
+  const { events, end } = capture
+  const duration =
+    end < ticksPerSecond / 1000
+      ? `${end} ${end === 1 ? 'tick' : 'ticks'}`
+      : `${(end / ticksPerSecond).toFixed(3)} s`
+  return (
+    <>
+      <button className="action" disabled={stale} onClick={replay}>
+        Replay from reset · {events.length} {events.length === 1 ? 'event' : 'events'} · {duration}
+      </button>
+      <details className="saveGuide" onToggle={(e) => show(e.currentTarget.open)}>
+        <summary>Replay details</summary>
+        {open && <ReplayDetails capture={capture} imageHash={imageHash} />}
+      </details>
+    </>
+  )
+}
 
 export type Leaving = { project: Project; kind: 'sketch' | 'circuit'; proceed: () => void }
 

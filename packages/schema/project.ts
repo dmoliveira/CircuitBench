@@ -116,6 +116,7 @@ export function validateProject(p: Project) {
     p.end < 0 ||
     p.end > maxReplayTicks ||
     !Array.isArray(p.events) ||
+    (!p.end && p.events.length > 0) ||
     p.events.length > maxReplayEvents
   )
     throw Error('Invalid replay duration')

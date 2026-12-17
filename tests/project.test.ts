@@ -157,4 +157,7 @@ test('portable benches cover source, layout and stimuli, and accept only the fou
   await expect(pack({ ...project, events: [{ id: 'RV1', cycle: 2080, value: 30 }] })).rejects.toThrow(
     'stimulus',
   )
+  await expect(
+    pack({ ...project, end: 0, events: [{ id: 'RV1', cycle: 0, value: 30 }] }),
+  ).rejects.toThrow('replay duration')
 })
