@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Circuit } from '../../packages/topology'
 import type { Trigger } from '../../packages/runtime/frame'
+import { restoreFrame, type FramePacket } from '../../packages/runtime/transport'
 import type { Command, Request, WorkerFrame } from '../../packages/runtime/worker'
 
 // A module worker accepts messages even before its files have arrived.
@@ -11,6 +12,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
     callbacks.current = { frame, unavailable }
   })
   const worker = useRef<Worker | null>(null)
+  const previous = useRef<WorkerFrame | undefined>(undefined)
   const started = useRef(false)
   const runId = useRef(0)
   const deadline = useRef<number | undefined>(undefined)
@@ -19,6 +21,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
   const [updating, setUpdating] = useState(false)
 
   function dispose() {
+    previous.current = undefined
     const w = worker.current
     if (w) {
       w.onmessage = w.onerror = w.onmessageerror = null
@@ -44,8 +47,10 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
       })
       worker.current = w
       w.onerror = w.onmessageerror = failed
-      w.onmessage = ({ data }: MessageEvent<WorkerFrame>) => {
-        if (!started.current || data.runId !== runId.current) return
+      w.onmessage = ({ data: packet }: MessageEvent<FramePacket>) => {
+        if (!started.current || packet.frame.runId !== runId.current) return
+        const data = restoreFrame(packet, previous.current)
+        if (!data) return failed()
         if (data.changeId === changeId.current || data.error) setUpdating(false)
         if (deadline.current !== undefined) {
           clearTimeout(deadline.current)
@@ -53,6 +58,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
           setStarting(false)
         }
         if (data.error || data.poweredOff) started.current = false
+        previous.current = started.current ? data : undefined
         callbacks.current.frame(data)
       }
       return w
@@ -94,6 +100,7 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
     post({ type: 'edit', c, runId: ++runId.current })
   }
   function stop() {
+    previous.current = undefined
     setUpdating(false)
     if (deadline.current !== undefined) {
       // A pause sent to a downloading worker would run *after* queued work.

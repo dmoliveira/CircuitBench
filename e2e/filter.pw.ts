@@ -55,6 +55,18 @@ test('filter measurements wait for both periods, mark their exact ticks and expi
   await mark.click()
   await log.click()
   const second = await trace(p)
+  // The electrical window has rolled over completely. Serial and ADC
+  // history still cover the first run and use its original timestamps.
+  for (const capture of [first, second]) {
+    expect(capture.signalGap).toBe(true)
+    expect(capture.signals).toHaveLength(2048)
+    expect(capture.serialMeta.dropped).toBe(0)
+    expect(capture.adcMeta.dropped).toBe(0)
+  }
+  expect(Number(second.signals[0].tPs)).toBeGreaterThan(Number(first.endPs))
+  expect(second.adc.slice(0, first.adc.length)).toEqual(first.adc)
+  expect(second.serial.slice(0, first.serial.length)).toEqual(first.serial)
+  expect(second.serialMeta.formats).toEqual(first.serialMeta.formats)
   expect(second.scope.interval.channels[1].peakToPeak).toBeCloseTo(0.254012, 6)
   await button(p, 'Set 75 %').click()
   await expect(panel).toContainText('sample A0')

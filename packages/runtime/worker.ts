@@ -1,4 +1,5 @@
 import { Lab, emptyFrame, crossed, type Frame, type Stimulus, type Trigger } from './index'
+import { FrameSender } from './transport'
 import type { Circuit } from '../topology'
 
 export type Command =
@@ -41,26 +42,15 @@ let replayEnd = Infinity
 // wiring edits can interrupt them even on a slow classroom machine.
 const stepSlice = 20 * 16000
 let stepEnd = Infinity
+const sender = new FrameSender()
 function publish(update: Update = {}) {
   if (update.error) {
     run = false
     trigger = undefined
-    postMessage({
-      ...emptyFrame,
-      runId,
-      changeId,
-      error: update.error,
-      paused: true,
-    } satisfies WorkerFrame)
+    postMessage(sender.packet({ ...emptyFrame, runId, changeId, error: update.error, paused: true }))
     return
   }
-  const frame = lab.frame(!run)
-  // Bound structured clone traffic. Retain the full-resolution ring for short captures.
-  if (frame.trace.length > 2048) {
-    frame.trace = frame.trace.slice(-2048)
-    frame.gap = true
-  }
-  postMessage({ ...frame, runId, changeId, rate, ...update } satisfies WorkerFrame)
+  postMessage(sender.packet({ ...lab.frame(!run), runId, changeId, rate, ...update }))
 }
 function stopOnEdge() {
   const fired = trigger
