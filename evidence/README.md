@@ -823,6 +823,23 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Published.** [Pages run 49943407405](https://github.com/dmoliveira/CircuitBench/actions/runs/49943407405) published `2f7fa37` at 00:51 UTC on 17 December. Ten hosted files matched the retained release byte for byte, including the service worker with 157 verified digests covering 5,444,431 bytes. One stylesheet request returned HTTP 503; the direct asset URL then returned the matching 1,249 bytes. With the network disabled after installation, the hosted lightweight bench matched the six local re-exports, 68 input rows and 108 layout checks. Loading an incompatible C3 snapshot preserved the Uno trace (`19a708e158d42f22e3c9c515abded7f77f46b210810b7321c99eeff76a0b4586`).
 
+## Cycle 45 · ESP32-C3 teaching PWM
+
+**[Lab 31](https://dmoliveira.github.io/CircuitBench/?lab=31) · [practical](../docs/teaching.md#esp32-c3-pwm-practical) · [timer definitions](../docs/models.md#esp32-c3-teaching-pwm) · [pulse chart](../docs/images/c3-ledc.svg).** The IO4 timer (`LEDC-1`) drives the electrical solver on each edge, including while a sketch waits. The [timer tests](../tests/c3Ledc.test.ts) cover every code at 4–10 bits and 500, 1000 and 2000 Hz: **6,096 combinations**. Pulse widths differed from the ideal count ratios by at most half a teaching tick. The two extreme codes produced constant levels. The maximum-code rule follows [Arduino-ESP32 3.3.7](https://github.com/espressif/arduino-esp32/blob/3.3.7/cores/esp32/esp32-hal-ledc.c#L329-L345). These checks concern the teaching timer, not a native C3 or chip timing.
+
+| 50% duty | Period | High time | Peak IO4 | Mean IO4 | Mean LED1 |
+|---|---:|---:|---:|---:|---:|
+| 8-bit code 128, 1 kΩ | 1 ms | 500 µs | 3.268599 V | 1.634300 V | 0.628019 mA |
+| 4-bit code 8, 1 kΩ | 0.5 ms | 250 µs | 3.268599 V | 1.634300 V | 0.628019 mA |
+| 8-bit code 128, 470 Ω | 1 ms | 500 µs | 3.235644 V | 1.617822 V | 1.287129 mA |
+| 8-bit code 128, W2 open | 1 ms | 500 µs | 3.300000 V | 1.650000 V | 0.000000 mA |
+
+**External calculation.** Run `node --import tsx tools/c3-ledc.ts` with ngspice 47 to regenerate the [26 comparisons](c3-ledc.csv) and SVG. The [reference](../tools/c3-ledc.ts) builds a separate pulse or DC source, 25 Ω pad, resistor and 2 V / 10 Ω LED model. The ideal count ratios set the pulse widths independently of the bench. The ramps take 100 ps each. Counting the third rise and fall from the initial low avoids mispairing the first falling edge of a clipped pulse. The 20 measured periods matched. Six steady cases have blank timing fields.
+
+**Quantisation.** At 2000 Hz, 8-bit code 254 calls for 7937.5 of 8000 ticks high; the bench uses 7938. The largest difference from the reported ngspice widths was 0.5008 tick including decimal output rounding. Maximum absolute mean differences were 204.4 µV and 78.4 nA. Subtracting the independently predicted effect of the duty rounding left at most **0.492 µV and 0.353 nA**. Peak differences stayed below 0.436 µV. The [guide](../packages/lessons/ledc.ts) requires observed rises bracketing a fall after the latest wiring or duty change. At a steady level it checks one window without reporting a measured frequency.
+
+**Workbook and replay.** All 96 [workbook](../docs/CircuitBench.ipynb) cells validated. The 32 Python cells ran both without files and with 31 traces in reversed event order: all 26 reference cases, three stops of **Two levels**, a changed return and a delayed attachment. The Python interval bounds, high ticks, means and frequencies matched the guide. It rejected 35 inconsistent traces and five malformed or wrong-format files. Reopening 62 earlier `.cbench` projects still reproduced the 47 distinct baseline traces (3,315,100 bytes, 272 inputs).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

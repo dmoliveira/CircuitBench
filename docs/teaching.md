@@ -476,6 +476,29 @@ Measured examples: [Wiper](images/sweep-07.svg) · [Light](images/sweep-14.svg) 
 
 **Check the evidence.** In ADC choose **Export ADC CSV**. Save `adc.csv` as `lab30.csv` beside the [workbook](CircuitBench.ipynb). Match each **Teaching tick** in your notes to the corresponding row. One 12 ms step can cover two readings. Disconnect W3 in Schematic, then step again. The sketch can print the previous number even though IO0 is floating. Which fields distinguish this from a real sample? Check the `fallback` flag and blank `input_V`. Undo the wire removal and step to recover.
 
+## ESP32-C3 PWM practical
+
+**[31 · C3 LEDC dimmer](https://dmoliveira.github.io/CircuitBench/?lab=31) · 10 minutes.** At half duty, will a single reading on IO4 show 1.65 V? Have students draw one millisecond of the waveform first. The starter uses a 3.3 V teaching board, a 1 kΩ resistor and a red LED.
+
+1. **Watch a pulse.** In **Lab guide** (on phones, **PWM**) choose **Step 8 ms**. Note **IO4 now**, **IO4 mean** and **LED1 mean**. Choose **Next edge**, then **Log PWM**. The instantaneous voltage has fallen to zero. The mean still describes the last complete cycle. Step to the next edge again. Choose **Mark cycle** and check the channel 2 mean between the scope cursors.
+2. **Explain half duty.** The simulated output and LED add 25 Ω and 10 Ω to R1; the red LED has a 2 V knee. While high, the current is `(3.3 − 2) / 1035 = 1.256 mA`. The loaded high voltage is `3.3 − 25 × 0.001256 = 3.269 V`. At 50% duty, each mean is half its high value. The LED is drawing pulses of current, even when the display looks steady.
+3. **Find the limit.** Each new preset loads a 1 kHz sketch and powers off. Step 8 ms again. Compare codes 254 and 255. For 254, choose **Next edge** twice and subtract the two teaching ticks in the notes after logging each one. The low interval is just 125 ticks, or **7.8125 µs**. Code 255 holds IO4 high. **Mark level** then selects a 1 ms observation, with no measured period.
+
+| 8-bit code | Observed high time | Mean IO4 | Mean LED1 |
+|---:|---:|---:|---:|
+| 0 | Steady low | 0.000 V | 0.000 mA |
+| 64 | 250 µs | 0.817 V | 0.314 mA |
+| 128 | 500 µs | 1.634 V | 0.628 mA |
+| 192 | 750 µs | 2.451 V | 0.942 mA |
+| 254 | 992.1875 µs | 3.243 V | 1.246 mA |
+| 255 | Steady high | 3.269 V | 1.256 mA |
+
+**Compare two frequencies.** Return to 128, step 8 ms, then choose **Notebook → One-page result → Capture A**. In **Code → Examples**, apply **Fast pulses**. Step 8 ms and capture B. The new setting is code 8 at 4 bits and 2 kHz. Both pulses occupy half the available counts. Check that both the high time and period halve, but the mean current stays at 0.628 mA. The two firmware IDs should differ and the circuit IDs should match. **Two levels** instead changes the pulse width: two successive 8 ms steps give 25% then 75%.
+
+**Test the return path.** Restore the starter. Disconnect W2 in **Schematic** and step 8 ms. The same 1 kHz pulse now peaks at 3.300 V and averages 1.650 V, but LED1 draws zero current. Undo, step and compare. For a [workbook](CircuitBench.ipynb) investigation, download trace JSON at each pause and name the files `lab31-half.json`, `lab31-fast.json` and `lab31-open.json`. The cell reconstructs a held signal from the events, so a new level at the right cursor contributes zero time to the interval.
+
+**Extension.** Set `ledcAttach(4, 2000, 8);` and `ledcWrite(4, 254);`. One period is 8000 teaching ticks. The requested high time of 7937.5 ticks rounds up to 7938. Predict the mean voltage difference from that half tick and compare with the [independent pulse source](../evidence/c3-ledc.csv). The [teaching conventions](models.md#esp32-c3-teaching-pwm) define event order and rounding for this simulation.
+
 ## RC charging practical
 
 **[12 · RC time constant](https://dmoliveira.github.io/CircuitBench/?lab=12) · 10 minutes.** Start in Guided mode with 1 kΩ feeding C1 from 5 V. A0 measures the voltage across C1. Ask: *If we double C1, will it take longer to reach the same fraction of the supply? Will the voltage at one time constant change?*

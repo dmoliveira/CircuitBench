@@ -73,6 +73,8 @@ In [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16), **Code → Examp
 
 [Lab 30](https://dmoliveira.github.io/CircuitBench/?lab=30) offers **Raw code**, **Sample only** and **Raw and bit** on the 3.3 V dial. Use **Step 12 ms** at each setting. Export `.cbench` to share the wiring, teaching sketch and eligible replay. **Replay from reset** repeats the recorded dial changes. To share measurements instead, choose **See bits → Export ADC CSV**. Match each sample’s teaching tick to your notes from that run. [Read the ADC field definitions](models.md#esp32-c3-teaching-adc).
 
+[Lab 31](https://dmoliveira.github.io/CircuitBench/?lab=31) offers **Half duty**, **Fast pulses** and **Two levels**. The six duty buttons in **Lab guide** each load a short 1 kHz, 8-bit sketch. Changing the preset resets the run. Choose **Step 8 ms → Log PWM** to record both the voltage now and the last complete interval. **Next edge** advances to the scheduled falling edge or rollover. **Mark cycle** sets the scope cursors to the measured period. For codes 0 and 255, **Mark level** selects a steady time window instead.
+
 **Use loaded version** returns to the last loaded program and keeps an eligible replay. **Restore example** reloads the lesson originals. When asked to replace a draft, you can download its source, keep editing, or confirm and then **Recover previous draft** in Code. That one-step recovery is in memory; use a snapshot or `.cbench` file before changing projects or closing the tab.
 
 ### Compare boards in one tab
@@ -140,6 +142,8 @@ Live control changes are timestamped inputs. **Reset and power off** stops the p
 **Inspect a recording.** Pause and open **Projects → Replay details**. **At reset** lists the original controls. The numbered rows show the actual input order, including changes made while paused at the same tick. Browse eight inputs at a time with the arrows or drag the page slider. The stop tick and engine version appear above the table. Both boards use 16,000 ticks per simulated millisecond. A C3 teaching tick orders statements and inputs; it does not measure a chip instruction.
 
 Try [Lab 30](https://dmoliveira.github.io/CircuitBench/?lab=30). Choose **Step 1 ms**, then **75**, **76** and **100** without stepping between them. Choose **Step 12 ms**. The recording starts at 50% and shows three events at tick 16000. Only 100% lasts until the next ADC read. **SHA-256 fingerprints** identifies the wiring and the actual HEX or applied teaching sketch. Compare those values with a one-page result. An edited draft stays separate.
+
+For [Lab 31](https://dmoliveira.github.io/CircuitBench/?lab=31), **Replay details** also shows `LEDC-1`. This is the timer model required by the applied sketch. A recording with zero external inputs can still have many pin edges. Replay regenerates them from the code; use **Export trace JSON** for the actual pin voltages, currents and [timer fields](models.md#esp32-c3-teaching-pwm). Projects with a recording store the requirement in `part-lock.json` as `execution.ledc`.
 
 When replay is unavailable, the project menu explains whether the circuit changed, a serial write was accepted or the recording exceeded a limit. You can still save the current work. Reset and run again for a new recording. Save a snapshot **before** changing the circuit or sending serial input to keep the earlier run.
 

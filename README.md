@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_30_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_31_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -39,6 +39,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
 | 🔌 Boards | [Arduino Uno R3](https://dmoliveira.github.io/CircuitBench/?lab=1) · [ESP32-C3 teaching model](https://dmoliveira.github.io/CircuitBench/?lab=16) | Compare 5 V and 3.3 V logic, loaded output voltage and LED current |
 | 🎛️ Analogue | [Uno 10-bit dial](https://dmoliveira.github.io/CircuitBench/?lab=7) · [ESP32-C3 12-bit dial](https://dmoliveira.github.io/CircuitBench/?lab=30) | Compare raw codes, clipping and the effect of a load |
+| 💡 Dimming | [Uno Timer1](https://dmoliveira.github.io/CircuitBench/?lab=11) · [ESP32-C3 LEDC](https://dmoliveira.github.io/CircuitBench/?lab=31) | Compare pulse widths, duty cycles and average LED current |
 | 🔢 Displays | [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) · [Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26) | Individual LED currents, hexadecimal masks and common polarity |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 🎛️ Motion | [Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27) · [Polling vs interrupts](https://dmoliveira.github.io/CircuitBench/?lab=28) · [Six replay challenges](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) | Gray code, contact chatter, missed counts and sampling aliasing |
@@ -46,7 +47,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. **25 lessons** include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. **26 lessons** include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
 
 📄 **[Hand in one result](docs/teaching.md#collect-a-one-page-result).** In the active lesson choose **Notebook → One-page result**. Predict, capture a measurement, change one thing and capture a second reading. Add your explanation, then print to PDF or download a standalone HTML page. Each reading carries its board, wiring thumbnail, circuit revision and firmware ID. Your other notes stay private.
 
@@ -80,6 +81,14 @@ Open [Lab 30 · C3 ADC saturation](https://dmoliveira.github.io/CircuitBench/?la
 [![Lab 30: adding 10 kΩ from IO0 to ground moves the first top code from 76% to 86%.](docs/images/c3-adc.svg)](https://dmoliveira.github.io/CircuitBench/?lab=30#notebook)
 
 [Try the load experiment](docs/teaching.md#esp32-c3-dial-practical) · [Compare 202 readings with ngspice](evidence/c3-adc.csv) · [How the teaching ADC works](docs/models.md#esp32-c3-teaching-adc)
+
+### 💡 Does half duty mean half voltage?
+
+Open [Lab 31 · C3 LEDC dimmer](https://dmoliveira.github.io/CircuitBench/?lab=31). Choose **Step 8 ms**, then **Next edge**. IO4 drops from **3.269 V** to **0.000 V**, but the mean stays at **1.634 V**. Use **Mark cycle** to see the 500 µs pulse that makes the LED draw an average of **0.628 mA**.
+
+[![IO4 teaching PWM: code 128 gives half duty. Code 254 goes low for 7.8125 µs each millisecond, while code 255 stays high.](docs/images/c3-ledc.svg)](https://dmoliveira.github.io/CircuitBench/?lab=31#notebook)
+
+Try **Code → Examples → Fast pulses**. Can you halve the pulse length without dimming the LED? [Run the practical](docs/teaching.md#esp32-c3-pwm-practical) · [Compare 26 ngspice results](evidence/c3-ledc.csv) · [LEDC model and limits](docs/models.md#esp32-c3-teaching-pwm)
 
 ## 🌿 Why does only one sensor report a fault?
 
