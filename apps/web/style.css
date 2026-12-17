@@ -1044,6 +1044,14 @@ main:has(.climateInstrument) .benchInputs .switchPad{display:none}
 .uartBits button[aria-pressed=true]{color:#ffcd7b;background:#e5b96920}
 .uartBits button b{font:500 12px/36px var(--mono);color:#e6f1eb}
 .byteTable{flex:1;min-height:66px;display:flex;flex-direction:column}
+.printByte{display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px;color:#c1d0d4;font-size:12px}
+.printByte b{color:var(--mint)}
+.printByte [aria-current]{display:inline-block;margin-right:4px}
+.printByte [aria-current=true]{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+@media(max-width:560px){
+  .printByte{font-size:11px;gap:2px 8px}
+  .printByte [aria-current]{margin-right:3px}
+}
 .byteList{overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;overflow-anchor:none}
 .byteRow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.4fr) repeat(3,minmax(42px,.8fr));padding:0 9px;align-items:center;color:var(--mint);font-variant-numeric:tabular-nums;cursor:pointer}
 .byteRow>span{overflow:hidden;text-overflow:ellipsis}

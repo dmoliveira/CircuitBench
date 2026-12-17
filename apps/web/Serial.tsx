@@ -7,7 +7,9 @@ import {
   hexByte,
   reconstruct,
   serialCsv,
+  serialDecoder,
   serialEvent,
+  utf8At,
 } from '../../packages/instruments/serial'
 import { download } from './firmware'
 import { UartFrame } from './UartFrame'
@@ -49,10 +51,8 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
   const count = serial.length
   const total = serialDropped + count
   const sample = f.adc.at(-1)
-  const frame =
-    expanded &&
-    view === 'Timing' &&
-    reconstruct(f, selected === undefined ? count - 1 : selected - serialDropped)
+  const index = selected === undefined ? count - 1 : selected - serialDropped
+  const frame = expanded && view === 'Timing' && reconstruct(f, index)
   const packet = line + ending
   const full = (port?.pending ?? 0) + new TextEncoder().encode(packet).length > rxLimit
   const blocked = !port?.rx || !packet || full
@@ -163,6 +163,7 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
         </div>
       )}
       {frame && <UartFrame packet={frame} />}
+      {!uno && view === 'Timing' && serial[index] && <PrintByte f={f} index={index} />}
       {view === 'Timing' && count ? (
         <ByteTable f={f} selected={selected} select={(selected) => change({ ...state, selected })} />
       ) : (
@@ -230,16 +231,49 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
   )
 }
 
+function PrintByte({ f, index }: { f: Frame; index: number }) {
+  const u = utf8At(f.serial, index)
+  const byte = f.serial[index]
+  return (
+    <div className="printByte" aria-live={f.paused ? 'polite' : 'off'}>
+      <span>
+        #{f.serialDropped + index + 1} · tick {byte.cycle}
+      </span>
+      {u ? (
+        <>
+          <b>
+            {u.label !== u.point && <bdi>{u.label} </bdi>}
+            {u.point}
+          </b>
+          <span>
+            {f.serial.slice(u.start, u.start + u.length).map(({ byte }, i) => (
+              <span key={i} aria-current={u.start + i === index}>
+                {hexByte(byte)}
+              </span>
+            ))}
+          </span>
+          {u.length > 1 && (
+            <span>
+              byte {index - u.start + 1}/{u.length}
+            </span>
+          )}
+        </>
+      ) : (
+        <b>0x{hexByte(byte.byte)} · no complete UTF-8</b>
+      )}
+    </div>
+  )
+}
+
 function Output({ f, inspect }: { f: Frame; inspect: (index: number) => void }) {
   const bytes = Uint8Array.from(f.serial, (b) => b.byte)
   // Keep the live terminal plain and the paused tab order bounded. Offsets
   // come from bytes, so a UTF-8 character cannot shift a later line's link.
   const lines = f.paused ? completeLines(f, 32) : []
-  const decoder = new TextDecoder()
-  if (!lines.length) return decoder.decode(bytes)
+  if (!lines.length) return serialDecoder.decode(bytes)
   return (
     <>
-      {decoder.decode(bytes.subarray(0, lines[0].start))}
+      {serialDecoder.decode(bytes.subarray(0, lines[0].start))}
       {lines.map(({ start, text, ending }) => (
         <Fragment key={start}>
           {text && (
@@ -256,7 +290,7 @@ function Output({ f, inspect }: { f: Frame; inspect: (index: number) => void }) 
           {ending}
         </Fragment>
       ))}
-      {new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(lines.at(-1)!.end + 1))}
+      {serialDecoder.decode(bytes.subarray(lines.at(-1)!.end + 1))}
     </>
   )
 }

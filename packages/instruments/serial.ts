@@ -42,6 +42,39 @@ export const hexByte = (value: number) => value.toString(16).padStart(2, '0')
 export const byteLabel = (value: number) =>
   control[value] ?? (value === 127 ? 'DEL' : value < 127 ? String.fromCharCode(value) : '—')
 
+// The serial stream is data, not a text file. U+FEFF is a real code point,
+// even when it happens to be the first thing left in the history.
+export const serialDecoder = new TextDecoder('utf-8', { ignoreBOM: true })
+const strict = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true })
+
+// Look around an arbitrary byte, including a continuation byte. Decode at
+// most four bytes and never invent a character across a retention boundary.
+export function utf8At(serial: Byte[], index: number) {
+  if (!serial[index]) return
+  let start = index
+  while (start && index - start < 3 && (serial[start].byte & 0xc0) === 0x80) start--
+  const lead = serial[start].byte
+  const length = lead < 128 ? 1 : lead < 224 ? 2 : lead < 240 ? 3 : 4
+  if (start + length <= index || start + length > serial.length) return
+  let char: string
+  try {
+    char = strict.decode(Uint8Array.from(serial.slice(start, start + length), (b) => b.byte))
+  } catch {
+    return
+  }
+  const code = char.codePointAt(0)!
+  const point = 'U+' + code.toString(16).toUpperCase().padStart(4, '0')
+  const label =
+    length === 1
+      ? byteLabel(lead)
+      : /[\p{C}\p{Z}]/u.test(char)
+        ? point
+        : /\p{M}/u.test(char)
+          ? `◌${char}`
+          : char
+  return { start, length, label, point }
+}
+
 export function serialEvent(bytes: Byte[], index: number) {
   const { cycle, byte } = bytes[index]
   return {
@@ -92,7 +125,9 @@ export function serialNote(f: Frame, selected?: number) {
   const e = serialEvent(f.serial, i)
   const delta = e.deltaUs === undefined ? '' : ` · Δ ${e.deltaUs} µs`
   const source = f.serialPort ? 'TX' : 'Teaching print'
-  return `[${e.ms} ms] ${source} #${f.serialDropped + i + 1} · 0x${e.hex} (${e.byte}) ${e.label}${delta}`
+  const u = e.byte >= 128 && utf8At(f.serial, i)
+  const label = u ? `${u.point} · byte ${i - u.start + 1} of ${u.length}` : e.label
+  return `[${e.ms} ms] ${source} #${f.serialDropped + i + 1} · 0x${e.hex} (${e.byte}) ${label}${delta}`
 }
 
 export function completeLines(f: Frame, limit: number) {
@@ -106,7 +141,7 @@ export function completeLines(f: Frame, limit: number) {
     // Without the previous LF we cannot tell where a clipped first line began.
     if (!start && f.serialDropped) break
     const cr = end > start && serial[end - 1].byte === 13
-    const text = new TextDecoder('utf-8', { ignoreBOM: start > 0 }).decode(
+    const text = serialDecoder.decode(
       Uint8Array.from(serial.slice(start, end - Number(cr)), (b) => b.byte),
     )
     rows.push({ start, end, text, ending: cr ? '\r\n' : '\n' })
