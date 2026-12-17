@@ -2,6 +2,7 @@
 import type { Uno } from '../board-uno'
 import type { Conversion } from '../board-uno/adc'
 import type { TeachingSample } from '../board-c3/adc'
+import type { LedcStatus } from '../board-c3/ledc'
 import { blank, type Driver, type Inputs, type Reading } from '../electrical'
 import type { ShiftStatus } from '../electrical/cb8'
 import type { ThermometerStatus } from '../electrical/cbt'
@@ -41,6 +42,7 @@ export type Frame = {
   serialPort?: Uno['serialPort']
   adc: AdcSample[]
   adcDropped: number
+  ledc?: LedcStatus
   trace: Sample[]
   drive: Record<string, Driver>
   registers?: Record<string, ShiftStatus>

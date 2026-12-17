@@ -1,7 +1,10 @@
 import type { Driver, Reading } from '../electrical'
+import { ticksPerSecond } from '../runtime/clock'
 import { TeachingADC } from './adc'
+import { c3Ledc, TeachingLEDC } from './ledc'
 
 const statementTicks = 160
+const ticksPerMs = ticksPerSecond / 1000
 
 export const lessonSource = `// ESP32-C3 teaching model · 3.3 V
 void setup() {
@@ -23,6 +26,16 @@ void setup() {
 
 void loop() {
   Serial.println(analogRead(0));
+  delay(10);
+}`
+
+export const pwmSource = `// ESP32-C3 teaching model · IO4 · 1 kHz, 8 bits
+void setup() {
+  ledcAttach(4, 1000, 8);
+  ledcWrite(4, 128);
+}
+
+void loop() {
   delay(10);
 }`
 
@@ -88,9 +101,18 @@ function blocks(source: string) {
   return result
 }
 
+const attachPattern = /^ledcAttach\s*\(\s*4\s*,\s*(0|[1-9]\d*)\s*,\s*(0|[1-9]\d*)\s*\)$/
+const dutyPattern = /^ledcWrite\s*\(\s*4\s*,\s*(0|[1-9]\d*)\s*\)$/
+// The execution lock follows the applied statements, never comments, print
+// strings, the selected lesson or the editable draft.
+export function usesLedc(image: string) {
+  return image.includes('ledcAttach') && blocks(image)[0].some(({ raw }) => attachPattern.test(raw))
+}
+
 // Deliberately small, non-evaluating instruction grammar. No arbitrary JS/C++.
 export class TeachingC3 {
   adc = new TeachingADC()
+  ledc?: TeachingLEDC
   cycles = 0
   pc = 0
   baud = 0
@@ -112,6 +134,7 @@ export class TeachingC3 {
       this.wake = this.cycles + 1600 * (s.length + 2)
     }
     const outputs = new Set<string>()
+    let ledcBits = 0
     const [setup, loop] = blocks(source)
     for (const block of [setup, loop]) {
       this.loop = this.ops.length
@@ -134,8 +157,40 @@ export class TeachingC3 {
         const print = raw.match(
           /^Serial\s*\.\s*println\s*\(\s*("[^"]*"|millis\s*\(\s*\)|digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
         )
-        if (mode) {
+        if (raw.startsWith('ledc')) {
+          const attach = raw.match(attachPattern)
+          const write = raw.match(dutyPattern)
+          if (attach) {
+            if (ledcBits || block !== setup)
+              throw new TeachingError(line, 'Call ledcAttach once in setup().')
+            if (configured.has(c3Ledc.pin))
+              throw new TeachingError(line, 'Remove pinMode(4, …). ledcAttach controls IO4.')
+            const hz = Number(attach[1])
+            ledcBits = Number(attach[2])
+            if (!c3Ledc.frequencies.includes(hz))
+              throw new TeachingError(line, `Use ${c3Ledc.frequencies.join(', ')} Hz for LEDC.`)
+            if (ledcBits < c3Ledc.minBits || ledcBits > c3Ledc.maxBits)
+              throw new TeachingError(line, `Use ${c3Ledc.minBits}–${c3Ledc.maxBits} bits for LEDC.`)
+            this.ops.push(() => {
+              this.ledc = new TeachingLEDC(this.cycles, hz, ledcBits)
+              this.pads[c3Ledc.pin] = 0
+              this.dirty = true
+            })
+          } else if (write) {
+            if (!ledcBits) throw new TeachingError(line, 'Call ledcAttach(4, 1000, 8) in setup() first.')
+            const duty = Number(write[1])
+            if (duty >= 2 ** ledcBits)
+              throw new TeachingError(line, `Use duty 0–${2 ** ledcBits - 1} for ${ledcBits}-bit LEDC.`)
+            this.ops.push(() => this.ledc!.write(this.cycles, duty))
+          } else
+            throw new TeachingError(
+              line,
+              'Use ledcAttach(4, Hz, bits) or ledcWrite(4, duty) with whole decimal numbers on GPIO4.',
+            )
+        } else if (mode) {
           const p = pin(mode[1])
+          if (ledcBits && p === c3Ledc.pin)
+            throw new TeachingError(line, 'Remove pinMode(4, …). ledcAttach controls IO4.')
           configured.add(p)
           if (mode[2] === 'OUTPUT') outputs.add(p)
           else outputs.delete(p)
@@ -146,6 +201,8 @@ export class TeachingC3 {
         } else if (write) {
           const p = pin(write[1]),
             input = write[4] ? pin(write[4]) : null
+          if (ledcBits && p === c3Ledc.pin)
+            throw new TeachingError(line, 'Use ledcWrite(4, duty) while LEDC controls IO4.')
           if (!outputs.has(p))
             throw new TeachingError(line, `Set pinMode(${write[1]}, OUTPUT) before digitalWrite.`)
           if (!configured.has(p) && !needsOutput.has(p)) needsOutput.set(p, line)
@@ -163,7 +220,7 @@ export class TeachingC3 {
           this.ops.push(() => this.adc.sampleAt(this.cycles + statementTicks, output))
         } else if (delay)
           this.ops.push(() => {
-            this.wake = this.cycles + Number(delay[1]) * 16000
+            this.wake = this.cycles + Number(delay[1]) * ticksPerMs
           })
         else if (print) {
           const p = print[2] ? pin(print[2]) : null
@@ -171,7 +228,7 @@ export class TeachingC3 {
             const s = p
               ? String(this.samples[p] ?? 0)
               : print[1].startsWith('millis')
-                ? String(Math.floor(this.cycles / 16000))
+                ? String(Math.floor(this.cycles / ticksPerMs))
                 : print[1].slice(1, -1)
             println(s)
           })
@@ -206,7 +263,15 @@ export class TeachingC3 {
   advance(until: number) {
     while (this.cycles < until && this.cycles < this.adc.boundary && !this.dirty) {
       if (this.wake > this.cycles) {
-        this.cycles = Math.min(until, this.wake)
+        const timer = this.ledc
+        this.cycles = Math.min(until, this.wake, timer?.boundary ?? Infinity)
+        // Even an edge exactly at the end of a step belongs to that step.
+        // Settle the new drive before a coincident ADC hold or external input.
+        if (timer && this.cycles === timer.boundary) {
+          const next = timer.edge(this.cycles)
+          this.dirty = this.pads[c3Ledc.pin] !== next
+          this.pads[c3Ledc.pin] = next
+        }
         continue
       }
       this.ops[this.pc++]()

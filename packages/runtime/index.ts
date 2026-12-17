@@ -377,6 +377,7 @@ export class Lab {
         : this.reading,
       adc: adc.conversions,
       adcDropped: adc.dropped,
+      ledc: this.cpu instanceof TeachingC3 ? this.cpu.ledc?.status() : undefined,
       inputs: this.inputs,
       pc: this.cpu.pc,
       baud: this.cpu.baud,

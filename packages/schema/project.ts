@@ -1,4 +1,4 @@
-import { compile, profiles, type Board, type Circuit, type Kind } from '../topology'
+import { compile, profiles, type Circuit, type Kind } from '../topology'
 import { examples, type Example } from '../topology/examples'
 import type { Stimulus } from '../runtime'
 import { maxReplayEvents, maxReplayTicks, replayEngine } from '../runtime/replay'
@@ -141,13 +141,16 @@ export function validateProject(p: Project) {
 // Earlier releases did not specify a replay engine. When present the whole
 // requirement must match: a board ID alone doesn't distinguish teaching
 // events from a native CPU, nor does a tick number identify its time base.
-export function validateExecution(board: Board, value: Record<string, unknown>) {
-  const expected = replayEngine(board)
+export function validateExecution(project: Project, value: Record<string, unknown>) {
+  const expected = replayEngine(project)
   fields(value, Object.keys(expected))
   for (const [key, required] of Object.entries(expected)) {
     if (value[key] !== required) {
-      const { short, engine, version } = profiles[board]
-      throw Error(`Incompatible replay settings. This build uses ${short} · ${engine} v${version}.`)
+      const { short, engine, version } = profiles[project.circuit.board]
+      const timer = expected.ledc ? ` · ${expected.ledc}` : ''
+      throw Error(
+        `Incompatible replay settings. This build uses ${short} · ${engine} v${version}${timer}.`,
+      )
     }
   }
 }
@@ -183,7 +186,7 @@ export async function pack(p: Project) {
   const files = {
     'project.json': utf8.encode(document),
     'part-lock.json': utf8.encode(
-      JSON.stringify(project.end ? { ...partLock, execution: replayEngine(p.circuit.board) } : partLock),
+      JSON.stringify(project.end ? { ...partLock, execution: replayEngine(p) } : partLock),
     ),
     'Sketch.ino': utf8.encode(source),
     [p.circuit.board === 'uno' ? 'application.hex' : 'teaching.txt']: utf8.encode(image),
@@ -232,7 +235,7 @@ export async function unpack(data: Uint8Array): Promise<Project> {
   const allowed = Object.keys(expected)
   if (p.schema === 2 && p.end) allowed.push('execution')
   fields(recorded, allowed)
-  if (recorded.execution !== undefined) validateExecution(p.circuit.board, recorded.execution)
+  if (recorded.execution !== undefined) validateExecution(p, recorded.execution)
   for (const [key, value] of Object.entries(expected))
     if (recorded[key] !== value)
       throw Error('Project lock mismatch; check the circuit, sketch and firmware')

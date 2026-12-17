@@ -93,9 +93,13 @@ export function example(key: Example, board: Board = 'uno'): Circuit {
         ],
       }
     }
-    if (key !== 'button') throw Error('No C3 starter for this circuit')
+    if (key !== 'button' && key !== 'pwm') throw Error('No C3 starter for this circuit')
     const c = structuredClone(buttonCircuit)
     c.board = board
+    if (key === 'pwm') {
+      c.parts = c.parts.filter((p) => p.kind !== 'button')
+      c.wires = c.wires.filter((w) => w.id === 'W1' || w.id === 'W2')
+    }
     for (const wire of c.wires) {
       if (wire.pins[0] === profiles.uno.input) wire.pins[0] = profiles.c3.input
       if (wire.pins[0] === profiles.uno.output) wire.pins[0] = profiles.c3.output

@@ -100,7 +100,7 @@ export async function earlierPreview(entry: Entry) {
 export async function openWork(entry: Entry): Promise<Work> {
   const work = await readWork(entry)
   validateProject(work.project)
-  if (work.execution !== undefined) validateExecution(work.project.circuit.board, work.execution)
+  if (work.execution !== undefined) validateExecution(work.project, work.execution)
   const { undo, redo } = work
   if (!Array.isArray(undo) || !Array.isArray(redo) || undo.length + redo.length > maxEdits)
     throw Error('Invalid local edit history')
@@ -173,7 +173,7 @@ export function writer(from?: Entry) {
         saved,
         preview: preview(project.circuit),
       }
-      store.put(project.end ? { ...work, execution: replayEngine(project.circuit.board) } : work, id)
+      store.put(project.end ? { ...work, execution: replayEngine(project) } : work, id)
       const next = [result, ...items.filter((item) => item.id !== id)]
       let count = 0
       return next.filter((item) => {
