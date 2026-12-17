@@ -90,6 +90,47 @@ test('turn RV1 live, observe real ADC output and cancel a second turn without li
 
 test.describe('touch controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('phone playback settings control a live clock and keep paused steps independent of speed', async ({
+    page,
+  }) => {
+    await page.goto('./?lab=30')
+    const open = page.getByTitle('Lab settings')
+    const panel = page.getByRole('dialog', { name: 'Lab settings' })
+    const speed = panel.getByLabel('Simulation speed')
+    const time = panel.getByRole('timer')
+    const actual = panel.locator('dd').last()
+    const toolbar = page.locator('.transport select')
+    await expect(toolbar).toBeHidden()
+    await open.tap()
+    await expect(actual).toHaveText('Power off')
+    await speed.selectOption('2')
+    await panel.getByTitle('Close').tap()
+    await page.getByTitle('Step 1 ms').tap()
+    await expect(page.locator('.power')).toHaveText('Paused')
+    await open.tap()
+    await expect(time).toHaveText('0.001 s')
+    await expect(time).toHaveAttribute('title', '16000 ticks')
+    await expect(actual).toHaveText('Paused')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Run', exact: true }).tap()
+    await open.tap()
+    await expect(speed).toHaveValue('2')
+    await speed.selectOption('0.01')
+    await expect(actual).toHaveText('0.01×')
+    await expect(time).not.toHaveText('0.001 s')
+    await page.setViewportSize({ width: 568, height: 320 })
+    await expect(speed).toBeInViewport({ ratio: 1 })
+    await expect(actual).toBeInViewport({ ratio: 1 })
+    await panel.getByTitle('Close').tap()
+    await expect(toolbar).toHaveValue('0.01')
+    await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+    await expect(page.locator('.power')).toHaveText('Paused')
+    await toolbar.selectOption('1')
+    await open.tap()
+    await expect(speed).toHaveValue('1')
+    await expect(actual).toHaveText('Paused')
+  })
+
   test('offline sensor presets support setup, Undo and fresh samples on a landscape phone', async ({
     page,
     context,

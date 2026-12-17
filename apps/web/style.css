@@ -1252,6 +1252,14 @@ dialog:has(.socketForm)::backdrop{background:#09101255;backdrop-filter:none}
 dialog.wide{width:min(875px,96vw)}
 .dialogTitle{height:59px;padding:0 16px 0 22px;border-bottom:1px solid var(--line)}
 .modalBody{padding:21px}
+dialog:has(.playbackSettings) .dialogTitle{position:sticky;top:0;z-index:1;background:#20272a}
+.playbackSettings,.playbackSettings dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.playbackSettings select{min-height:36px}
+.playbackSettings dl,.playbackSettings p{grid-column:1/-1}
+.playbackSettings dl{margin:0;padding:9px 10px;background:#161c1f;border-radius:7px;font-size:12px;color:#bdc9cc}
+.playbackSettings dd{margin:4px 0 0;font:500 13px var(--mono);color:var(--mint)}
+.playbackSettings p{font-size:12px;line-height:1.45}
+@media(max-height:600px){dialog:has(.playbackSettings) .dialogTitle{height:40px;padding-inline:12px}}
 .socketFields{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
 .socketFields input{font:500 16px var(--mono)}
 #socketHelp{display:grid;gap:10px}

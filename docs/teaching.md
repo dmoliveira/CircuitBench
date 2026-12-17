@@ -12,6 +12,8 @@ Combine a level with **With replays** and share the address bar link. For a firs
 
 Before class, check each device under [**Lab settings → Check files**](projects.md#prepare-for-an-offline-session). Once it reports **Ready offline**, the index, simulator, worksheets, full-size measurement illustrations and Jupyter download work offline. Open **Explain the reading** on a card or **Explain the result** in the worksheet to reveal the example. Open the image in a new tab for projection, or use **Download image**. Download separate GitHub release files before going offline.
 
+**Slow down a replay.** In **Lab settings → Simulation speed** choose **0.01×**. Run or replay now aims to cover 10 simulated milliseconds per real second. Reopen settings to compare **Simulated time** and **Actual speed**. A busy circuit can run more slowly than requested. Step size, recorded ticks and the scope’s time base stay the same. Choose **1×** to return to normal speed.
+
 ## A 40-minute practical
 
 1. **5 min · Continuity.** In lab 02 leave the board off. Set the meter to a10/e10, then a10/f10. Ask students to draw the hidden spring clips before hovering. T+2 and T+22 straddle a split rail.

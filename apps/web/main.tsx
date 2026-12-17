@@ -1262,6 +1262,26 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     : undefined
   const testOhms = continuity && view === 'Bench' && !stale && !starting
   const ohmsLabel = powered ? 'Power off and return to continuity' : 'Test continuity'
+  const powerState = starting ? 'Starting…' : running ? 'Running' : f.cycle ? 'Paused' : 'Power off'
+  const elapsed = (f.cycle / 16e6).toFixed(3)
+  const rate = f.rate ? `${f.rate.toFixed(2)}×` : 'Measuring…'
+  const speedSelect = (
+    <select
+      aria-label="Simulation speed"
+      value={speed}
+      onChange={(e) => {
+        const next = Number(e.target.value)
+        Speed(next)
+        post({ type: 'speed', speed: next })
+      }}
+    >
+      {[0.01, 0.1, 0.25, 0.5, 1, 2].map((n) => (
+        <option key={n} value={n}>
+          {n}×
+        </option>
+      ))}
+    </select>
+  )
   const historyButtons = (
     <>
       <button
@@ -1359,21 +1379,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           <button title="Reset and power off" onClick={powerOff}>
             <RotateCcw />
           </button>
-          <select
-            aria-label="Simulation speed"
-            value={speed}
-            onChange={(e) => {
-              Speed(+e.target.value)
-              post({ type: 'speed', speed: +e.target.value })
-            }}
-          >
-            {[0.01, 0.1, 0.25, 0.5, 1, 2].map((n) => (
-              <option key={n} value={n}>
-                {n}×
-              </option>
-            ))}
-          </select>
-          <span className="timer">{(f.cycle / 16e6).toFixed(3).padStart(6, '0')} s</span>
+          {speedSelect}
+          <span className="timer">{elapsed.padStart(6, '0')} s</span>
         </div>
         <div className="rightControls">
           <div className="dropdown">
@@ -1993,7 +2000,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         </div>
         <span className={'power ' + (running ? 'on' : '')} aria-live="polite">
           <i />
-          {starting ? 'Starting…' : running ? 'Running' : f.cycle ? 'Paused' : 'Power off'}
+          {powerState}
         </span>
         <span>{profile.engine}</span>
         <button className="footCode" onClick={() => openCode()} title={program.name}>
@@ -2015,7 +2022,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
           </button>
         )}
         <span className="partCount">{hover || inventory(c)}</span>
-        {running && <span>{f.rate.toFixed(2)}× actual</span>}
+        {running && <span>{f.rate ? `${rate} actual` : rate}</span>}
         <div className="buildLinks">
           <a
             className="buildTag"
@@ -2391,14 +2398,30 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       {popup === 'settings' && (
         <Modal title="Lab settings" close={close}>
           <div className="modalBody">
-            <label>
-              Learning mode
-              <select value={level} onChange={(e) => chooseLevel(e.target.value)}>
-                {levels.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
+            <div className="playbackSettings">
+              <label>
+                Learning mode
+                <select value={level} onChange={(e) => chooseLevel(e.target.value)}>
+                  {levels.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Simulation speed{speedSelect}</label>
+              <dl>
+                <div>
+                  <dt>Simulated time</dt>
+                  <dd role="timer" title={`${f.cycle} ticks`}>
+                    {f.cycle && f.cycle < 16000 ? `${f.cycle / 16} µs` : `${elapsed} s`}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Actual speed</dt>
+                  <dd>{running ? rate : powerState}</dd>
+                </div>
+              </dl>
+              <p>Run and replay target {speed * 1000} ms per real second. Step size stays fixed.</p>
+            </div>
             <label>
               <input type="checkbox" checked={bounce} onChange={(e) => Bounce(e.target.checked)} />{' '}
               Pushbutton bounce · 6.36 ms
