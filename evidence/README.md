@@ -950,6 +950,10 @@ After installing the offline copy, each renderer decoded all 27 illustrations an
 
 **Release checks.** 225 unit tests and all 160 non-native browser scenarios passed (8.0 minutes for the latter). The workbook also matched all 11 WebGL exports. The local Docker server did not answer the bounded version check, so the combined native-service scenario remains unverified.
 
+**Publication.** [Pages run 49962093282](https://github.com/dmoliveira/CircuitBench/actions/runs/49962093282) published `f67cfb26fcca9e05f49b5ba973d8cbaa3cca3e78` on 2026-12-17. All 18 directly compared files and all 165 offline digests (5,513,469 raw bytes) matched the local release. SHA-256: bench `636cfd724111449e5902fea4c23e95fd849f02b2022210c1023ac3c18e57881d`, service worker `1548c0594cfef6d259e7c3ea3d3f5e17a0666fb5773960e4f284beee4faf4df3`, simulation worker `9f0b5f4882000558e52d8e116ade92e3b3afec7371e115a6f5db3c221b5534f4`.
+
+The final build reproduced all 32 starter traces. The hosted offline copy passed all 72 layout checks and reproduced the five replay pairs, ten logged lines and 27 illustration hashes in each renderer. Both hosted runs matched each other on all 28 downloads, including the version-stamped result. The other 27 files also matched the earlier test build byte for byte. A4 and Letter each used one page, both incompatible imports preserved the current trace, and the workbook read all 11 downloaded captures.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
