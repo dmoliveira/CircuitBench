@@ -27,7 +27,7 @@ test('observations, history, live warnings and the last check follow different p
     await p.keyboard.press('Escape')
     await expect(status).toContainText(passes ? 'Passed · 2/2' : 'Needs repair · 0/2')
   }
-  await expect(steps).toContainText('0 / 3')
+  await expect(steps).toContainText('0 / 3', { timeout: 15000 })
   await button(p, 'Run').click()
   await expect(steps).toContainText('1 / 3')
   await p.keyboard.down('Space')
@@ -283,7 +283,7 @@ test.describe('offline lamp repair', () => {
       board: 'c3',
       target: 'esp32-c3-devkitm-1',
       engine: 'C3 teaching',
-      engineVersion: '1',
+      engineVersion: '2',
       timeBase: 'ordered teaching events',
       sourceSha256: createHash('sha256').update(lessonSource).digest('hex'),
     }

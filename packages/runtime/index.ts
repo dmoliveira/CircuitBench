@@ -274,12 +274,12 @@ export class Lab {
   advance(until: number, trigger?: Trigger) {
     let changes = 0
     const cpu = this.cpu
-    const adc = cpu instanceof Uno ? cpu.adc : undefined
+    const adc = cpu.adc
     while (cpu.cycles < until) {
       const edge = this.events[0]?.cycle ?? Infinity
       cpu.advance(Math.min(until, edge, this.deadline))
       const at = cpu.cycles
-      const adcBoundary = adc && at >= adc.boundary
+      const adcBoundary = at >= adc.boundary
       if (cpu.dirty || at >= this.deadline || at >= edge || adcBoundary) {
         const before = this.reading.logic
         if (this.cap && at > this.chargeAt) {
@@ -324,8 +324,8 @@ export class Lab {
   frame(paused?: boolean): Frame {
     const cycle = this.cpu.cycles
     for (const sensor of this.sensors) sensor.convert(cycle)
-    const adc = this.cpu instanceof Uno ? this.cpu.adc : undefined
-    const warnings = adc?.warnings ?? []
+    const { adc } = this.cpu
+    const { warnings } = adc
     const brightness: Inputs = {}
     for (const id in this.reading.amps) {
       const avg =
@@ -368,8 +368,8 @@ export class Lab {
       reading: warnings.length
         ? diagnosed(this.reading, [...warnings, ...this.reading.diagnostics])
         : this.reading,
-      adc: adc?.conversions ?? [],
-      adcDropped: adc?.dropped ?? 0,
+      adc: adc.conversions,
+      adcDropped: adc.dropped,
       inputs: this.inputs,
       pc: this.cpu.pc,
       baud: this.cpu.baud,

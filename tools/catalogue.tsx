@@ -68,6 +68,9 @@ export function catalogue(html: string) {
       lesson.contacts &&
         'switch bounce debounce debouncing millis polling contact chatter compare sketches ButtonLamp ideal hold phase test D2 D8',
       lesson.adc && 'analogRead',
+      lesson.board === 'c3' &&
+        lesson.adc &&
+        'GPIO0 IO0 ADC1 CH0 12-bit raw clipping attenuation saturation',
       lesson.classroom && 'replay',
     ].filter(Boolean)
     return (

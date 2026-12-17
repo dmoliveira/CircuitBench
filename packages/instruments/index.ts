@@ -30,6 +30,7 @@ export function vcd(trace: Sample[], pins: string[], end?: number) {
 type ScopeCapture = { probes: Probe[]; window: Window; cursors: number[] }
 export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeCapture) {
   const profile = profiles[board]
+  const hasAdc = !profile.teaching || frame.adc.length > 0
   // A removed component can still appear in the recorded history. Voltage
   // keys are the terminal names that also have receiver levels.
   const units: Record<string, 'V' | 'A'> = {}
@@ -85,17 +86,28 @@ export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeC
       rewired,
     })),
     units,
-    adc: profile.adc ? frame.adc : undefined,
-    adcMeta: profile.adc
-      ? {
-          timeUnit: 'cycle',
-          voltageUnit: 'V',
-          cycle: 'sample and hold',
-          source: 'A0–A5 manual single conversion',
-          floating: 'null voltage; last valid code on that pin, initially zero',
-          dropped: frame.adcDropped,
-        }
-      : undefined,
+    adc: hasAdc ? frame.adc : undefined,
+    adcMeta: !hasAdc
+      ? undefined
+      : profile.teaching
+        ? {
+            timeUnit: 'teaching tick',
+            voltageUnit: 'V',
+            cycle: 'sample and raw result',
+            source: 'analogRead(0)',
+            ...profiles.c3.adc,
+            calibrated: false,
+            floating: 'null voltage; last valid code on that pin, initially zero',
+            dropped: frame.adcDropped,
+          }
+        : {
+            timeUnit: 'cycle',
+            voltageUnit: 'V',
+            cycle: 'sample and hold',
+            source: 'A0–A5 manual single conversion',
+            floating: 'null voltage; last valid code on that pin, initially zero',
+            dropped: frame.adcDropped,
+          },
     serial: frame.serial,
     serialMeta: {
       timeUnit: 'cycle',

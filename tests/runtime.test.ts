@@ -86,6 +86,7 @@ test('the running ReadA0 image preserves the fixed RC sample grid and the first 
   const lab = new Lab(example('rc'), image('ReadA0'))
   lab.advance(16000)
   const [first] = lab.frame().adc
+  if (!('start' in first)) throw Error('Expected an AVR conversion')
   expect(first).toMatchObject({ request: 1486, start: 1531, first: true, prescaler: 128, code: 187 })
   expect(first.cycle - first.start).toBeGreaterThanOrEqual(13.5 * 128)
   expect(first.cycle - first.start).toBeLessThan(13.5 * 128 + 4)
@@ -111,6 +112,7 @@ test('ReadA0 follows a moving wiper until hold, then ignores changes until the n
   expect(freshConversion(lab.frame())).toBeUndefined()
   lab.advance(960000)
   const [first, next] = lab.frame().adc
+  if (!('start' in first && 'start' in next)) throw Error('Expected AVR conversions')
   expect(first).toMatchObject({ pin: 'A0', voltage: 1.25, code: 256 })
   expect(next).toMatchObject({ first: false, voltage: 3.75, code: 768 })
   expect(freshConversion(lab.frame(), 'A0')).toBe(next)

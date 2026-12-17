@@ -1,38 +1,61 @@
 import { useState } from 'react'
 import { Activity, ChevronLeft, ChevronRight, Cpu, FileDown } from 'lucide-react'
 import type { Conversion } from '../../packages/board-uno/adc'
-import type { Frame } from '../../packages/runtime'
-import { adcCsv, conversion, holdTrace } from '../../packages/instruments/adc'
+import type { AdcSample, Frame } from '../../packages/runtime/frame'
+import { adcCsv, adcScale, conversion, holdTrace } from '../../packages/instruments/adc'
+import { profiles } from '../../packages/topology'
 import { download } from './firmware'
+import './adc.css'
 
 type Props = {
   f: Frame
+  teaching: boolean
+  openDial?: () => void
   selected?: number
   choose: (index?: number) => void
   mark?: (interval: boolean) => void
   expanded: boolean
 }
 
-export default function Adc({ f, selected, choose, mark, expanded }: Props) {
+export default function Adc({ f, teaching, selected, choose, mark, expanded, openDial }: Props) {
   const last = f.adcDropped + f.adc.length
   const first = f.adcDropped + 1
   const index = selected ?? last
   const sample = conversion(f, selected)
   if (!last)
     return (
-      <div className="adcInstrument adcIdle">
+      <div className={`adcInstrument adcIdle${teaching ? ' c3Adc' : ''}`}>
         <Cpu />
-        <div>
-          <strong>Uno · 10-bit ADC</strong>
-          <p>
-            {f.cycle ? 'Waiting for a manual conversion on A0–A5.' : 'Run or step to capture a sample.'}
-          </p>
-          <p>Use analogRead(A0) to turn a voltage into a code from 0 to 1023.</p>
-        </div>
+        {teaching ? (
+          <div>
+            <strong>ESP32-C3 · 12-bit raw ADC</strong>
+            <p>{f.cycle ? 'Waiting for analogRead(0).' : 'Run or step to sample IO0.'}</p>
+            <p>
+              {openDial
+                ? 'Try 75%, 76% and 100% in Lab guide.'
+                : 'Try Lab 30 or use Serial.println(analogRead(0)) with a voltage on IO0.'}
+            </p>
+            {openDial && (
+              <button className="mobileOnly" onClick={openDial}>
+                Dial controls
+              </button>
+            )}
+          </div>
+        ) : (
+          <div>
+            <strong>Uno · 10-bit ADC</strong>
+            <p>
+              {f.cycle
+                ? 'Waiting for a manual conversion on A0–A5.'
+                : 'Run or step to capture a sample.'}
+            </p>
+            <p>Use analogRead(A0) to turn a voltage into a code from 0 to 1023.</p>
+          </div>
+        )}
       </div>
     )
   return (
-    <div className="adcInstrument">
+    <div className={`adcInstrument${teaching ? ' c3Adc' : ''}`}>
       <div className="adcHistory">
         <button title="Previous ADC sample" disabled={index <= first} onClick={() => choose(index - 1)}>
           <ChevronLeft />
@@ -76,7 +99,11 @@ export default function Adc({ f, selected, choose, mark, expanded }: Props) {
         <>
           <div className="adcPanels">
             <CodeWord s={sample} />
-            <Timing s={sample} mark={mark} f={f} />
+            {'ready' in sample ? (
+              <Timing s={sample} mark={mark} f={f} />
+            ) : (
+              <TeachingRange s={sample} mark={mark} f={f} openDial={openDial} />
+            )}
           </div>
           {expanded && sample.voltage !== null && <Transfer s={sample} />}
         </>
@@ -89,13 +116,12 @@ export default function Adc({ f, selected, choose, mark, expanded }: Props) {
   )
 }
 
-const weights = Array.from({ length: 10 }, (_, i) => 1 << (9 - i))
+const weights = Array.from({ length: 12 }, (_, i) => 1 << (11 - i))
 
-function CodeWord({ s }: { s: Conversion }) {
+function CodeWord({ s }: { s: AdcSample }) {
   const [bit, setBit] = useState<number>()
-  const step = s.reference / 1024
+  const { step, span, bits, max, clipped } = adcScale(s)
   const floating = s.voltage === null
-  const outside = s.voltage !== null && (s.voltage < 0 || s.voltage > s.reference)
   const ones = weights.filter((w) => s.code & w)
   const sum =
     ones.length > 1
@@ -104,8 +130,8 @@ function CodeWord({ s }: { s: Conversion }) {
         ? `Only bit ${Math.log2(s.code)} set → `
         : 'All bits clear → '
   const bin =
-    s.code === 1023
-      ? `${(s.code * step).toFixed(6)} ≤ V ≤ ${s.reference} V · top code`
+    s.code === max
+      ? `${(s.code * step).toFixed(6)} ≤ V ≤ ${span} V · top code`
       : `${(s.code * step).toFixed(6)} ≤ V < ${((s.code + 1) * step).toFixed(6)} V`
   return (
     <div className="adcWord">
@@ -114,11 +140,11 @@ function CodeWord({ s }: { s: Conversion }) {
         <strong>{s.voltage === null ? 'Floating' : `${s.voltage.toFixed(6)} V`}</strong>
         <span>→</span>
         <strong>{s.code}</strong>
-        <span>{floating ? 'fallback' : '/ 1023'}</span>
+        <span>{floating ? 'fallback' : `/ ${max}`}</span>
       </div>
-      <div className="adcBits" role="group" aria-label="10-bit ADC result">
-        {weights.map((weight, i) => {
-          const n = 9 - i
+      <div className="adcBits" role="group" aria-label={`${bits}-bit ADC result`}>
+        {weights.slice(-bits).map((weight, i) => {
+          const n = bits - 1 - i
           const value = s.code & weight ? 1 : 0
           return (
             <button
@@ -144,9 +170,82 @@ function CodeWord({ s }: { s: Conversion }) {
           ? `Bit ${bit} · ${(s.code >> bit) & 1} × ${1 << bit} = ${s.code & (1 << bit)} counts`
           : floating
             ? 'Last valid code on this pin, initially 0'
-            : outside
-              ? `Outside 0–${s.reference} V · saturated at ${s.code}`
+            : clipped
+              ? `Outside 0–${span} V · saturated at ${s.code}`
               : `Bin ${s.code} · ${bin}`}
+      </div>
+    </div>
+  )
+}
+
+function TeachingRange({
+  s,
+  mark,
+  f,
+  openDial,
+}: Pick<Props, 'mark' | 'f' | 'openDial'> & { s: AdcSample }) {
+  const { span, max, clipped } = adcScale(s)
+  const rail = profiles.c3.logic
+  const knee = (span / rail) * 300
+  const x = Math.min(300, (Math.max(0, s.voltage ?? 0) / rail) * 300)
+  const y = 44 - (s.code / max) * 40
+  const changed = !mark && f.paused && holdTrace(f, s) === 'changed'
+  const unavailable = !f.paused
+    ? 'Pause to mark the sample.'
+    : changed
+      ? 'Input changed on this tick.'
+      : 'Trace unavailable.'
+  return (
+    <div className="adcTiming">
+      <div className="adcConfig">
+        <b>C3 · raw 12-bit</b>
+        <span>11 dB · 0–{span} V</span>
+        {openDial && (
+          <button className="mobileOnly" aria-label="Dial controls" onClick={openDial}>
+            Dial
+          </button>
+        )}
+      </div>
+      <div
+        className="adcRange"
+        role="img"
+        aria-label={`Ideal response on IO0. Code rises to ${max} by ${span} V and stays there up to ${rail} V. ${
+          s.voltage === null
+            ? 'Floating input.'
+            : `Sample ${s.voltage.toFixed(6)} V, raw code ${s.code}.`
+        }`}
+      >
+        <svg viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true">
+          <rect x={knee} width={300 - knee} height="48" fill="#ffc05e1a" />
+          <path d={`M0 44L${knee} 4H300`} fill="none" stroke="#79ddbe" strokeWidth="2" />
+          <path d={`M${knee} 4V48`} stroke="#ffc05e" strokeDasharray="3 3" />
+          {s.voltage !== null && (
+            <path d={`M${x} 48V${y}H0`} fill="none" stroke="#e6ecee" strokeDasharray="3 3" />
+          )}
+        </svg>
+        {s.voltage !== null && <i style={{ left: `${x / 3}%`, top: `${(y / 48) * 100}%` }} />}
+        <span>0 V</span>
+        <span style={{ left: `${knee / 3}%` }}>{span} V</span>
+        <span>{rail} V</span>
+      </div>
+      <div className="adcActions">
+        <span>Teaching tick {s.cycle}</span>
+        <button
+          disabled={!mark}
+          onClick={() => mark?.(false)}
+          title={mark ? 'Mark IO0 sample on scope' : unavailable}
+        >
+          <Activity /> Mark sample
+        </button>
+      </div>
+      <div className="adcRangeNote">
+        {!mark
+          ? unavailable
+          : s.voltage === null
+            ? 'Floating · no measured voltage.'
+            : clipped
+              ? 'Saturated · outside the input range.'
+              : 'Simulated voltage · no millivolt calibration.'}
       </div>
     </div>
   )
@@ -204,9 +303,9 @@ function Timing({ s, mark, f }: { s: Conversion; mark: Props['mark']; f: Frame }
 
 // Five adjacent bins, bounded by the two rails. Use the original unrounded
 // voltage to position the dot, including samples just below a transition.
-function Transfer({ s }: { s: Conversion }) {
-  const left = Math.max(0, Math.min(1019, s.code - 2))
-  const step = s.reference / 1024
+function Transfer({ s }: { s: AdcSample }) {
+  const { step, max, clipped } = adcScale(s)
+  const left = Math.max(0, Math.min(max - 4, s.code - 2))
   const offset = s.code - left
   const x = Math.max(0, Math.min(500, (s.voltage! / step - left) * 100))
   const y = 90 - offset * 20
@@ -214,7 +313,7 @@ function Transfer({ s }: { s: Conversion }) {
     <div
       className="adcTransfer"
       role="img"
-      aria-label={`ADC transfer curve, codes ${left} to ${left + 4}, sample in bin ${s.code}`}
+      aria-label={`ADC transfer curve, codes ${left} to ${left + 4}, ${clipped ? 'outside range, saturated at' : 'sample in bin'} ${s.code}`}
     >
       <div>
         <svg viewBox="0 0 500 100" preserveAspectRatio="none" aria-hidden="true">
@@ -243,7 +342,7 @@ function Transfer({ s }: { s: Conversion }) {
       </div>
       <div>
         <span>{(left * step).toFixed(6)} V</span>
-        <strong>{s.voltage! > s.reference || s.voltage! < 0 ? 'Saturated' : '1 step = 1 LSB'}</strong>
+        <strong>{clipped ? 'Saturated' : '1 step = 1 LSB'}</strong>
         <span>{((left + 5) * step).toFixed(6)} V</span>
       </div>
     </div>

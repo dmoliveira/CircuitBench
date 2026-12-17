@@ -1,4 +1,4 @@
-import { lessonSource } from '../../packages/board-c3'
+import { dialSource, lessonSource } from '../../packages/board-c3'
 import { profiles, type Board } from '../../packages/topology'
 import type { Example } from '../../packages/topology/examples'
 import manifest from '../../fixtures/firmware/manifest.json'
@@ -81,11 +81,11 @@ async function text(path: string, hash: string, saved?: string) {
 
 export function teachingProgram(source = lessonSource): Program {
   return {
-    name: profiles.c3.engine,
+    name: source === dialSource ? 'IO0 dial' : profiles.c3.engine,
     source,
     image: source,
     hash: 'interpreted',
-    origin: source === lessonSource ? undefined : 'applied',
+    origin: source === lessonSource || source === dialSource ? undefined : 'applied',
   }
 }
 
@@ -94,7 +94,7 @@ export function firmware(
   board: Board,
   saved?: Pick<Program, 'source' | 'image'>,
 ): Program | Promise<Program> {
-  if (profiles[board].teaching) return teachingProgram()
+  if (profiles[board].teaching) return teachingProgram(key === 'pot' ? dialSource : lessonSource)
   const name = programs[key] ?? 'ButtonLamp'
   const cached = loaded.get(name)
   if (cached) return cached

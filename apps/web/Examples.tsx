@@ -16,7 +16,17 @@ const choices = lessons.flatMap((lesson, i) =>
       key,
       name,
       subtitle: board ? hardware : alias !== name ? alias : '',
-      tokens: words([name, alias, hardware, level, key].join(' '), true),
+      tokens: words(
+        [
+          name,
+          alias,
+          hardware,
+          level,
+          key,
+          board === 'c3' && lesson.adc ? 'GPIO0 IO0 ADC1 analogRead 12-bit' : '',
+        ].join(' '),
+        true,
+      ),
     }
   }),
 )

@@ -102,7 +102,8 @@ function filterCheck(
   // A very slow filter can outlive the ADC ring. If the start of the run
   // has expired, use Dial's conservative polling allowance from the last
   // change instead of moving the settling deadline at every eviction.
-  if (f.adcDropped && ready === f.adc[0].ready) ready = Math.min(ready, f.changeTick + 55 * ms)
+  if (f.adcDropped && 'ready' in f.adc[0] && ready === f.adc[0].ready)
+    ready = Math.min(ready, f.changeTick + 55 * ms)
   // Allow two periods for the write and timer phase after a conversion.
   const after = Math.max(f.changeTick, ready + 2 * period) + 10 * tau
   const remaining = Math.ceil((after + 2 * period - f.cycle) / ms)

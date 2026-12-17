@@ -30,9 +30,10 @@ test('Find a lab accepts a query before either project panel arrives on a phone'
   await p.keyboard.type('C3')
   await expect(p.locator('.exampleGrid')).toHaveCount(0)
   starters.resolve()
-  await expect(p.locator('.exampleGrid button')).toHaveAccessibleName(
-    '16 Board migration ESP32-C3 · Teaching',
-  )
+  const boards = p.locator('.exampleGrid button')
+  await expect(boards).toHaveCount(2)
+  await expect(boards.first()).toHaveAccessibleName('16 Board migration ESP32-C3 · Teaching')
+  await expect(boards.last()).toHaveAccessibleName('30 C3 ADC saturation ESP32-C3 · Teaching')
   await expect(p.locator('.openLocal')).toHaveCount(0)
   saves.resolve()
   await expect(p.locator('.openLocal')).toHaveCount(1)

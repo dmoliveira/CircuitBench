@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { unzipSync } from 'fflate'
 import { lessons } from '../packages/lessons/index.ts'
-import { lessonSource } from '../packages/board-c3/index.ts'
+import { dialSource, lessonSource } from '../packages/board-c3/index.ts'
 
 const flat = process.argv.includes('--2d')
 const site = process.argv.slice(2).find((arg) => arg !== '--2d') ?? 'http://127.0.0.1:4197/'
@@ -86,13 +86,14 @@ try {
     assert.equal(project.key, lessons[lab - 1].key)
     assert.equal(project.circuit.board, board)
     if (board === 'c3') {
+      const source = lessons[lab - 1].key === 'pot' ? dialSource : lessonSource
       assert.equal(trace.engine, 'C3 teaching')
       assert.equal(trace.hash, 'interpreted')
       assert.equal(trace.target, 'esp32-c3-devkitm-1')
       assert.equal(trace.timeBase, 'ordered teaching events')
-      assert.equal(trace.sourceSha256, sha(lessonSource))
-      assert.equal(sha(archive['Sketch.ino']), sha(lessonSource))
-      assert.equal(sha(archive['teaching.txt']), sha(lessonSource))
+      assert.equal(trace.sourceSha256, sha(source))
+      assert.equal(sha(archive['Sketch.ino']), sha(source))
+      assert.equal(sha(archive['teaching.txt']), sha(source))
       assert.ok(!archive['application.hex'])
     } else {
       assert.equal(trace.hash, manifest[program].hex)

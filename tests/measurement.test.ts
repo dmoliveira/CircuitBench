@@ -210,6 +210,7 @@ test('the ADC instrument links only to retained, matching electrical states and 
   expect(data.signalGap).toBe(false)
   expect(data.serialMeta.dropped).toBe(0)
   const s = f.adc[0]
+  if (!('ready' in s)) throw Error('Expected an AVR conversion')
   const rolling = adcMarker(f, s, 0.001)!
   expect(rolling.ready - rolling.hold).toBe(s.ready - s.cycle)
   expect(adcMarker(f, s, 0.001, true)?.hold).toBe(s.cycle)

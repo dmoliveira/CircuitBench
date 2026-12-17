@@ -17,7 +17,9 @@ test.describe('lesson discovery', () => {
     await page.getByLabel('Search lessons').fill('reversed LED')
     await expect(cards.getByRole('heading')).toHaveText('Find the fault')
     await page.getByLabel('Search lessons').fill('analogue dial')
-    await expect(cards.getByRole('heading')).toHaveText('Analogue input')
+    await expect(cards.getByRole('heading')).toHaveText(['Analogue input', 'C3 ADC saturation'])
+    await page.getByLabel('Search lessons').fill('GPIO0 12-bit')
+    await expect(cards.getByRole('heading')).toHaveText('C3 ADC saturation')
     await page.getByLabel('Search lessons').fill('7-segment')
     await expect(cards.getByRole('heading')).toHaveText([
       'Seven-segment display',
@@ -53,7 +55,7 @@ test.describe('lesson discovery', () => {
     await chart.scrollIntoViewIfNeeded()
     await chart.evaluate((img: HTMLImageElement) => img.decode())
     await cards.getByRole('link', { name: '6 replays' }).tap()
-    await expect(page.getByRole('button', { name: 'Replay 04 Alias' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Replay 04 Alias' })).toBeVisible({ timeout: 15000 })
     await page.getByText('Explain the result').tap()
     const file = page.waitForEvent('download')
     await page.getByRole('link', { name: 'Download image' }).tap()

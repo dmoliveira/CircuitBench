@@ -1,4 +1,4 @@
-import { freshConversion } from '../../packages/instruments/adc'
+import { adcScale, freshConversion } from '../../packages/instruments/adc'
 import type { ScopePairs } from '../../packages/instruments/setup'
 import { bridgePath, bridgeReading } from '../../packages/lessons/bridge'
 import { lampPath, type ButtonSteps, type LampReference } from '../../packages/lessons/button'
@@ -225,7 +225,10 @@ export function measurements({
         reading: {
           source,
           value: `${s.voltage.toFixed(6)} V → ${s.code}`,
-          detail: `10-bit · Vref ${s.reference} V${input}`,
+          detail:
+            'reference' in s
+              ? `10-bit · Vref ${s.reference} V${input}`
+              : `12-bit raw · 0–${profiles.c3.adc.fullScale} V${adcScale(s).clipped ? ' · saturated' : ''}${input}`,
           tick: s.cycle,
         },
       })

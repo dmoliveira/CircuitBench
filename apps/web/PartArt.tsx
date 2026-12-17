@@ -235,6 +235,18 @@ export default function PartArt({
           <ellipse cx="44" cy="11" rx="15" ry="7.6" fill={metal} />
           <path d="m34 15 20-8" stroke="#424649" strokeWidth="3" />
         </g>
+      ) : kind === 'c3' ? (
+        <g transform="rotate(-12 44 30)">
+          <rect x="17" y="8" width="55" height="44" rx="3" fill="#354580" />
+          <path d="M20 12H69M20 48H69" stroke="#10161d" strokeWidth="5" />
+          <path d="M20 12H69M20 48H69" stroke="#d5ba86" strokeDasharray="1.5 1.8" strokeWidth="2" />
+          <rect x="12" y="23" width="15" height="14" rx="2" fill={metal} />
+          <rect x="36" y="17" width="25" height="26" rx="2" fill={metal} />
+          <text x="41" y="33" fontSize="10" fontWeight="700" fill="#1c2434">
+            C3
+          </text>
+          <path d="M63 41v-9h6v-5h-6v-5h6v-5" stroke="#f3cb82" strokeWidth="1.5" fill="none" />
+        </g>
       ) : (
         <g transform="rotate(-12 44 30)">
           <rect x="12" y="8" width="64" height="44" rx="4" fill="#0d8499" />

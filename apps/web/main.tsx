@@ -1777,6 +1777,10 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             onLesson && lesson.sweep
               ? {
                   ...readingTools,
+                  step:
+                    profile.teaching && !running
+                      ? () => run({ until: f.cycle + 12 * 16000 })
+                      : undefined,
                   show: (index) => {
                     chooseAdc(index)
                     Tab(5)
@@ -1855,6 +1859,15 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         }
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         starting={starting}
+        openDial={
+          onLesson && lesson.adc && profile.teaching
+            ? () => {
+                Side(false)
+                Inspect(false)
+                Right(true)
+              }
+            : undefined
+        }
         adcIndex={adcIndex}
         chooseAdc={chooseAdc}
         stale={stale}
@@ -2069,6 +2082,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       {popup === 'sketches' && profile.teaching && (
         <Modal title="ESP32-C3 examples" close={close}>
           <TeachingExamples
+            dial={key === 'pot'}
             loaded={stale ? undefined : program.image}
             apply={(source, name) => replaceSource(teachingProgram(source), false, name)}
           />

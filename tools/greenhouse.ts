@@ -148,6 +148,7 @@ for (const [index, experiment] of [...cases, cases[5]].entries()) {
   assert.ok(pins.every((pin) => start.bits[pin] === 0))
   const avr8js = {
     samples: f.adc.map((s, i) => {
+      assert.ok('ready' in s)
       assert.equal(s.pin, `A${4 + (i % 2)}`)
       const nominal = stimulus.filter((row) => row[1] < s.cycle).at(-1)![5 + (i % 2)]
       maxV = Math.max(maxV, Math.abs(nominal - numeric(s.voltage)))

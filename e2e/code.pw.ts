@@ -131,7 +131,7 @@ test('C3 preview is non-destructive and keeps a rejected draft recoverable after
   await p.goto('./?lab=16')
   await btn(p, 'Set R1 to 470 Ω').click()
   await btn(p, 'Code').click()
-  const draft = 'void setup() {}\nvoid loop() { analogRead(0); }'
+  const draft = 'void setup() {}\nvoid loop() { analogRead(1); }'
   await edit(p, draft)
   await btn(p, 'Apply teaching sketch').click()
   await expect(p.getByRole('alert')).toContainText('analogRead')

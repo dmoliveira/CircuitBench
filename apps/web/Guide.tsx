@@ -240,7 +240,7 @@ export default function Guide(props: Props) {
                         ? 'cb8'
                         : l.key === 'thermometer'
                           ? 'cbt'
-                          : (display?.kind ?? lamp?.kind ?? 'uno')
+                          : (display?.kind ?? lamp?.kind ?? c.board)
                   }
                 />
               </div>
@@ -270,6 +270,7 @@ export default function Guide(props: Props) {
           {control && props.sampling && (
             <SampleGuide
               {...props.sampling}
+              board={c.board}
               part={control}
               f={f}
               set={props.set}

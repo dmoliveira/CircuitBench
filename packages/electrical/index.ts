@@ -447,12 +447,12 @@ export function solve(
     }
     for (const { id } of t.headers) {
       if (drive[id] !== 'Z' || !t.used.has(id) || typeof logic[id] !== 'string') continue
-      if (logic[id] === 'X' && /^A[0-5]$/.test(id) && !conflict.has(net(id))) {
+      if (logic[id] === 'X' && profiles[c.board].adc.pins.includes(id) && !conflict.has(net(id))) {
         issues.push({
           code: 'INDETERMINATE',
           pins: [id, 'GND'],
           message: `${id} · Valid analogue reading`,
-          advisory: `The ADC can sample this voltage. It lies between the digital low and high thresholds (${low * supply} V and ${high * supply} V), so the bit is unknown (X). Digital sampling holds the last bit, initially 0.`,
+          advisory: `The ADC can sample this voltage. It lies between the digital low and high thresholds (${Number((low * supply).toFixed(3))} V and ${Number((high * supply).toFixed(3))} V), so the bit is unknown (X). Digital sampling holds the last bit, initially 0.`,
         })
       } else {
         issues.push({

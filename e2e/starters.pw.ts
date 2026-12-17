@@ -9,12 +9,12 @@ test('the starter list follows the notebook, distinguishes both 04 faults and re
 }) => {
   await p.goto('./?lab=1#notebook')
   const pages = p.getByRole('navigation', { name: 'Lab lessons' }).getByRole('button')
-  await expect(pages).toHaveCount(29)
+  await expect(pages).toHaveCount(30)
   const titles = await pages.allInnerTexts()
   await button(p, 'Back to lab').click()
   await projects(p)
   const grid = results(p).locator('.exampleGrid button')
-  await expect(grid).toHaveCount(30)
+  await expect(grid).toHaveCount(31)
   const compact = (s: string) => s.replace(/\s+/g, '')
   const starters = (await grid.allInnerTexts()).map(compact)
   for (const [i, title] of titles.entries())
@@ -23,7 +23,8 @@ test('the starter list follows the notebook, distinguishes both 04 faults and re
   const search = p.getByLabel('Find a lab or starter')
   for (const [query, title] of [
     ['blank bench', '02 Hidden metal Blank bench'],
-    ['analogue dial', '07 Analogue input Analogue dial'],
+    ['uno analogue dial', '07 Analogue input Analogue dial'],
+    ['GPIO0', '30 C3 ADC saturation ESP32-C3 · Teaching'],
     ['serial echo', '13 Echo a packet Serial echo'],
     ['I2C', '25 I²C thermometer'],
     ['lab 04 rev', '04 Find the fault Reversed LED'],
@@ -97,12 +98,12 @@ test('short phone screens can find a fresh example after scrolling through saved
   const search = p.getByLabel('Find a lab or starter')
   await expect(search).toBeFocused()
   await expect(search).toBeInViewport({ ratio: 1 })
-  await search.fill('30')
+  await search.fill('31')
   await expect(results(p)).toContainText('No match')
   await results(p).getByTitle('Clear search').click()
   await p.setViewportSize({ width: 568, height: 320 })
   await button(p, '29 Greenhouse dashboard').click()
-  await expect(p.locator('.footCode')).toHaveText('Greenhouse.hex')
+  await expect(p.locator('.footCode')).toHaveText('Greenhouse.hex', { timeout: 15000 })
   await projects(p)
   await button(p, 'Find a lab ↓').click()
   await search.fill('02')

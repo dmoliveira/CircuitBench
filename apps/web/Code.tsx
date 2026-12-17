@@ -51,8 +51,13 @@ function Instructions({ board, compiler }: Pick<Props, 'board' | 'compiler'>) {
           <li>
             <code>Serial.println</code> prints a quoted message, <code>millis()</code> or a pin reading.
           </li>
+          <li>
+            Lab 30: use <code>analogRead(0)</code> to sample IO0, or{' '}
+            <code>Serial.println(analogRead(0))</code> to print it too. Raw 12-bit codes, 0–2.5 V at
+            fixed 11 dB. No millivolt calibration.
+          </li>
         </ul>
-        <p>Teaching events only. No variables, control blocks, libraries, ADC, PWM or wireless APIs.</p>
+        <p>Teaching events only. No variables, control blocks, libraries, PWM or wireless APIs.</p>
       </>
     )
   return (
@@ -228,7 +233,9 @@ export default function Code({
         {issue && (
           <div className="sourceIssue" role="alert">
             <button onClick={() => highlight(issue)}>Line {issue.line}</button> {issue.reason}
-            <div>Use pinMode, digitalWrite, delay or Serial.println. Your draft is intact.</div>
+            <div>
+              Use pinMode, digitalWrite, analogRead(0), delay or Serial.println. Your draft is intact.
+            </div>
           </div>
         )}
         <div className="revisions" title="First 12 characters of each SHA-256 digest">

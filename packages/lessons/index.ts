@@ -637,4 +637,33 @@ export const lessons: Lesson[] = [
       channel: 0,
     },
   },
+  {
+    key: 'pot',
+    board: 'c3',
+    name: 'C3 ADC saturation',
+    level: 'Intermediate',
+    adc: true,
+    figure: {
+      image: 'c3-adc.svg',
+      caption:
+        'The starter reaches 4095 at 76%. A 10 kΩ load from g14 to g20 lowers IO0 and moves the first top code to 86%. Both sweeps use the same 12-bit teaching model.',
+    },
+    sweep: { id: 'RV1', kind: 'pot' },
+    meter: { pins: ['IO0', 'GND'] },
+    scope: {
+      probes: [
+        ['IO0', 'GND'],
+        ['3V3', 'GND'],
+      ],
+      msPerDiv: 10,
+      channel: 0,
+    },
+    question: 'Can two voltages give the same top code?',
+    predict:
+      'RV1 spans 3.3 V. The ADC range ends at 2.5 V. At what dial setting will you first see 4095?',
+    test: 'In Lab guide choose 50%, then Step 12 ms. Compare IO0 now with the raw code. Repeat at 75%, 76% and 100%. Log each sample. Use See bits, Mark sample and Serial to check the same reading.',
+    why: 'GPIO0 is IO0 on this board. The teaching model uses the 0–2.5 V range for 11 dB attenuation. It takes the whole part of 4096 × Vin / 2.5 V, clipped to 0–4095. The voltage comes from the circuit solver. The raw 12-bit code is not a calibrated millivolt reading.',
+    change:
+      'In Code → Examples apply Raw and bit. Run from 0% to 50%, then from 100% to 50%. Why can the same ADC code accompany a different digital bit?',
+  },
 ]

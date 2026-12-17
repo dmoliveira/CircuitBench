@@ -57,7 +57,11 @@ export function greenhouse(f: Frame) {
     const bit = s.bits.D8
     if (bit === level) continue
     const first = next
-    while (next < adc.length && adc[next].ready <= s.cycle) next++
+    while (next < adc.length) {
+      const conversion = adc[next]
+      if (!('ready' in conversion) || conversion.ready > s.cycle) break
+      next++
+    }
     if (level != null && typeof bit === 'number') {
       const a = adc[first],
         b = adc[first + 1]

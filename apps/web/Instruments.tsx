@@ -105,6 +105,7 @@ type Props = {
   tab: number
   show: (i: number) => void
   adcIndex?: number
+  openDial?: () => void
   chooseAdc: (index?: number) => void
   hash: string
   multimeter: MeterProps
@@ -146,6 +147,7 @@ export function Instruments({
   tab,
   show,
   adcIndex,
+  openDial,
   chooseAdc,
   hash,
   multimeter,
@@ -181,13 +183,22 @@ export function Instruments({
         ? 'Simulation stopped · retry'
         : undefined
   const profile = profiles[c.board]
-  const [analogue] = useState(profile.adc && t.used.has('A0'))
+  const [analogue] = useState(t.used.has(profile.adc.pins[0]) ? profile.adc.pins[0] : undefined)
   const { overrides, scale = preset?.msPerDiv ?? 100 } = scope
   const [defaults] = useState<ScopePairs>(
     () =>
       preset?.probes ?? [
-        [analogue ? 'A0' : !t.used.size && !lampLesson ? '5V' : profile.input, 'GND'],
-        [analogue ? '5V' : !t.used.size && !lampLesson ? '3V3' : profile.output, 'GND'],
+        [analogue ?? (!t.used.size && !lampLesson ? '5V' : profile.input), 'GND'],
+        [
+          analogue
+            ? profile.teaching
+              ? '3V3'
+              : '5V'
+            : !t.used.size && !lampLesson
+              ? '3V3'
+              : profile.output,
+          'GND',
+        ],
       ],
   )
   const { pairs, across } = useMemo(
@@ -811,6 +822,8 @@ export function Instruments({
           ) : adcTab ? (
             <Adc
               f={f}
+              teaching={profile.teaching}
+              openDial={openDial}
               selected={adcIndex}
               choose={chooseAdc}
               expanded={big}

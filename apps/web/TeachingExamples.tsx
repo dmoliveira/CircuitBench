@@ -1,29 +1,31 @@
 import { useState } from 'react'
-import { ArrowLeftRight, Lightbulb, SquareTerminal } from 'lucide-react'
-import { sketches } from '../../packages/board-c3/examples'
+import { ArrowLeftRight, Binary, Cpu, Lightbulb, SquareTerminal } from 'lucide-react'
+import { dialSketches, sketches } from '../../packages/board-c3/examples'
 import { profiles } from '../../packages/topology'
 
-const icons = [Lightbulb, ArrowLeftRight, SquareTerminal]
-
 export default function TeachingExamples({
+  dial,
   loaded,
   apply,
 }: {
+  dial: boolean
   loaded?: string
   apply: (source: string, name: string) => void
 }) {
+  const choices = dial ? dialSketches : sketches
+  const icons = dial ? [SquareTerminal, Cpu, Binary] : [Lightbulb, ArrowLeftRight, SquareTerminal]
   const [chosen, choose] = useState(() =>
     Math.max(
       0,
-      sketches.findIndex((s) => s.source === loaded),
+      choices.findIndex((s) => s.source === loaded),
     ),
   )
-  const sketch = sketches[chosen]
+  const sketch = choices[chosen]
   const active = loaded === sketch.source
   return (
     <div className="sketchGallery">
       <div role="group" aria-label="Teaching sketches">
-        {sketches.map(({ name }, i) => {
+        {choices.map(({ name }, i) => {
           const Icon = icons[i]
           return (
             <button key={name} aria-pressed={chosen === i} onClick={() => choose(i)}>
@@ -35,7 +37,7 @@ export default function TeachingExamples({
       </div>
       <section key={chosen} aria-label={sketch.name}>
         <div className="eyebrow">
-          {profiles.c3.engine} · {profiles.c3.logic} V · Lab 16
+          {profiles.c3.engine} · {profiles.c3.logic} V · Lab {dial ? '30' : '16'}
         </div>
         <h3>{sketch.question}</h3>
         <p>{sketch.tryIt}</p>

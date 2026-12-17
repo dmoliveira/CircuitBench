@@ -103,7 +103,10 @@ test('back-to-back teaching prints retain UTF-8, CRLF and event order across tru
 })
 
 test.each([
-  [lessonSource.replace('delay(1)', 'analogRead(0)'), 10, 'analogRead'],
+  [lessonSource.replace('delay(1)', 'analogRead(1)'), 10, 'Only GPIO0'],
+  [lessonSource.replace('delay(1)', 'Serial.println(analogRead(A0))'), 10, 'Only GPIO0'],
+  [lessonSource.replace('delay(1)', 'analogReadMilliVolts(0)'), 10, 'raw codes'],
+  [lessonSource.replace('delay(1)', 'analogReadResolution(10)'), 10, 'raw codes'],
   [lessonSource.replace('pinMode(4', 'pinMode(12'), 4, 'GPIO 12'],
   [lessonSource.replace('OUTPUT', 'INPUT'), 9, 'pinMode(4, OUTPUT)'],
   [lessonSource.replace('delay(1);', 'pinMode(4, INPUT);'), 9, 'every pass'],

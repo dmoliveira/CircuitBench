@@ -56,9 +56,43 @@ export function displayCommon(anode: boolean): Wire {
   }
 }
 export function example(key: Example, board: Board = 'uno'): Circuit {
-  // Only the fresh button starter has a C3 counterpart. Never reinterpret a
-  // saved circuit, the user's wiring or another Uno peripheral on this board.
+  // Only build supported fresh starters. Never reinterpret saved Uno wiring.
   if (board === 'c3') {
+    if (key === 'pot') {
+      return {
+        board,
+        parts: [part('RV1', 'pot', 10000, 'h8', 'h14', 'h20')],
+        wires: [
+          {
+            id: 'W1',
+            pins: ['3V3', 'j8'],
+            colour: '#f3503a',
+            bends: [
+              [-48, -29],
+              [15, -29],
+            ],
+          },
+          {
+            id: 'W2',
+            pins: ['GND5', 'j20'],
+            colour: '#394452',
+            bends: [
+              [-32, 32],
+              [51, 32],
+            ],
+          },
+          {
+            id: 'W3',
+            pins: ['IO0', 'j14'],
+            colour: '#42c7fd',
+            bends: [
+              [-25, 10],
+              [32, 16],
+            ],
+          },
+        ],
+      }
+    }
     if (key !== 'button') throw Error('No C3 starter for this circuit')
     const c = structuredClone(buttonCircuit)
     c.board = board

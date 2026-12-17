@@ -1,4 +1,5 @@
 import fixture from '../../fixtures/circuits/button.json'
+import { c3Adc } from '../board-c3/adc'
 import { isDigit } from './digit'
 import { positions } from './encoder'
 
@@ -56,7 +57,7 @@ export const profiles = {
     timeBase: 'instruction boundaries',
     teaching: false,
     serial: 'USART transmit callback',
-    adc: true,
+    adc: { pins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'], bits: 10 },
     spi: true,
     i2c: true,
   },
@@ -69,11 +70,11 @@ export const profiles = {
     output: 'IO4',
     engine: 'Teaching model',
     traceEngine: 'C3 teaching',
-    version: '1',
+    version: '2',
     timeBase: 'ordered teaching events',
     teaching: true,
     serial: 'teaching print',
-    adc: false,
+    adc: c3Adc,
     spi: false,
     i2c: false,
   },

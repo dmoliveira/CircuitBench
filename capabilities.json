@@ -3,7 +3,7 @@
   "edition": "01",
   "targets": [
     {"id":"uno-r3.atmega328p","firmware":"AVR application HEX","electrical":"linear DC, piecewise diodes, backward Euler","time":"instruction","evidence":"ButtonLamp, Debounce, toggle, Echo, CountTurns and BusyTurns compared with simavr 1.7; GPIO, UART and interrupt timing differ","engine":"avr8js 0.21.1","manifest":"fixtures/firmware/manifest.json"},
-    {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","engine":"C3 teaching 1","evidence":"IO5/IO4 lamp with loaded and open LED return; simulated event order only"},
+    {"id":"esp32-c3-devkitm-1","firmware":"teaching subset","electrical":"generic","time":"ordered","engine":"C3 teaching 2","adc":"GPIO0 ADC1_CH0 · 12-bit raw · ADC_ATTEN_DB_11 · ideal 0–2.5 V","evidence":"IO5/IO4 lamp with loaded and open LED return; IO0 dial; simulated event order only"},
     {"id":"esp32-c3.qemu","firmware":"ConsoleC3","electrical":"none","time":"icount 3","engine":"esp_develop_9.2.2_20261109","evidence":"evidence/c3.log"},
     {"id":"esp32-c3.qemu.cb01","firmware":"PadC3","electrical":"IO5 external low/release and IO4 GPIO output only","time":"icount 3, uncalibrated","engine":"7411393 plus qemu-7411393.patch","evidence":"evidence/c3-pads.jsonl"}
   ],
@@ -14,6 +14,7 @@
     "E01":"pass","E02":"inconclusive","B01":"pass","B02":"pass","R01":"pass"
   },
   "evidence": {
+    "C3-IO0": {"target":"esp32-c3-devkitm-1","scope":"Lab 30 teaching sketch, GPIO0, RV1 0–100%, with and without 10 kΩ to GND","level":"circuit reference compared","reference":"ngspice 47 DC; ideal 12-bit teaching transfer checked separately","difference":"202 input voltages within 1.34e-15 V. All raw codes and serial lines match the ideal rule. No comparison with a physical converter or native timing.","record":"evidence/c3-adc.csv"},
     "Debounce": {"target":"uno-r3.atmega328p","scope":"ButtonLamp and Debounce with five clean/noisy D2 schedules each; compare digital decisions and D8 delays","level":"reference compared","reference":"simavr v1.7, 1d22727","difference":"124 contact changes, 72 D8 changes with matching input indices and 450 UART bytes agree in sequence. Actual input ticks slip by up to 4 ticks; delays differ by up to 130 ticks. Physical switch behaviour is not calibrated.","record":"evidence/contacts.json"},
     "BusyTurns": {"target":"uno-r3.atmega328p","scope":"INT0/INT1 on CHANGE, simultaneous foreground polling, D8–D12 and serial on six encoder recordings","level":"reference compared","reference":"simavr v1.7, 1d22727","difference":"251 UART bytes, 217 output levels and 48 input-to-ISR marker pairs agree in sequence. Edge-to-D11 delays span 82–94 ticks in CircuitBench and 79–158 in simavr. No hardware latency guarantee.","record":"evidence/interrupts.jsonl"},
     "CB-Q24": {"target":"uno-r3.atmega328p","scope":"CountTurns polling D2/D3, passive Gray code decode, clean and bouncing turns, reversals, wiring faults","level":"reference compared","reference":"libsigrokdecode 0.5.3 graycode, 97991a3; simavr v1.7","difference":"All 274 raw and 146 filtered increments, counts and ticks matched sigrok. All 364 UART bytes and 46 D8 levels matched simavr; callbacks differed by up to 704 and 191 ticks respectively.","record":"evidence/encoder.jsonl"},

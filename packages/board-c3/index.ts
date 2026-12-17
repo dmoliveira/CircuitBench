@@ -1,4 +1,8 @@
 import type { Driver, Reading } from '../electrical'
+import { TeachingADC } from './adc'
+
+const statementTicks = 160
+
 export const lessonSource = `// ESP32-C3 teaching model · 3.3 V
 void setup() {
   pinMode(5, INPUT_PULLUP);
@@ -9,6 +13,17 @@ void setup() {
 void loop() {
   digitalWrite(4, !digitalRead(5));
   delay(1);
+}`
+
+export const dialSource = `// ESP32-C3 teaching model · GPIO0 · 12-bit raw code
+// The dial spans 3.3 V. The ADC reaches its top code near 2.5 V.
+void setup() {
+  pinMode(0, INPUT);
+}
+
+void loop() {
+  Serial.println(analogRead(0));
+  delay(10);
 }`
 
 export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
@@ -75,6 +90,7 @@ function blocks(source: string) {
 
 // Deliberately small, non-evaluating instruction grammar. No arbitrary JS/C++.
 export class TeachingC3 {
+  adc = new TeachingADC()
   cycles = 0
   pc = 0
   baud = 0
@@ -91,6 +107,10 @@ export class TeachingC3 {
         'Shorten the teaching sketch to 4096 characters.',
       )
     for (const n of teachingPins) this.pads['IO' + n] = 'Z'
+    const println = (s: string) => {
+      for (const b of new TextEncoder().encode(s + '\r\n')) serial(this.cycles, b)
+      this.wake = this.cycles + 1600 * (s.length + 2)
+    }
     const outputs = new Set<string>()
     const [setup, loop] = blocks(source)
     for (const block of [setup, loop]) {
@@ -108,6 +128,9 @@ export class TeachingC3 {
           /^digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|[01]|(!\s*)?digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
         )
         const delay = raw.match(/^delay\s*\(\s*(\d{1,6})\s*\)$/)
+        const analog =
+          raw.match(/^analogRead\s*\(\s*0\s*\)$/) ||
+          raw.match(/^Serial\s*\.\s*println\s*\(\s*analogRead\s*\(\s*0\s*\)\s*\)$/)
         const print = raw.match(
           /^Serial\s*\.\s*println\s*\(\s*("[^"]*"|millis\s*\(\s*\)|digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
         )
@@ -135,6 +158,9 @@ export class TeachingC3 {
             this.dirty = this.pads[p] !== Number(next)
             this.pads[p] = next ? 1 : 0
           })
+        } else if (analog) {
+          const output = raw.startsWith('Serial') ? println : undefined
+          this.ops.push(() => this.adc.sampleAt(this.cycles + statementTicks, output))
         } else if (delay)
           this.ops.push(() => {
             this.wake = this.cycles + Number(delay[1]) * 16000
@@ -147,11 +173,15 @@ export class TeachingC3 {
               : print[1].startsWith('millis')
                 ? String(Math.floor(this.cycles / 16000))
                 : print[1].slice(1, -1)
-            for (const b of new TextEncoder().encode(s + '\r\n')) serial(this.cycles, b)
-            this.wake = this.cycles + 1600 * (s.length + 2)
+            println(s)
           })
         } else if (/\)\s*\n\s*\w/.test(raw))
           throw new TeachingError(line, 'Missing semicolon between statements.')
+        else if (/^(?:Serial\s*\.\s*println\s*\(\s*)?analogRead/.test(raw))
+          throw new TeachingError(
+            line,
+            'Use analogRead(0) or Serial.println(analogRead(0)). Only GPIO0 raw codes are supported.',
+          )
         else throw new TeachingError(line, `Outside C3 teaching subset: ${raw.slice(0, 64)}`)
       }
       // In a straight-line loop a mode is either constant or set to the
@@ -166,6 +196,7 @@ export class TeachingC3 {
     throw Error('C3 teaching serial is output only')
   }
   sample(r: Reading) {
+    this.adc.voltage = r.volts.IO0 ?? null
     for (const p in this.pads) if (typeof r.logic[p] === 'number') this.samples[p] = r.logic[p] as number
   }
   drivers() {
@@ -173,14 +204,14 @@ export class TeachingC3 {
     return { ...this.pads }
   }
   advance(until: number) {
-    while (this.cycles < until && !this.dirty) {
+    while (this.cycles < until && this.cycles < this.adc.boundary && !this.dirty) {
       if (this.wake > this.cycles) {
         this.cycles = Math.min(until, this.wake)
         continue
       }
       this.ops[this.pc++]()
       if (this.pc === this.ops.length) this.pc = this.loop
-      this.wake = Math.max(this.wake, this.cycles + 160)
+      this.wake = Math.max(this.wake, this.cycles + statementTicks)
     }
   }
 }

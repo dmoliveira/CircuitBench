@@ -1,6 +1,7 @@
 // The UI reads worker messages without loading either CPU implementation.
 import type { Uno } from '../board-uno'
 import type { Conversion } from '../board-uno/adc'
+import type { TeachingSample } from '../board-c3/adc'
 import { blank, type Driver, type Inputs, type Reading } from '../electrical'
 import type { ShiftStatus } from '../electrical/cb8'
 import type { ThermometerStatus } from '../electrical/cbt'
@@ -19,6 +20,7 @@ export type Sample = {
   rewired?: true
 }
 export type Byte = { cycle: number; byte: number }
+export type AdcSample = Conversion | TeachingSample
 // The first event number is one-based, matching the UI and CSV. Runs of
 // identically configured bytes share one entry in the worker message.
 export type SerialFormat = { firstEvent: number; format: string; frameCycles: number }
@@ -36,7 +38,7 @@ export type Frame = {
   serialDropped: number
   serialFormats: SerialFormat[]
   serialPort?: Uno['serialPort']
-  adc: Conversion[]
+  adc: AdcSample[]
   adcDropped: number
   trace: Sample[]
   drive: Record<string, Driver>

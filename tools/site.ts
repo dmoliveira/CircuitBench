@@ -1399,6 +1399,81 @@ if path.exists():
     compare_pulse(json.loads(path.read_text(encoding="utf-8")))
 else:
     print("Open Timing and export Timing JSON. Can the same pulse reach A4 in one run and A5 in the other?")`,
+  `# Lab 30 · ESP32-C3 teaching model. Voltage comes from the circuit;
+# a raw code alone cannot recover a voltage above the input range.
+import csv, math, pathlib
+
+def c3_code(volts):
+    return math.floor(4096 * volts / 2.5) if 0 < volts < 2.5 else (4095 if volts >= 2.5 else 0)
+
+def wiper(pct, load=None):
+    top, bottom = max(1, (100-pct)*100), max(1, pct*100)  # Ω, including the end stops
+    if load is not None:
+        bottom = bottom * load / (bottom + load)
+    return 3.3 * bottom / (top + bottom)
+
+print("First voltage in bin 4095:", 4095 * 2.5 / 4096, "V. Above 2.5 V the input is clipped.")
+for load in [None, 10000]:
+    predicted = [c3_code(wiper(i, load)) for i in range(101)]
+    print("RV1 alone" if load is None else "10 kΩ to ground",
+          "· first 4095 at", predicted.index(4095), "%")
+    for i in [0, 25, 50, 75, 76, 85, 86, 100]:
+        print(f"  {i:3}% · {wiper(i, load):.6f} V → {predicted[i]}")
+
+def c3_samples(file):
+    fields = "event pin teaching_tick bits attenuation full_scale_V input_V raw_code fallback saturated".split()
+    reader = csv.DictReader(file, strict=True)
+    if sorted(reader.fieldnames or []) != sorted(fields):
+        raise ValueError("Expected a C3 ADC CSV. Choose See bits → Export ADC CSV in Lab 30.")
+    rows = list(reader)
+    if not 1 <= len(rows) <= 512 or any(None in r or None in r.values() for r in rows):
+        raise ValueError("Check row lengths and the retained sample count.")
+    rows.sort(key=lambda r: int(r["event"]))
+    event, tick = int(rows[0]["event"]) - 1, 0
+    if event < 0:
+        raise ValueError("Event numbers start at 1.")
+    # A retained window can begin after the last good conversion.
+    last = None if event else 0
+    samples = []
+    for r in rows:
+        n, t, code = int(r["event"]), int(r["teaching_tick"]), int(r["raw_code"])
+        if n != event+1 or t < tick+160 or t % 160 or not 0 <= code <= 4095:
+            raise ValueError(f"Check event number, teaching tick and raw code at #{n}.")
+        if (r["pin"], r["bits"], r["attenuation"], float(r["full_scale_V"])) != (
+                "IO0", "12", "ADC_ATTEN_DB_11", 2.5):
+            raise ValueError(f"Unexpected ADC configuration at #{n}.")
+        if r["fallback"] == "1":
+            if r["input_V"] or r["saturated"] or (last is not None and code != last):
+                raise ValueError(f"Inconsistent floating sample at #{n}.")
+            volts = None
+        else:
+            volts = float(r["input_V"])
+            if not math.isfinite(volts) or r["fallback"] != "0" or code != c3_code(volts):
+                raise ValueError(f"Check voltage and code at #{n}.")
+            if r["saturated"] != str(int(not 0 <= volts <= 2.5)):
+                raise ValueError(f"Check saturation at #{n}.")
+        samples.append((t, volts, code))
+        last, event, tick = code, n, t
+    return samples
+
+path = pathlib.Path("lab30.csv")
+if path.exists():
+    try:
+        with path.open(newline="", encoding="utf-8-sig") as file:
+            measured = c3_samples(file)
+    except (OSError, csv.Error, ValueError) as error:
+        print("Skipped", path, "·", error)
+    else:
+        print("Teaching tick · solved IO0 · raw code")
+        for t, v, code in measured:
+            if v is None:
+                print(t, "· floating · skipped fallback", code)
+            else:
+                print(f"{t} · {v:.9f} V → {code}", "· clipped" if not 0 <= v <= 2.5 else "")
+        top = {v for _, v, code in measured if v is not None and code == 4095}
+        print("Distinct measured voltages giving 4095:", len(top))
+else:
+    print("Save the C3 ADC export as lab30.csv. Compare teaching ticks with your notes.")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -1439,7 +1514,9 @@ lessons.forEach((l, i) =>
           ? `\n\n**Check your data:** With the starter values, use **Mark cycle → Export trace JSON** at each settled S1 position. Name the files \`filter-a.json\` and \`filter-b.json\`. The cell uses the raw voltages and currents to identify the switch and fit τ independently on each half of the pulse. It compares one pair per A0 setting. It can check agreement of adjacent cycles, but a clipped trace alone cannot verify the whole settling wait. Why does the fitted τ exceed the component prediction by about half a simulation step?`
           : '') +
         (l.sweep
-          ? `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`
+          ? l.board === 'c3'
+            ? `\n\n**Check your data:** Choose **See bits → Export ADC CSV** and save the file beside this notebook as \`lab30.csv\`. Match the **Teaching tick** in each note to a row from the same run. A step can include two samples. Which distinct voltages produced 4095? Then add a 10 kΩ resistor between g14 and g20. Predict the first whole-percent setting that will now reach 4095. Compare with the [two measured sweeps](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/c3-adc.csv).`
+            : `\n\n**Check your data:** Pause after the sweep. Choose **See bits → Export ADC CSV**, then rename \`adc.csv\` to \`lab${index(i)}.csv\`. Match each **Log sample** note to its **hold tick** in this run. A row is one conversion, not one setting. Compare the full-precision inputs with the predictions below.`
           : '') +
         (l.classroom
           ? `\n\n[Replay challenge](${site}?lab=${i + 1}#notebook)` +

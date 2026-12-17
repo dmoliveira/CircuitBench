@@ -1,5 +1,7 @@
+import { dialSource } from '.'
+
 // These are actual interpreter inputs, also executed by the teaching tests.
-// Each example keeps the Lab 16 wiring and changes only the program.
+// Each example keeps its own lesson's wiring and changes only the program.
 export const sketches = [
   {
     name: 'Constant output',
@@ -64,3 +66,46 @@ void loop() {
 // Match only an unmodified example. A comment or the project title alone
 // cannot tell us what the loaded program does.
 export const teachingExample = (source: string) => sketches.find((s) => s.source === source)
+
+export const dialSketches = [
+  {
+    name: 'Raw code',
+    question: 'Where does the dial stop changing the code?',
+    tryIt: 'Choose 75%, 76% and 100%. Step 12 ms each time. Compare the ADC and Serial.',
+    explain:
+      'The ADC returns a raw integer. The 3.3 V dial can exceed the 2.5 V input range, so different voltages can produce the same code.',
+    source: dialSource,
+  },
+  {
+    name: 'Sample only',
+    question: 'Does reading a pin print its value?',
+    tryIt: 'Step 12 ms, then compare ADC samples with Serial monitor. Look at the sample ticks.',
+    explain:
+      'analogRead(0) still samples IO0. Removing the print also removes its simulated wait. The interval includes the read statement and the 10 ms delay.',
+    source: `void setup() {
+  pinMode(0, INPUT);
+}
+
+void loop() {
+  analogRead(0);
+  delay(10);
+}`,
+  },
+  {
+    name: 'Raw and bit',
+    question: 'Can 1.65 V give two different digital readings?',
+    tryIt:
+      'Run. Set 0%, then 50%. Repeat from 100%. Serial prints the raw code followed by a digital bit. Let each setting settle.',
+    explain:
+      'Between the digital thresholds the bit is X. This model holds the last definite bit, initially 0. The ADC still measures the voltage. The two reads are sequential.',
+    source: `void setup() {
+  pinMode(0, INPUT);
+}
+
+void loop() {
+  Serial.println(analogRead(0));
+  Serial.println(digitalRead(0));
+  delay(10);
+}`,
+  },
+]
