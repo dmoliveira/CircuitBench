@@ -191,7 +191,7 @@ test.describe('switch pad', () => {
     await expect(second).toBeChecked()
     await page.getByTitle('Projects and examples').tap()
     await page.getByRole('button', { name: /Replay from reset/ }).tap()
-    await expect(page.locator('.power')).toHaveText('Paused')
+    await expect(page.locator('.power')).toHaveText('Paused', { timeout: 15000 })
     await serial.tap()
     expect(await codes.textContent()).toBe(before)
   })

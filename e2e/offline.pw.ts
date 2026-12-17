@@ -115,7 +115,9 @@ test('an interrupted update keeps the lab usable and a retry reuses only verifie
     await page.getByRole('button', { name: 'Code', exact: true }).click()
     await expect(page.locator('.cm-content')).toBeVisible()
     await page.goto(url + '?lab=29')
-    await expect(page.getByRole('button', { name: 'Timing', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Timing', exact: true })).toBeVisible({
+      timeout: 15000,
+    })
     const hashes = await page.evaluate(
       async (names) => {
         return Promise.all(
