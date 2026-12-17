@@ -1,13 +1,13 @@
 // From the repository root: node_modules/.bin/tsx tools/classroom.ts
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { strToU8, unzipSync, zipSync } from 'fflate'
+import { strToU8 } from 'fflate'
 import { displayReading } from '../packages/electrical/display'
 import { capture, windowAt } from '../packages/instruments'
 import { lessons } from '../packages/lessons'
 import { Lab } from '../packages/runtime'
 import { pack, unpack, type Project } from '../packages/schema/project'
-import { classroomFiles, hash, options } from './classroom-files'
+import { classroomFiles, hash } from './classroom-files'
 
 const out = 'build/classroom-26/CircuitBench-Lab26'
 const inputs = 'docs/classroom/display'
@@ -29,7 +29,7 @@ const files: Record<string, Uint8Array> = {
 // boundaries are the same as in an imported project on the web bench.
 for (const [i, { name, build }] of classroom.experiments.entries()) {
   const project: Project = { schema: 2, name, key, lesson, ...build(), source, image }
-  const archive = zipSync(unzipSync(await pack(project)), options)
+  const archive = await pack(project)
   const reopened = await unpack(archive)
   assert.deepEqual(reopened, project)
   const lab = new Lab(reopened.circuit, reopened.image)

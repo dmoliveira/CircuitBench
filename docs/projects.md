@@ -162,6 +162,8 @@ Use **Export .cbench** (`Ctrl/⌘ Shift S`) on one device and **Import .cbench**
 
 Version 2 checks all four entries before replacing the bench. The reader also accepts version 1 archives with their original topology and image checks. Hashes detect accidental changes; they are not signatures. Import never starts the program or invokes a compiler. For an unassociated source draft, review **Code** before choosing a saved image.
 
+**Compare two copies.** Pause before exporting. The same build writes identical bytes for the same project data, even on computers with different clocks. ZIP entries use the classroom pack date (15 December 2026), not the time you saved your work. Browser drafts and snapshots show their actual save times. Renaming the project, changing the draft or advancing the recording changes the file checksum.
+
 New recordings include an `execution` entry in the lock and in local drafts and snapshots. It specifies the required board target, engine, engine version, time base and ticks per second. A mismatch stops the import before it replaces the open project. Earlier files without this entry use the available engine; re-exporting records that engine requirement. Update an older offline copy of CircuitBench before importing a new recording.
 
 The [reader](../packages/schema/project.ts) bounds the archive at 600,000 bytes, the manifest at 380,000 bytes and the source at 180,000 bytes. It rejects extra or repeated entries, invalid UTF-8, unknown device fields, invalid sockets, conflicting placements, invalid firmware and out-of-range or unordered inputs. The replay limit is 4,096 events and 30 virtual minutes.

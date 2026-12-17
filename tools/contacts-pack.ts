@@ -2,13 +2,13 @@
 // Match the browser's applied ticks, including multicycle instructions.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { strToU8, unzipSync, zipSync } from 'fflate'
+import { strToU8 } from 'fflate'
 import { capture, windowAt } from '../packages/instruments'
 import { contactCsv, debounce } from '../packages/instruments/debounce'
 import { lessons } from '../packages/lessons'
 import { Lab } from '../packages/runtime'
 import { pack, unpack, type Project } from '../packages/schema/project'
-import { classroomFiles, hash, options } from './classroom-files'
+import { classroomFiles, hash } from './classroom-files'
 
 const dir = 'docs/classroom/contacts'
 const inputs = JSON.parse(readFileSync('evidence/contacts.json', 'utf8'))
@@ -58,7 +58,7 @@ for (const [key, program] of [
       source,
       image,
     }
-    const archive = zipSync(unzipSync(await pack(project)), options)
+    const archive = await pack(project)
     const p = await unpack(archive)
     assert.deepEqual(p, project)
     const lab = new Lab(p.circuit, p.image)

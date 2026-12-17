@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate'
 import { example } from '../packages/topology/examples'
@@ -116,6 +116,30 @@ test('a C3 replay requires the matching teaching engine, source revision and inp
     lab.advance(restored.end)
     expect(lab.log).toEqual(p.events)
     expect(lab.frame().adc.map((s) => s.code)).toEqual([2703, 4095])
+  }
+})
+
+test('an unchanged project exports identical bytes even when the offline clock is out of range', async () => {
+  const project: Project = {
+    schema: 2,
+    key: 'pot',
+    lesson: 29,
+    circuit: example('pot', 'c3'),
+    image: dialSource,
+    source: dialSource,
+    end: 192000,
+    events: [{ id: 'RV1', cycle: 16000, value: 75 }],
+  }
+  const archive = await pack(project)
+  const restored = await unpack(archive)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    for (const year of [1970, 2036, 2101]) {
+      vi.setSystemTime(new Date(year, 5, 12))
+      expect(await pack(restored)).toEqual(archive)
+    }
+  } finally {
+    vi.useRealTimers()
   }
 })
 

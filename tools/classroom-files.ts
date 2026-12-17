@@ -4,10 +4,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { strToU8, unzipSync, zipSync } from 'fflate'
+import { strToU8 } from 'fflate'
+import { unzipSync, zipFiles } from '../packages/schema/zip'
 
 export const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
-export const options = { mtime: new Date(2026, 11, 15), level: 9 as const }
 
 export async function classroomFiles(
   out: string,
@@ -42,7 +42,7 @@ export async function classroomFiles(
       .map((name) => `${hash(files[name])}  ${name}\n`)
       .join(''),
   )
-  const bundle = zipSync(files, options)
+  const bundle = zipFiles(files)
   const verify = unzipSync(bundle)
   for (const [name, bytes] of Object.entries(files)) assert.equal(hash(verify[name]), hash(bytes), name)
   mkdirSync(dirname(out), { recursive: true })

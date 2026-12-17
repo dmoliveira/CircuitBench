@@ -182,7 +182,7 @@ export async function pack(p: Project) {
   const project = { ...p, schema: 2 as const }
   const { source, image, ...main } = project
   const document = JSON.stringify(main)
-  const [partLock, { zipSync }] = await Promise.all([lock(project, document), import('./zip')])
+  const [partLock, { zipFiles }] = await Promise.all([lock(project, document), import('./zip')])
   const files = {
     'project.json': utf8.encode(document),
     'part-lock.json': utf8.encode(
@@ -193,7 +193,7 @@ export async function pack(p: Project) {
   }
   for (const [name, data] of Object.entries(files))
     if (data.length > limits[name]) throw Error(`${name} exceeds the project size limit`)
-  const archive = zipSync(files)
+  const archive = zipFiles(files)
   if (archive.length > archiveLimit) throw Error('Bench archive too large')
   return archive
 }
