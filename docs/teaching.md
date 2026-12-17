@@ -687,6 +687,35 @@ For a manual measurement, run for at least 0.12 simulated seconds from reset at 
 
 [Original sketch](../fixtures/firmware/ShiftLab/ShiftLab.ino) · [Pinout](models.md#cb8-shift-register) · [Generate the handout](../tools/spi-chart.mjs) · [Independent decoder](../evidence/#cycle-16--wire-level-spi)
 
+## ESP32-C3 SPI practical
+
+**[33 · C3 SPI bit order](https://dmoliveira.github.io/CircuitBench/?lab=33) · 12 minutes.** Write `1 0 0 1 0 1 1 0` on the board. Give one group the weights 128, 64, …, 1 and another group 1, 2, …, 128. Ask each group to add the weights under the ones. Which answer will the C3 sketch print as a raw byte?
+
+1. **Measure.** With both DS1 switches open, choose **Step 1 ms**. IO7 goes low to select U1, IO4 clocks the bits, IO6 sends data (MOSI) and IO5 carries the reply (MISO). In **Lab guide** (on phones, **SPI guide**) choose **MSB first · sketch**. Tap bit 4 of byte 1 and choose **Show on logic**. At tick 1520 the clock rises, IO6 is 0 and IO5 is 1.
+2. **Change only the decoder.** Choose **LSB first · reversed**. The first sample at tick 1040 now has weight 1 instead of 128. Check **Serial hex**. Does the output change? Try **Other edge**: some falling clock edges coincide with changing data. `??` means the decoder cannot give a definite byte. Choose **Log both** or **Notebook → One-page result → Capture both orders** to keep both readings on the sketch's sample edge.
+3. **Change the controller.** Apply **Code → Examples → LSB first**, step and select the sketch row. Which replies changed? Now apply **Mode 3**. Leave both switches open for one step, then close both and use **Step 12 ms**. The switches set the chip's mode at the next selection. Tap the sketch row to set the decoder too. Find the new sample spacing *within* the first byte.
+4. **Trace a fault.** Start a fresh Lab 33. In **Schematic** select **W4 → Disconnect wire**. Step 1 ms and compare **IO5**, **e18** and **Serial hex** in the guide. Undo the edit. Why is another transfer required before you can log a pair? Repeat with only **W1** disconnected.
+
+<details>
+<summary>Instructor key · weights, sample spacing and two open-wire faults</summary>
+
+![First eight MISO bits and the weights assigned by each decoder](images/c3-spi.svg)
+
+| Controller · chip | Decoder | MOSI hex | MISO hex | First-byte spacing |
+|---|---|---|---|---|
+| MSB first · mode 0 | MSB first | `A6 3D 00` | `96 A6 3D` | 160 ticks |
+| Same recording | LSB first | `65 BC 00` | `69 65 BC` | 160 ticks |
+| LSB first · mode 0 | LSB first | `A6 3D 00` | `69 A6 3D` | 160 ticks |
+| MSB first · mode 3 | MSB first | `A6 3D 00` | `96 A6 3D` | 80 ticks |
+
+* The first byte is U1's preload. MSB first gives `128 + 16 + 4 + 2 = 150 = 0x96`. LSB first gives `1 + 8 + 32 + 64 = 105 = 0x69`. The next two bytes are echoes. Changing the controller's order reverses them on the way out and again on the way back. Changing only the decoder leaves the sketch's original `96 a6 3d` output intact.
+* Modes 0 and 3 both sample rising edges. Mode 0 idles low and uses the first edge; mode 3 idles high and uses the second. The Mode 3 **example also doubles the clock**: `16,000,000 / 80 = 200,000 Hz`. Change only `200000` to `100000` in the sketch to separate rate from mode. The gaps between bytes include the [teaching print waits](models.md#esp32-c3-teaching-prints).
+* **W4 open:** U1 still shifts 24 bits and sends `96 A6 3D` at e18. IO5 floats and reads `?? ?? ??` in SPI. From reset the sketch falls back to a held 0 bit and writes `00 00 00`. Opening W4 *after* a good transfer can hold a 1 instead. **W1 open:** the clock never reaches U1. It shifts zero bits and releases its output. R1 pulls the connected IO5 high, giving a definite `FF FF FF`. The decoder can read those levels even though the chip did not reply.
+
+</details>
+
+**Analyse.** Save **Export trace JSON** for the starter, LSB sketch and open W4 as `lab33-msb.json`, `lab33-lsb.json` and `lab33-open.json` beside the [workbook](CircuitBench.ipynb). The cell reconstructs both orders from observed clock edges, compares IO5 with e18 and checks the last controller byte and uncertainty flags. For the exact starter it also checks all three raw prints in the last selection. Compare the [24 independent decoder results](../evidence/#cycle-49--c3-wire-level-spi), then explain the different open-return voltage on the [Uno](#spi-practical).
+
 ## Serial practical
 
 **[13 · Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13)** Ask students to count letters, then predict bytes. In Guided mode press **Step 1 ms** to let the [sketch](../fixtures/firmware/Echo/Echo.ino) enable its receiver. Type `héllo`, choose CRLF and send. The paused board has eight bytes queued. **Run** until the line returns, pause and **Log reading**. Use **Hex** to find the two bytes for `é`.
