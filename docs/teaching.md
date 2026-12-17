@@ -501,6 +501,25 @@ Measured examples: [Wiper](images/sweep-07.svg) · [Light](images/sweep-14.svg) 
 
 **Extension.** Set `ledcAttach(4, 2000, 8);` and `ledcWrite(4, 254);`. One period is 8000 teaching ticks. The requested high time of 7937.5 ticks rounds up to 7938. Predict the mean voltage difference from that half tick and compare with the [independent pulse source](../evidence/c3-ledc.csv). The [teaching conventions](models.md#esp32-c3-teaching-pwm) define event order and rounding for this simulation.
 
+## ESP32-C3 serial practical
+
+**[32 · C3 serial bytes](https://dmoliveira.github.io/CircuitBench/?lab=32) · 8 minutes.** Ask students how many bytes it takes to print the two symbols `é💡` and start a new line. No external wiring is needed. The board sends output only.
+
+1. Choose **Step 1 ms**. In **Lab guide** (on phones, **Byte guide**) choose **Earlier**. Tap `9f`, then press `↑` or `↓` in **Timing**. The selected byte moves, but the Unicode number `U+1F4A1` stays the same across four bytes. The two bytes before them encode `é` (`U+00E9`).
+2. Find `0d` and `0a`. Carriage return (CR, decimal 13) and line feed (LF, decimal 10) are invisible in **Text**. In **Hex** the two lines each occupy eight bytes. In the guide, choose **Log line** for each or **Notebook → One-page result → Capture both lines**.
+3. Compare the [four calls](images/c3-print.svg) in **Code**. The first line has events at ticks 160, 3360 and 9760. Subtract the first tick from the last: `9760 − 160 = 9600`. The second line arrives together at tick 12960. Its span is zero because we measure print events. To examine a UART frame, use [Uno echo](#serial-practical).
+4. Apply each of the other **Code → Examples** sketches and step 1 ms. Ask which bytes changed before opening the guide. The table includes line endings.
+
+| Sketch | Earlier | Latest | What changed? |
+|---|---|---|---|
+| Split message | `c3 a9 f0 9f 92 a1 0d 0a` | `c3 a9 f0 9f 92 a1 0d 0a` | Three calls instead of one |
+| Line endings | `e7 81 af 0a` | `e7 81 af 0d 0a` | Both say `灯`; `println` adds CR before LF |
+| Text vs byte | `36 35 0d 0a` | `41 0d 0a` | Decimal digits `65` versus the byte for `A` |
+
+**Extension.** Replace both 65s with 97. Predict `39 37` versus `61`, then check. Try `Serial.write(255);` followed by `Serial.println();`. A lone `ff` cannot form a UTF-8 code point. **Timing** preserves the raw byte, and the guide leaves the text count undefined. A replacement symbol in **Text** cannot identify the original byte.
+
+**Analyse the downloads.** Save **Export trace JSON** for the three examples as `lab32-split.json`, `lab32-endings.json` and `lab32-raw.json` beside the [workbook](CircuitBench.ipynb). The cell groups bytes through LF and counts distinct ticks per line. It checks the starter's exact sequence independently. For another check, compare the [compiled PrintC3 output](../evidence/c3-print.json) starting after the `CB32:BEGIN` line. Those bytes come from an Arduino-ESP32 build; the [teaching schedule](models.md#esp32-c3-teaching-prints) is specific to the simulator.
+
 ## RC charging practical
 
 **[12 · RC time constant](https://dmoliveira.github.io/CircuitBench/?lab=12) · 10 minutes.** Start in Guided mode with 1 kΩ feeding C1 from 5 V. A0 measures the voltage across C1. Ask: *If we double C1, will it take longer to reach the same fraction of the supply? Will the voltage at one time constant change?*
