@@ -899,6 +899,28 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Regression checks.** 198 unit tests and 46 selected production browser checks passed. Retrying the interrupted offline upgrade from `0f38d41` fetched 55/161 files (251,974 of 3,636,659 gzip bytes). All 31 offline trace downloads matched the previous release (620,847 bytes). Cold lightweight startup kept the same request groups, with Lab 01 at 223,846 gzip bytes (+26) and Lab 29 at 233,509 (+28).
 
+**Publication.** [Pages run 49955940724](https://github.com/dmoliveira/CircuitBench/actions/runs/49955940724) deployed `61aff11` at 02:14:51 UTC on 17 December. The local copy matched 13 direct downloads and all 161 offline digests (5,480,645 bytes). All 12 hosted reset trials matched the local `e701261` traces. The largest post-reset worker heap was 1,047,200 bytes; the largest difference between corresponding local and hosted readings was 744 bytes.
+
+### Three concurrent half-hour sessions
+
+Ran the [offline exercise](../tools/soak.mjs) on `e701261` at 1440 × 900 with WebGL in three headless Chromium 160.0.8195.19 instances on the Apple M5 Pro desktop. Each alternated 1 and 2 kHz IO4 PWM over 15 rounds, each with a live minute and replay. All **45 pairs** matched exactly (84,294,013 live trace bytes, 1,080 ordered dial changes, identical stop ticks). All 45 W3 disconnections reported a floating IO0 and all 45 repairs read 2703. Each page created just one simulation worker, reported no page errors and had zero workers after closing.
+
+| Target | Median live / replay speed | Live animation callbacks/s, median | Queue p95 | Reply p95 | Visual feedback p95 | Slowest pause reply |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.01× | 0.009997 / 0.009999 | 58.49 | 0.2 ms | 16.1 ms | 34.0 ms | 15.3 ms |
+| 1× | 0.999669 / 0.999925 | 58.37 | 0.5 ms | 16.0 ms | 34.2 ms | 16.4 ms |
+| 2× | 1.999424 / 1.999883 | 58.21 | 1.2 ms | 16.1 ms | 34.2 ms | 15.7 ms |
+
+The p95 values use nearest rank over 360 changes per speed. At 0.01× only the seven 2 kHz runs clipped signal history. At 1× and 2× all runs clipped all three histories, keeping 2,048 signal states, 437–493 ADC readings and 3,236–3,681 serial bytes. No clipped history was mistaken for a complete capture.
+
+| Target | Active worker peak | Post-reset worker peak | Post-reset page median, rounds 1–3 → 13–15 |
+|---|---:|---:|---:|
+| 0.01× | 5,873,828 B | 978,688 B | 12,289,168 → 13,939,644 B |
+| 1× | 15,803,308 B | 1,012,304 B | 12,207,764 → 13,946,076 B |
+| 2× | 15,604,152 B | 1,015,020 B | 12,221,556 → 13,952,444 B |
+
+These are post-GC V8 samples. Page heap rose during the sessions; the last three reset samples at each speed varied by under 85 kB. Reset left 1,608–1,615 DOM nodes and 266–267 listeners. Each active bench had one tracked WebGL context with 253 buffers, 9 textures, 4 framebuffers, 8 programs and 190 vertex arrays. The switch to Schematic before each reset left no live tracked context. This measures the tested desktop over 30 minutes; results on classroom machines and longer sessions remain open.
+
 ## Cycle 48 · C3 serial bytes
 
 **Independent reference.** Compiled [PrintC3](../fixtures/firmware/PrintC3/PrintC3.ino) with Arduino CLI 1.6.0 and Arduino-ESP32 3.3.7, default C3 settings. Booted the 4 MiB merged image under the unmodified Espressif QEMU from Cycle 1, isolated snapshot, no network, `-icount 3`. [Raw output](c3-print.json) includes both marker lines, the source and flash fingerprints, CR, LF, embedded zero and invalid UTF-8. The [capture tool](../tools/c3_print.py) checks the console as bytes before any decoding or line-ending conversion. Compare the `hex` field across rebuilds; build metadata can affect image hashes. This comparison covers byte values and order, not UART waveforms, baud accuracy or buffering.
