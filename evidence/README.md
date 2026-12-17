@@ -878,6 +878,23 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Real timers.** Run each pair of built workers side by side in Chromium at 0.01×, 1× and 2×. From the first rate reading, measure ticks over 5.5 seconds, alternating RV1 between 75% and 25% (or pressing and releasing SW1) about ten times per second. At a requested 2× the C3 dial went from **1.754 to 2.000×**, the dial with 1 kHz IO4 PWM from **1.765 to 2.000×**, and Uno ButtonLamp from **1.796 to 2.000×**. The filter remained compute-limited: **0.457 to 0.467×**. At 1× / 2× its p95 command-to-reply times went from 34.9 / 36.4 to 28.5 / 28.2 ms. These short local trials measure worker responses, not frame paint times or performance on school hardware.
 
+**Phone settings.** `0f38d41` adds a speed selector, simulated time and the measured rate under **Lab settings**. Across 18 portrait, landscape, tablet and desktop viewports the previous toolbar showed the selector at 13 widths, time at 3 and the running rate at 9. The settings controls fit in **72/72 offline layouts** (both renderers, normal and classroom contrast), including 320 × 568 and 568 × 320. All six speed settings reached their displayed targets with the Lab 30 dial. The [phone regression](../e2e/controls.pw.ts) switches from 2× to 0.01× during playback and checks the independent 16,000-tick paused step. All 35 selected production browser tests passed. Retrying an interrupted upgrade from `a17fd2a` fetched 56 of 161 files (277,493 of 3,636,632 gzip bytes).
+
+## Cycle 47 · Memory after reset
+
+**Finding.** Power off stopped the timer but left the old board, CPU and up to 8,192 solver states reachable until the next boot. [Reset](../apps/web/useSimulation.ts) now hands off the final input positions and recording before releasing that worker state. The next Run can use the same loaded worker module. Pausing still keeps the live board available.
+
+**Matched runs.** `0f38d41` → `e701261` on the same desktop Chromium build. In a fresh 2D tab per lab, extend the Step request to the duration below, export the paused trace, reset, and collect garbage in the worker. Use `Runtime.getHeapUsage.usedSize` on the worker target, median of three cold board starts per tab. Every export matched by SHA-256 before and after (12 comparisons), including ADC and serial clipping. These are live V8 heap bytes, not total RAM or reserved capacity.
+
+| Lesson | Simulated ms | Scope states | After reset, bytes before → after | Reduction |
+|---|---:|---:|---:|---:|
+| 23 · PWM filter | 120 | 2,048 | 18,875,944 → 1,000,004 | 94.70% |
+| 24 · SPI | 2,500 | 2,048 | 23,646,684 → 970,420 | 95.90% |
+| 30 · C3 ADC | 12,000 | 1 | 896,812 → 739,332 | 17.56% |
+| 31 · C3 PWM | 8,000 | 2,048 | 15,719,476 → 739,088 | 95.30% |
+
+**Reproduce a classroom session.** With a production preview on port 4197, run `node tools/soak.mjs 1 > build/soak-1.jsonl`. Substitute `0.01` or `2` for the other speeds. For a short check use `node tools/soak.mjs 1 2 4 --2d` (two four-second runs and two replays in lightweight mode). The [exercise](../tools/soak.mjs) disconnects after installing the offline copy, changes the sketch, runs a C3 dial with IO4 PWM, moves the dial and compares the full download hash and input log against a replay. It disconnects IO0, checks the floating reading, repairs the wire and resets. Queue delay measures command dispatch to worker receipt; reply includes delivery back to the page. Visual feedback is click to the first animation callback showing the selected preset. Animation callbacks count rendering opportunities, not physical display frames.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

@@ -161,12 +161,13 @@ try {
   let workers = 0
   page.on('worker', () => workers++)
   await page.addInitScript(instrument, flat)
+  const connected = page.waitForEvent('worker')
   await page.goto(new URL('?lab=30', site).href)
   await bench()
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await page.context().setOffline(true)
   await page.getByLabel('Simulation speed').selectOption(String(speed))
-  const runtime = page.workers()[0]
+  const runtime = await connected
   await runtime.evaluate(() => {
     self.queue = []
     self.addEventListener(
