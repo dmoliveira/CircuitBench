@@ -1,13 +1,14 @@
 import { maxEdits, type Timeline } from '../topology/history'
 import type { Circuit } from '../topology'
 import type { ProbeSetup } from '../instruments/setup'
+import { replayEngine } from '../runtime/replay'
 import { examples } from '../topology/examples'
-import { unpack, validateCircuit, validateProject, type Project } from './project'
+import { unpack, validateCircuit, validateExecution, validateProject, type Project } from './project'
 
 // The local document is a structured clone: adjacent revisions share parts,
 // unlike 500 compressed copies of the project. Shared files omit edit history.
 export type Work = Pick<Timeline, 'undo' | 'redo'> &
-  ProbeSetup & { project: Project; walkthrough?: boolean }
+  ProbeSetup & { project: Project; walkthrough?: boolean; execution?: ReturnType<typeof replayEngine> }
 export type Entry = {
   id: string
   name: string
@@ -99,6 +100,7 @@ export async function earlierPreview(entry: Entry) {
 export async function openWork(entry: Entry): Promise<Work> {
   const work = await readWork(entry)
   validateProject(work.project)
+  if (work.execution !== undefined) validateExecution(work.project.circuit.board, work.execution)
   const { undo, redo } = work
   if (!Array.isArray(undo) || !Array.isArray(redo) || undo.length + redo.length > maxEdits)
     throw Error('Invalid local edit history')
@@ -171,7 +173,7 @@ export function writer(from?: Entry) {
         saved,
         preview: preview(project.circuit),
       }
-      store.put(work, id)
+      store.put(project.end ? { ...work, execution: replayEngine(project.circuit.board) } : work, id)
       const next = [result, ...items.filter((item) => item.id !== id)]
       let count = 0
       return next.filter((item) => {

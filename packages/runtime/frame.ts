@@ -6,6 +6,7 @@ import { blank, type Driver, type Inputs, type Reading } from '../electrical'
 import type { ShiftStatus } from '../electrical/cb8'
 import type { ThermometerStatus } from '../electrical/cbt'
 import type { Part } from '../topology'
+import type { ReplayIssue } from './replay'
 
 // Uno ticks between scheduled capacitor solves (10 µs at 16 MHz). ADC
 // observations can add trace points, but do not advance this grid.
@@ -56,6 +57,7 @@ export type Frame = {
   samples: Inputs
   log: Stimulus[]
   replayable: boolean
+  replayIssue?: ReplayIssue
 }
 export const emptyFrame: Frame = {
   cycle: 0,

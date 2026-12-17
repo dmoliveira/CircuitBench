@@ -1,4 +1,5 @@
 import { ps, type Frame, type Sample } from '../runtime/frame'
+import { ticksPerSecond } from '../runtime/replay'
 import { profiles, type Board, type Topology } from '../topology'
 import { intervalStats, series, type Probe, type Window } from './measurement'
 export * from './measurement'
@@ -50,7 +51,7 @@ export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeC
       sourceSha256: /^[a-f0-9]{64}$/.test(hash) ? hash : undefined,
     }),
     origin: 'power on',
-    clockHz: 16000000,
+    clockHz: ticksPerSecond,
     endPs: ps(frame.cycle),
     scope: scope && {
       probes: scope.probes,

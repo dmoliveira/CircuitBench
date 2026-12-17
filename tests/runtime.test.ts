@@ -21,6 +21,7 @@ test('Echo waits for RX, queues complete UTF-8 frames while paused and reports t
   expect(lab.send(packet)).toBeUndefined()
   expect(lab.replayable).toBe(false)
   const frame = lab.frame()
+  expect(frame.replayIssue).toBe('serial')
   expect(frame.serial).toHaveLength(0)
   expect(frame.baud).toBe(9615)
   expect(frame.serialPort).toMatchObject({
@@ -37,6 +38,28 @@ test('Echo waits for RX, queues complete UTF-8 frames while paused and reports t
   expect(lab.serial[0].cycle).toBeGreaterThanOrEqual(frame.cycle + 16640)
   for (let i = 1; i < lab.serial.length; i++)
     expect(lab.serial[i].cycle - lab.serial[i - 1].cycle).toBeGreaterThanOrEqual(16640)
+})
+
+test('the last permitted input and time are replayable; crossing either limit never saves a partial run', () => {
+  const circuit = example('pot', 'c3')
+  const idle = 'void setup() {} void loop() { delay(60000); }'
+  const timer = new Lab(circuit, idle)
+  timer.advance(1800 * 16e6)
+  expect(timer.frame().replayable).toBe(true)
+  timer.advance(1800 * 16e6 + 1)
+  expect(timer.frame()).toMatchObject({ replayable: false, replayIssue: 'duration' })
+  const dial = new Lab(circuit, idle)
+  dial.advance(320)
+  for (let n = 0; n < 4096; n++) dial.set('RV1', n % 2)
+  expect(dial.frame().replayable).toBe(true)
+  dial.set('RV1', 76)
+  const full = dial.frame()
+  expect(full.log).toHaveLength(4096)
+  expect(full.inputs.RV1).toBe(76)
+  expect(full.replayIssue).toBe('events')
+  expect(full.replayable).toBe(false)
+  timer.edit(circuit)
+  expect(timer.frame().replayIssue).toBe('rewired')
 })
 
 test('serial ring eviction does not mark a complete electrical trace as truncated', () => {

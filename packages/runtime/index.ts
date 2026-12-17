@@ -6,6 +6,7 @@ import { type Circuit, type Part, compile, profiles, switchSetting } from '../to
 import { brush, chatterUs, phaseTicks, positions } from '../topology/encoder'
 import { bounceUs } from '../topology/button'
 import { displayPaths, isDigit } from '../topology/digit'
+import { maxReplayEvents, maxReplayTicks, type ReplayIssue } from './replay'
 import {
   blank,
   diagnosed,
@@ -51,7 +52,13 @@ export class Lab {
   private changeTick = 0
   private inputTick?: number
   log: Stimulus[] = []
-  replayable = true
+  private blocked?: ReplayIssue
+  get replayIssue(): ReplayIssue | undefined {
+    return this.blocked ?? (this.cpu.cycles > maxReplayTicks ? 'duration' : undefined)
+  }
+  get replayable() {
+    return !this.replayIssue
+  }
   gap = false
   cap = false
   deadline = Infinity
@@ -87,10 +94,10 @@ export class Lab {
     if (!(this.cpu instanceof Uno)) return 'C3 teaching serial is output only'
     const reason = this.cpu.send(text)
     if (reason) return reason
-    this.replayable = false
+    this.blocked ??= 'serial'
   }
   edit(c: Circuit) {
-    if (this.cpu.cycles) this.replayable = false
+    if (this.cpu.cycles) this.blocked ??= 'rewired'
     this.changeTick = this.cpu.cycles
     const previous = this.c
     this.c = c
@@ -268,8 +275,8 @@ export class Lab {
   private apply(id: string, value: number) {
     this.inputTick = this.changeTick = this.cpu.cycles
     this.inputs[id] = value
-    if (this.log.length < 4096) this.log.push({ cycle: this.cpu.cycles, id, value })
-    else this.replayable = false
+    if (this.log.length < maxReplayEvents) this.log.push({ cycle: this.cpu.cycles, id, value })
+    else this.blocked ??= 'events'
   }
   advance(until: number, trigger?: Trigger) {
     let changes = 0
@@ -383,6 +390,7 @@ export class Lab {
       samples: this.cpu.samples,
       log: this.log,
       replayable: this.replayable,
+      replayIssue: this.replayIssue,
     }
   }
   get output() {

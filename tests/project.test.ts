@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate'
 import { example } from '../packages/topology/examples'
+import { dialSource } from '../packages/board-c3'
 import { Lab } from '../packages/runtime'
 import { capture, vcd } from '../packages/instruments'
 import { restoreProbes, type ProbeSetup } from '../packages/instruments/setup'
@@ -48,6 +49,13 @@ test('R01: saved noisy events replay through the CPU with identical digital, ele
     end: lab.cpu.cycles,
   })
   const restored = await unpack(archive)
+  const lock = JSON.parse(strFromU8(unzipSync(archive)['part-lock.json']))
+  expect(lock.execution).toMatchObject({
+    target: 'uno-r3.atmega328p',
+    engine: 'avr8js-0.21.1',
+    engineVersion: '0.21.1',
+    timeBase: 'instruction boundaries',
+  })
   const second = new Lab(restored.circuit, restored.image)
   second.events = restored.events.slice()
   second.advance(restored.end)
@@ -58,6 +66,57 @@ test('R01: saved noisy events replay through the CPU with identical digital, ele
   const corrupt = unzipSync(archive)
   corrupt['project.json'] = strToU8(strFromU8(corrupt['project.json']).replace('a14', 'a15'))
   await expect(unpack(zipSync(corrupt))).rejects.toThrow('lock mismatch')
+})
+
+test('a C3 replay requires the matching teaching engine, source revision and input time base', async () => {
+  const p: Project = {
+    schema: 2,
+    key: 'pot',
+    lesson: 29,
+    circuit: example('pot', 'c3'),
+    image: dialSource,
+    source: '// unfinished draft',
+    end: 192000,
+    events: [75, 76].map((value) => ({ cycle: 320, id: 'RV1', value })),
+  }
+  const files = unzipSync(await pack(p))
+  const { execution, ...old } = JSON.parse(strFromU8(files['part-lock.json']))
+  expect(execution).toEqual({
+    target: 'esp32-c3-devkitm-1',
+    engine: 'C3 teaching',
+    engineVersion: '2',
+    timeBase: 'ordered teaching events',
+    ticksPerSecond: 16000000,
+  })
+  expect(old.image).toBe(await sha(dialSource))
+  expect(old.source).toBe(await sha(p.source))
+  const withLock = (value: unknown) =>
+    unpack(zipSync({ ...files, 'part-lock.json': strToU8(JSON.stringify(value)) }))
+  for (const change of [
+    { engine: 'qemu' },
+    { target: 'uno-r3.atmega328p' },
+    { engineVersion: '3' },
+    { timeBase: 'instruction boundaries' },
+    { ticksPerSecond: 1000000 },
+    { ticksPerSecond: undefined },
+  ]) {
+    await expect(withLock({ ...old, execution: { ...execution, ...change } })).rejects.toThrow(
+      'Incompatible replay',
+    )
+  }
+  await expect(withLock({ ...old, execution: null })).rejects.toThrow('Unexpected field')
+  await expect(withLock({ ...old, execution: { ...execution, extra: 1 } })).rejects.toThrow(
+    'Unexpected field',
+  )
+  // Both unversioned and current schema 2 recordings must replay the two
+  // changes in order, after the read that occurred on the very same tick.
+  for (const restored of [await withLock(old), await withLock({ ...old, execution })]) {
+    const lab = new Lab(restored.circuit, restored.image)
+    lab.events = restored.events
+    lab.advance(restored.end)
+    expect(lab.log).toEqual(p.events)
+    expect(lab.frame().adc.map((s) => s.code)).toEqual([2703, 4095])
+  }
 })
 
 test('portable benches cover source, layout and stimuli, and accept only the four declared files', async () => {

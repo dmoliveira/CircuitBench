@@ -1,6 +1,7 @@
-import { compile, type Circuit, type Kind } from '../topology'
+import { compile, profiles, type Board, type Circuit, type Kind } from '../topology'
 import { examples, type Example } from '../topology/examples'
 import type { Stimulus } from '../runtime'
+import { maxReplayEvents, maxReplayTicks, replayEngine } from '../runtime/replay'
 import { parseHex } from '../board-uno/hex'
 import { TeachingC3 } from '../board-c3'
 import { lessons } from '../lessons'
@@ -113,9 +114,9 @@ export function validateProject(p: Project) {
   if (
     !Number.isSafeInteger(p.end) ||
     p.end < 0 ||
-    p.end > 16e6 * 1800 ||
+    p.end > maxReplayTicks ||
     !Array.isArray(p.events) ||
-    p.events.length > 4096
+    p.events.length > maxReplayEvents
   )
     throw Error('Invalid replay duration')
   const devices = new Map(p.circuit.parts.map((part) => [part.id, part.kind]))
@@ -134,6 +135,20 @@ export function validateProject(p: Project) {
     at = event.cycle
   }
   return topology
+}
+
+// Earlier releases did not specify a replay engine. When present the whole
+// requirement must match: a board ID alone doesn't distinguish teaching
+// events from a native CPU, nor does a tick number identify its time base.
+export function validateExecution(board: Board, value: Record<string, unknown>) {
+  const expected = replayEngine(board)
+  fields(value, Object.keys(expected))
+  for (const [key, required] of Object.entries(expected)) {
+    if (value[key] !== required) {
+      const { short, engine, version } = profiles[board]
+      throw Error(`Incompatible replay settings. This build uses ${short} · ${engine} v${version}.`)
+    }
+  }
 }
 
 // A v1 lock protected only the resolved nets, parts and firmware. Keep reading
@@ -166,7 +181,9 @@ export async function pack(p: Project) {
   const [partLock, { zipSync }] = await Promise.all([lock(project, document), import('./zip')])
   const files = {
     'project.json': utf8.encode(document),
-    'part-lock.json': utf8.encode(JSON.stringify(partLock)),
+    'part-lock.json': utf8.encode(
+      JSON.stringify(project.end ? { ...partLock, execution: replayEngine(p.circuit.board) } : partLock),
+    ),
     'Sketch.ino': utf8.encode(source),
     [p.circuit.board === 'uno' ? 'application.hex' : 'teaching.txt']: utf8.encode(image),
   }
@@ -211,7 +228,10 @@ export async function unpack(data: Uint8Array): Promise<Project> {
   }
   const expected = await lock(p, document)
   const recorded = JSON.parse(item('part-lock.json'))
-  fields(recorded, Object.keys(expected))
+  const allowed = Object.keys(expected)
+  if (p.schema === 2 && p.end) allowed.push('execution')
+  fields(recorded, allowed)
+  if (recorded.execution !== undefined) validateExecution(p.circuit.board, recorded.execution)
   for (const [key, value] of Object.entries(expected))
     if (recorded[key] !== value)
       throw Error('Project lock mismatch; check the circuit, sketch and firmware')
