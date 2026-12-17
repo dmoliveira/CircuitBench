@@ -803,6 +803,10 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Worksheet.** All 93 cells validated. All 31 Python cells executed without data and with a real ADC download. The Lab 30 cell reproduced both reference sweeps, restored three browser exports of 7, 8 and 16 rows with rows and columns reversed and skipped 23 inconsistent records and six malformed files. The first in-range 4095 and a fallback with its prior conversion outside the retained window were both accepted.
 
+**Release `11ed078`.** 163 unit tests and all 150 non-native browser tests passed. The [offline dial test](../e2e/c3-adc.pw.ts) exports a C3 project on a 320 px phone, switches to the Uno, imports and replays the C3 with identical ADC CSV. A longer offline sweep gave matching values and teaching ticks for 13 settings in WebGL and lightweight mode. Eight downloads matched across renderers (46,007 bytes), including replay, the floating input, the user-placed 10 kΩ load and the one-page HTML. That HTML made no network requests and printed on one page in both A4 and Letter. Guide and expanded ADC controls fit **72/72** layouts across 18 viewport sizes, both contrast settings and both renderers.
+
+**Upgrade from `dfb544c`.** All 30 starters opened offline. The one-step trace matched all 28 Uno digests (609,633 bytes). Replacing just `"engineVersion":"2"` with version 1 in the 4,438-byte C3 lamp trace recovered its earlier digest. The new IO0 trace was 2,627 bytes. Lab 01 / 29 lightweight starts used 219,948 / 229,615 gzip bytes, up 2,117 / 2,135 with the same requested module groups. After interruption the successful upgrade fetched 64 of 155 assets (336,444 of 3,621,634 gzip bytes).
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
