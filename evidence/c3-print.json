@@ -1,0 +1,6 @@
+{
+  "qemu": "QEMU emulator version 9.2.2 (esp_develop_9.2.2_20261109)",
+  "sourceSha256": "ec55a1c2c030b0f61262460bc631383f5ef89518e088b531892588ee36a6feba",
+  "flashSha256": "33b78c7cbf608de34600cd2ba048f545e37ee5c626fc5d19aec49efed6f80a7a",
+  "hex": "43 42 33 32 3a 42 45 47 49 4e 0d 0a c3 a9 f0 9f 92 a1 0d 0a c3 a9 f0 9f 92 a1 0d 0a e7 81 af 09 22 ce a9 22 20 2f 2f 20 5c 3b 0a 36 35 41 0d 0a 00 7f ff c3 a9 0d 0a 43 42 33 32 3a 45 4e 44 0d 0a"
+}

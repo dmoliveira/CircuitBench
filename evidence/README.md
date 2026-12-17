@@ -880,6 +880,8 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Phone settings.** `0f38d41` adds a speed selector, simulated time and the measured rate under **Lab settings**. Across 18 portrait, landscape, tablet and desktop viewports the previous toolbar showed the selector at 13 widths, time at 3 and the running rate at 9. The settings controls fit in **72/72 offline layouts** (both renderers, normal and classroom contrast), including 320 × 568 and 568 × 320. All six speed settings reached their displayed targets with the Lab 30 dial. The [phone regression](../e2e/controls.pw.ts) switches from 2× to 0.01× during playback and checks the independent 16,000-tick paused step. All 35 selected production browser tests passed. Retrying an interrupted upgrade from `a17fd2a` fetched 56 of 161 files (277,493 of 3,636,632 gzip bytes).
 
+**Publication.** [Pages run 49954244073](https://github.com/dmoliveira/CircuitBench/actions/runs/49954244073) deployed `0f38d41` at 02:01:10 UTC on 17 December. The hosted release matched the local build in 13 directly fetched files and all 161 digests in the offline manifest. Repeating the offline settings exercise from Pages passed 72/72 layouts.
+
 ## Cycle 47 · Memory after reset
 
 **Finding.** Power off stopped the timer but left the old board, CPU and up to 8,192 solver states reachable until the next boot. [Reset](../apps/web/useSimulation.ts) now hands off the final input positions and recording before releasing that worker state. The next Run can use the same loaded worker module. Pausing still keeps the live board available.
@@ -894,6 +896,17 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 | 31 · C3 PWM | 8,000 | 2,048 | 15,719,476 → 739,088 | 95.30% |
 
 **Reproduce a classroom session.** With a production preview on port 4197, run `node tools/soak.mjs 1 > build/soak-1.jsonl`. Substitute `0.01` or `2` for the other speeds. For a short check use `node tools/soak.mjs 1 2 4 --2d` (two four-second runs and two replays in lightweight mode). The [exercise](../tools/soak.mjs) disconnects after installing the offline copy, changes the sketch, runs a C3 dial with IO4 PWM, moves the dial and compares the full download hash and input log against a replay. It disconnects IO0, checks the floating reading, repairs the wire and resets. Queue delay measures command dispatch to worker receipt; reply includes delivery back to the page. Visual feedback is click to the first animation callback showing the selected preset. Animation callbacks count rendering opportunities, not physical display frames.
+
+**Regression checks.** 198 unit tests and 46 selected production browser checks passed. Retrying the interrupted offline upgrade from `0f38d41` fetched 55/161 files (251,974 of 3,636,659 gzip bytes). All 31 offline trace downloads matched the previous release (620,847 bytes). Cold lightweight startup kept the same request groups, with Lab 01 at 223,846 gzip bytes (+26) and Lab 29 at 233,509 (+28).
+
+## Cycle 48 · C3 serial bytes
+
+**Independent reference.** Compiled [PrintC3](../fixtures/firmware/PrintC3/PrintC3.ino) with Arduino CLI 1.6.0 and Arduino-ESP32 3.3.7, default C3 settings. Booted the 4 MiB merged image under the unmodified Espressif QEMU from Cycle 1, isolated snapshot, no network, `-icount 3`. [Raw output](c3-print.json) includes both marker lines, the source and flash fingerprints, CR, LF, embedded zero and invalid UTF-8. The [capture tool](../tools/c3_print.py) checks the console as bytes before any decoding or line-ending conversion. Compare the `hex` field across rebuilds; build metadata can affect image hashes. This comparison covers byte values and order, not UART waveforms, baud accuracy or buffering.
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:esp32c3 --output-dir build/print-c3 fixtures/firmware/PrintC3
+QEMU_C3=/path/to/qemu-system-riscv32 python3 tools/c3_print.py
+```
 
 ## Native C3 investigation
 
