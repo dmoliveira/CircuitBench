@@ -967,6 +967,28 @@ SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/c3-spi.ts
 * An independent GPIO sketch drove the same 104 circuit configurations (four modes × two orders × intact or one of 12 wires removed). All 104 passive decodes matched. One **invalid** configuration differed in the final internal register: mode 1 MSB with W10 open latches mode 0 at the chip. The GPIO sketch changes MOSI after the leading edge and leaves `80`; SPI-1 changes it on that edge and leaves `00`. Both traces flag ambiguous MISO. Neither register value is a reliable prediction for a mismatched physical device.
 * The unmodified starter source (SHA-256 `c386b8d5fcd3bad25c20ef099f1bc61dfedd333bd6cdb4e6e1711077b4eb724b`) also compiled with Arduino CLI 1.6.0, Arduino-ESP32 3.3.7, `esp32:esp32:esp32c3`, using 301,564 bytes of program storage. This verifies the example's syntax. The comparison covers solved teaching wires, not a native SPI controller, QEMU bus, commercial part or hardware timing.
 
+### Lab 33 · One selection, two orders
+
+[Practical](../docs/teaching.md#esp32-c3-spi-practical) · [Diagram](../docs/images/c3-spi.svg) · [Browser scenarios](../e2e/c3-spi.pw.ts) · [Workbook](../docs/CircuitBench.ipynb)
+
+| Trial | Controller | Passive IO5 decode · sketch order | IO5 · reversed | Serial hex |
+|---|---|---|---|---|
+| Open DS1.1 and DS1.2 | 100 kHz, mode 0 MSB | `96 A6 3D` | `69 65 BC` | `96 a6 3d` |
+| LSB example | 100 kHz, mode 0 LSB | `69 A6 3D` | `96 65 BC` | `69 a6 3d` |
+| Mode 3 example, close both at tick 16000 | 200 kHz, mode 3 MSB | `96 A6 3D` | `69 65 BC` | `ff ff ff` before the change, `96 a6 3d` after |
+| W4 removed before reset | 100 kHz, mode 0 MSB | `?? ?? ??` | No pair | `00 00 00` · held |
+| W1 removed before reset | 100 kHz, mode 0 MSB | `FF FF FF` | No pair | `ff ff ff` · pulled high |
+
+In the mode 3 trial the wrong chip straps first produced a high return. The next selection spanned ticks 168160–175040. Both interpretations of that exchange used the same 24 sample ticks; the first byte's eight rising samples were 80 ticks apart. In a separate run W4 was disconnected *after* a valid exchange. The sketch then held ones (`ff ff ff`, final `heldMask = 255`) while the decoder still saw unknown data. The guide checks both the actual pin history and U1's response before offering a paired capture.
+
+**Local verification.** On a 390 × 844 touch profile all 32 prior offline starter traces matched `f67cfb2` (623,189 bytes). The 33rd added 85,083 bytes, SHA-256 `cacb5b069ee8e14e5b3ce2b5a8e7bacf39b755f239106a6d78463fd01f350725`. Cold lightweight JS and firmware in Labs 01 and 29 used 231,648 and 241,306 gzip bytes (+5,143 and +5,140), with the same request sets after removing content hashes. All 62 older projects opened and re-exported; 47 distinct runs matched on 272 inputs and 3,315,100 trace bytes.
+
+Eight of 36 initial SVG layout trials clipped part of the guide when the decoder was expanded. Giving the guide its own column fixed all eight. Both renderers passed all **72** offline combinations of 18 sizes (320 × 568 to 1440 × 900) and two contrast settings. The smallest clearance below the last guide item was 4.42 CSS pixels. Both runs matched across 28 decoded images, six logged readings and 33 downloads (1,297,768 bytes per run), including the first `.cbench` SHA-256 `1c1fe3685b94df8b63e63734865d19f4eb871aead81669eacf22e465feca8cba`. All five recordings replayed byte-identical JSON and SPI CSV (144 sample rows). Each offline HTML result made zero requests and fit one A4 and one Letter page. An `SPI-2` import was refused without changing the active trace. No page errors.
+
+**Independent workbook check.** Validated 102 cells and ran all 34 Python cells without downloads and with 60 previous print traces plus 144 SPI traces. The latter comprise the 24 sigrok cases, 96 single-jumper opens and eight each with opposite phase, clipped history and mid-transfer rewiring followed by repair. Both bit orders, sample ticks, select/release and e18 data matched. The cell read 11 browser captures and rejected 190 altered captures and six malformed or wrong files. Workbook SHA-256 `6d4be12f68d686b03c162ffe788bb977cbf8aa6ce5497c00a251f0cc4f094eca`.
+
+**Release checks.** The production build and 252 unit tests passed. An interrupted update from `f67cfb2` recovered with 70/169 requests (370,905 of 3,665,057 gzip bytes on the initial Lab 33 build). The local full browser run passed 162/164 non-native scenarios; two RGB checks exceeded their five-second assertions. In a separate Lab 19 startup measurement the RGB guide appeared after 322 ms with lightweight graphics and 5,300 ms with software WebGL on the busy test host. The local Docker server did not respond to the eight-second version check; the native-service scenario was excluded.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
