@@ -258,6 +258,24 @@ The [Lab 23 guide](../packages/lessons/filter.ts) requires the supplied `Dial.he
 * **Retention.** A 4,097th TX event evicts the oldest 1,024 bytes. The format in force for the first surviving byte stays available. An expired selection cannot point to another byte. Trace JSON includes `serialMeta.formats`, `portAtEnd` for Uno, `source` and `dropped`; `signalGap` describes electrical clipping separately. Text decodes the retained UTF-8 stream; if the cut splits a character it can show a replacement character. Use Hex or CSV for the original retained bytes.
 * **Cross-probing.** While paused, the most recent 32 complete lines offer links from nonempty text to the first byte. A clipped initial fragment or unfinished line is excluded. **Show on scope** marks the write tick, widening the window when possible. It is disabled outside the retained trace or available timebases. The preceding-edge buttons search the visible interval of a ground-referenced or logic channel, stopping at `X` or `Z`.
 
+### ESP32-C3 teaching prints
+
+Place `Serial.begin(115200);` once in `setup()` before any output to opt into [Print-1](../packages/board-c3/print.ts). The fixed argument lets a sketch like [PrintC3](../fixtures/firmware/PrintC3/PrintC3.ino) run on both the teaching interpreter and the Arduino-ESP32 toolchain. In the interpreter it selects the language rules below. It does **not** set a baud rate.
+
+| Call | Emitted bytes |
+|---|---|
+| `Serial.print("é💡")` | UTF-8 `c3 a9 f0 9f 92 a1` |
+| `Serial.println()` | CRLF `0d 0a` |
+| `Serial.println("A\n")` | `41 0a 0d 0a` · the explicit LF stays in the message |
+| `Serial.print(65)` | Decimal text `36 35` |
+| `Serial.write(65)` | One raw byte `41` |
+
+`print` and `println` take one quoted message, signed 32-bit decimal integer, `millis()`, `digitalRead(pin)` or `analogRead(0)`. `println` always adds CRLF and also accepts an empty argument list. The supported escapes are `\n`, `\r`, `\t`, `\"` and `\\`. Use `write` with a decimal byte from 0 to 255 for binary data. No input, formats, string concatenation, buffering, USB or UART simulation.
+
+**Time.** A call emits all its bytes in order at the same teaching tick. For an ADC argument the tick is the sample at the end of the 160-tick read; otherwise it is the start of the statement. The next statement waits 1,600 ticks per emitted byte (a synthetic pacing rule, independent of baud). An empty `print("")` still takes the minimum 160 ticks. `begin` also takes 160 ticks. LEDC edges continue during waits. A difference of zero between byte timestamps means one event, not instantaneous hardware transmission.
+
+**Compatibility.** Without `begin`, the original teaching `println` grammar still accepts quoted text, `millis()` and pin readings. Backslashes remain literal; waiting time counts UTF-16 code units including CRLF, preserving previous runs. Print-1 recordings carry `execution.print` in the project lock and `serialMeta.model` in trace JSON. Missing or incompatible model versions prevent replay. Compare [the compiled fixture output](../evidence/#cycle-48--c3-serial-bytes) separately from the teaching schedule.
+
 ### Serial latency trials
 
 The [Lab 21 replays](../packages/lessons/classroom.ts) start from reset with S1 open. The first contact occurs at tick 16,000, 176,007 or 192,007. These are the actual stops after 1, 11 or 12 separate Guided steps with the supplied `ButtonLamp.hex`. A step can end a few clocks after its target to finish an AVR instruction. S1 reopens 16,000 ticks later in all three runs. The guide uses the same circuit and firmware, retains the undo timeline and replaces the recording. A notebook replay starts a fresh copy.

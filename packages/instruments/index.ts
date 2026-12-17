@@ -112,8 +112,9 @@ export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeC
           },
     serial: frame.serial,
     serialMeta: {
-      timeUnit: 'cycle',
+      timeUnit: frame.printModel ? 'teaching tick' : 'cycle',
       source: profile.serial,
+      model: frame.printModel,
       dropped: frame.serialDropped,
       formats: frame.serialFormats,
       portAtEnd: frame.serialPort && { ...frame.serialPort, baud: frame.baud },

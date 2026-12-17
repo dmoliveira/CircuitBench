@@ -51,6 +51,14 @@ function Instructions({ board, compiler }: Pick<Props, 'board' | 'compiler'>) {
           </li>
           <li>
             <code>Serial.println</code> prints a quoted message, <code>millis()</code> or a pin reading.
+            Without <code>begin</code>, backslashes are literal.
+          </li>
+          <li>
+            Put <code>Serial.begin(115200);</code> once in setup before printing to enable UTF-8 escapes
+            (<code>{String.raw`\n \r \t \" \\`}</code>), decimal integers and raw bytes.{' '}
+            <code>Serial.print(65)</code> sends the digits 6 and 5, <code>Serial.write(65)</code> sends A
+            and <code>Serial.println()</code> adds CRLF. Output only. Each call shares a teaching tick,
+            with no UART timing.
           </li>
           <li>
             Lab 30: use <code>analogRead(0)</code> to sample IO0, or{' '}

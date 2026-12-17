@@ -100,7 +100,7 @@ export async function earlierPreview(entry: Entry) {
 export async function openWork(entry: Entry): Promise<Work> {
   const work = await readWork(entry)
   validateProject(work.project)
-  if (work.execution !== undefined) validateExecution(work.project, work.execution)
+  validateExecution(work.project, work.execution)
   const { undo, redo } = work
   if (!Array.isArray(undo) || !Array.isArray(redo) || undo.length + redo.length > maxEdits)
     throw Error('Invalid local edit history')

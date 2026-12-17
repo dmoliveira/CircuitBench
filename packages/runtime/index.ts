@@ -385,6 +385,7 @@ export class Lab {
       serialDropped: this.serialDropped,
       serialFormats: this.serialFormats,
       serialPort: this.cpu instanceof Uno ? this.cpu.serialPort : undefined,
+      printModel: this.cpu instanceof TeachingC3 ? this.cpu.printModel : undefined,
       trace: this.trace,
       rate: 0,
       gap: this.gap,

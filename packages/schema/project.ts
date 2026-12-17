@@ -141,15 +141,25 @@ export function validateProject(p: Project) {
 // Earlier releases did not specify a replay engine. When present the whole
 // requirement must match: a board ID alone doesn't distinguish teaching
 // events from a native CPU, nor does a tick number identify its time base.
-export function validateExecution(project: Project, value: Record<string, unknown>) {
+export function validateExecution(project: Project, value?: Record<string, unknown>) {
+  if (!project.end && value === undefined) return
   const expected = replayEngine(project)
+  // These peripherals were introduced after execution locks. A recording
+  // that uses them cannot be an unversioned legacy project.
+  if (value === undefined) {
+    if (!expected.print && !expected.ledc) return
+    throw Error('Incompatible replay settings. Missing teaching model versions.')
+  }
   fields(value, Object.keys(expected))
   for (const [key, required] of Object.entries(expected)) {
     if (value[key] !== required) {
       const { short, engine, version } = profiles[project.circuit.board]
-      const timer = expected.ledc ? ` · ${expected.ledc}` : ''
+      const models = [expected.ledc, expected.print]
+        .filter(Boolean)
+        .map((name) => ` · ${name}`)
+        .join('')
       throw Error(
-        `Incompatible replay settings. This build uses ${short} · ${engine} v${version}${timer}.`,
+        `Incompatible replay settings. This build uses ${short} · ${engine} v${version}${models}.`,
       )
     }
   }
@@ -235,7 +245,7 @@ export async function unpack(data: Uint8Array): Promise<Project> {
   const allowed = Object.keys(expected)
   if (p.schema === 2 && p.end) allowed.push('execution')
   fields(recorded, allowed)
-  if (recorded.execution !== undefined) validateExecution(p, recorded.execution)
+  validateExecution(p, recorded.execution)
   for (const [key, value] of Object.entries(expected))
     if (recorded[key] !== value)
       throw Error('Project lock mismatch; check the circuit, sketch and firmware')

@@ -3,6 +3,7 @@ import type { Uno } from '../board-uno'
 import type { Conversion } from '../board-uno/adc'
 import type { TeachingSample } from '../board-c3/adc'
 import type { LedcStatus } from '../board-c3/ledc'
+import type { c3Print } from '../board-c3/print'
 import { blank, type Driver, type Inputs, type Reading } from '../electrical'
 import type { ShiftStatus } from '../electrical/cb8'
 import type { ThermometerStatus } from '../electrical/cbt'
@@ -40,6 +41,7 @@ export type Frame = {
   serialDropped: number
   serialFormats: SerialFormat[]
   serialPort?: Uno['serialPort']
+  printModel?: typeof c3Print.model
   adc: AdcSample[]
   adcDropped: number
   ledc?: LedcStatus

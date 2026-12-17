@@ -1,5 +1,4 @@
-import { usesLedc } from '../board-c3'
-import { c3Ledc } from '../board-c3/ledc'
+import { teachingModels } from '../board-c3'
 import { profiles, type Circuit } from '../topology'
 import { ticksPerSecond } from './clock'
 
@@ -16,6 +15,6 @@ export function replayEngine({ circuit: { board }, image }: { circuit: Circuit; 
     engineVersion: version,
     timeBase,
     ticksPerSecond,
-    ...(board === 'c3' && usesLedc(image) && { ledc: c3Ledc.model }),
+    ...(board === 'c3' && teachingModels(image)),
   }
 }

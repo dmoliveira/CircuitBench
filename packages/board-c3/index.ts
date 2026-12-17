@@ -2,6 +2,10 @@ import type { Driver, Reading } from '../electrical'
 import { ticksPerSecond } from '../runtime/clock'
 import { TeachingADC } from './adc'
 import { c3Ledc, TeachingLEDC } from './ledc'
+import { beginPattern, c3Print, parsePrint } from './print'
+import { blocks, TeachingError } from './syntax'
+
+export { TeachingError }
 
 const statementTicks = 160
 const ticksPerMs = ticksPerSecond / 1000
@@ -50,77 +54,23 @@ export const dutyPresets = [0, 64, 128, 192, 254, 255].map((code) => ({
 export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
 export const teachingPinRange = '0–10, 18 or 19'
 
-export class TeachingError extends Error {
-  constructor(
-    readonly line: number,
-    readonly reason: string,
-  ) {
-    super(`Line ${line} · ${reason}`)
-  }
-}
-
-// Keep source coordinates through blank lines, // comments and statements
-// sharing a line. Quoted text is data, never another statement or comment.
-function blocks(source: string) {
-  const text = source
-    .replace(/\r\n?/g, '\n')
-    .replace(/"[^"\n]*"|\/\/[^\n]*/g, (s) => (s[0] === '/' ? '' : s))
-  let pos = 0
-  let lineNumber = 1
-  function skipSpace() {
-    while (pos < text.length && /\s/.test(text[pos])) {
-      if (text[pos++] === '\n') lineNumber++
-    }
-    return lineNumber
-  }
-  function body(name: 'setup' | 'loop') {
-    const line = skipSpace()
-    const header = text.slice(pos).match(/^void\s+(setup|loop)\s*\(\s*\)\s*\{/)
-    if (!header || header[1] !== name) throw new TeachingError(line, `Expected void ${name}() { … }.`)
-    lineNumber += header[0].split('\n').length - 1
-    pos += header[0].length
-    const statements: { raw: string; line: number }[] = []
-    const tokens = /"[^"\r\n]*"|[;{}"]/g
-    while (pos < text.length) {
-      const start = skipSpace()
-      tokens.lastIndex = pos
-      let next = tokens.exec(text)
-      while (next && next[0].length > 1) next = tokens.exec(text)
-      if (!next) break
-      const raw = text.slice(pos, next.index)
-      lineNumber += raw.split('\n').length - 1
-      if (next[0] === '"') throw new TeachingError(start, 'Close the quoted message on this line.')
-      if (next[0] === '{') throw new TeachingError(start, 'Use simple statements without nested blocks.')
-      if (next[0] === '}') {
-        if (raw) throw new TeachingError(start, 'Missing semicolon at the end of the statement.')
-        pos = tokens.lastIndex
-        if (name === 'loop' && !statements.length)
-          throw new TeachingError(line, 'Add a statement to loop().')
-        return statements
-      }
-      if (raw) statements.push({ raw: raw.trimEnd(), line: start })
-      pos = tokens.lastIndex
-    }
-    throw new TeachingError(line, `Close ${name}() with a }.`)
-  }
-  const result = [body('setup'), body('loop')]
-  const extra = skipSpace()
-  if (pos < text.length) throw new TeachingError(extra, 'Put statements inside setup() or loop().')
-  return result
-}
-
 const attachPattern = /^ledcAttach\s*\(\s*4\s*,\s*(0|[1-9]\d*)\s*,\s*(0|[1-9]\d*)\s*\)$/
 const dutyPattern = /^ledcWrite\s*\(\s*4\s*,\s*(0|[1-9]\d*)\s*\)$/
 // The execution lock follows the applied statements, never comments, print
 // strings, the selected lesson or the editable draft.
-export function usesLedc(image: string) {
-  return image.includes('ledcAttach') && blocks(image)[0].some(({ raw }) => attachPattern.test(raw))
+export function teachingModels(image: string) {
+  const setup = image.includes('ledcAttach') || image.includes('begin') ? blocks(image)[0] : []
+  return {
+    ...(setup.some(({ raw }) => attachPattern.test(raw)) && { ledc: c3Ledc.model }),
+    ...(setup.some(({ raw }) => beginPattern.test(raw)) && { print: c3Print.model }),
+  }
 }
 
 // Deliberately small, non-evaluating instruction grammar. No arbitrary JS/C++.
 export class TeachingC3 {
   adc = new TeachingADC()
   ledc?: TeachingLEDC
+  printModel?: typeof c3Print.model
   cycles = 0
   pc = 0
   baud = 0
@@ -137,10 +87,11 @@ export class TeachingC3 {
         'Shorten the teaching sketch to 4096 characters.',
       )
     for (const n of teachingPins) this.pads['IO' + n] = 'Z'
-    const println = (s: string) => {
-      for (const b of new TextEncoder().encode(s + '\r\n')) serial(this.cycles, b)
-      this.wake = this.cycles + 1600 * (s.length + 2)
+    const emit = (bytes: Uint8Array, units = bytes.length) => {
+      for (const b of bytes) serial(this.cycles, b)
+      this.wake = this.cycles + c3Print.waitTicksPerByte * units
     }
+    let printed = false
     const outputs = new Set<string>()
     let ledcBits = 0
     const [setup, loop] = blocks(source)
@@ -159,12 +110,6 @@ export class TeachingC3 {
           /^digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|[01]|(!\s*)?digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
         )
         const delay = raw.match(/^delay\s*\(\s*(\d{1,6})\s*\)$/)
-        const analog =
-          raw.match(/^analogRead\s*\(\s*0\s*\)$/) ||
-          raw.match(/^Serial\s*\.\s*println\s*\(\s*analogRead\s*\(\s*0\s*\)\s*\)$/)
-        const print = raw.match(
-          /^Serial\s*\.\s*println\s*\(\s*("[^"]*"|millis\s*\(\s*\)|digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
-        )
         if (raw.startsWith('ledc')) {
           const attach = raw.match(attachPattern)
           const write = raw.match(dutyPattern)
@@ -223,26 +168,34 @@ export class TeachingC3 {
             this.dirty = this.pads[p] !== Number(next)
             this.pads[p] = next ? 1 : 0
           })
-        } else if (analog) {
-          const output = raw.startsWith('Serial') ? println : undefined
-          this.ops.push(() => this.adc.sampleAt(this.cycles + statementTicks, output))
-        } else if (delay)
+        } else if (/^analogRead\s*\(\s*0\s*\)$/.test(raw))
+          this.ops.push(() => this.adc.sampleAt(this.cycles + statementTicks))
+        else if (delay)
           this.ops.push(() => {
             this.wake = this.cycles + Number(delay[1]) * ticksPerMs
           })
-        else if (print) {
-          const p = print[2] ? pin(print[2]) : null
-          this.ops.push(() => {
-            const s = p
-              ? String(this.samples[p] ?? 0)
-              : print[1].startsWith('millis')
-                ? String(Math.floor(this.cycles / ticksPerMs))
-                : print[1].slice(1, -1)
-            println(s)
-          })
-        } else if (/\)\s*\n\s*\w/.test(raw))
+        else if (/\)\s*\n\s*\w/.test(raw))
           throw new TeachingError(line, 'Missing semicolon between statements.')
-        else if (/^(?:Serial\s*\.\s*println\s*\(\s*)?analogRead/.test(raw))
+        else if (beginPattern.test(raw)) {
+          if (block !== setup || this.printModel || printed)
+            throw new TeachingError(line, 'Call Serial.begin(115200) once in setup() before printing.')
+          this.printModel = c3Print.model
+          this.ops.push(() => {})
+        } else if (/^Serial\b/.test(raw)) {
+          printed = true
+          const print = parsePrint(raw, line, !!this.printModel)
+          if (print.kind === 'bytes') this.ops.push(() => emit(print.bytes, print.units))
+          else if (print.kind === 'adc') {
+            const output = (s: string) => emit(print.encode(s))
+            this.ops.push(() => this.adc.sampleAt(this.cycles + statementTicks, output))
+          } else {
+            const p = print.kind === 'pin' ? pin(print.pin) : null
+            this.ops.push(() => {
+              const n = p ? (this.samples[p] ?? 0) : Math.floor(this.cycles / ticksPerMs)
+              emit(print.encode(String(n)))
+            })
+          }
+        } else if (/^analogRead/.test(raw))
           throw new TeachingError(
             line,
             'Use analogRead(0) or Serial.println(analogRead(0)). Only GPIO0 raw codes are supported.',
