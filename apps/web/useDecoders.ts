@@ -23,18 +23,20 @@ export type Transfer = {
 // follow a new transaction when the trace ring advances.
 function useTransfer<T extends Transfer>(transfers: T[], defaultBit: number) {
   const [pick, choose] = useState<TransferPick>()
+  const [detail, zoom] = useState(false)
   const transfer = pick ? transfers.find((t) => t.start === pick.start) : transfers.at(-1)
-  return { pick, choose, transfer, index: pick?.byte ?? 0, bit: pick?.bit ?? defaultBit }
+  return { pick, choose, transfer, index: pick?.byte ?? 0, bit: pick?.bit ?? defaultBit, detail, zoom }
 }
 
 export function useSpi(f: Frame, enabled: boolean, teaching: boolean) {
   const [config, configure] = useState(teaching ? teachingSpi : unoSpi)
   const trace = enabled ? f.trace : undefined
   const capture = useMemo(() => (trace ? decodeSpi(trace, config) : { transfers: [] }), [trace, config])
-  const { pick, choose, transfer, index, bit } = useTransfer(capture.transfers, 0)
+  const selection = useTransfer(capture.transfers, 0)
+  const { transfer, index, bit } = selection
   const word = transfer?.words[index]
   const note = transfer && word ? spiNote(config, transfer, index, bit) : undefined
-  return { config, configure, pick, choose, capture, transfer, index, bit, word, note }
+  return { ...selection, config, configure, capture, word, note }
 }
 
 export function useI2c(f: Frame, enabled: boolean, thermometer: boolean) {

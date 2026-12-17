@@ -1,6 +1,5 @@
-import { Binary } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
-import { BusWave, TransferPicker } from './Bus'
+import { BusStamp, BusWave, TransferPicker } from './Bus'
 import type { useSpi } from './useDecoders'
 import { spiCsv, spiEdge, spiHex, spiPins, type SpiConfig } from '../../packages/instruments/spi'
 import { tones } from './Scope'
@@ -15,7 +14,7 @@ type Props = {
 }
 
 export default function Spi({ f, pins, state, mark }: Props) {
-  const { config, configure, capture, transfer, pick, choose, index, bit, word } = state
+  const { config, configure, capture, transfer, pick, choose, index, bit, word, detail, zoom } = state
   const { mode, lsb, activeHigh } = config
   const { transfers, notice } = capture
   const expired = pick && !transfer
@@ -95,7 +94,7 @@ export default function Spi({ f, pins, state, mark }: Props) {
             <BusWave
               label="SPI"
               pins={wires.map((w) => config[w])}
-              {...{ f, transfer, index, bit, choose }}
+              {...{ f, transfer, index, bit, choose, detail }}
             />
           ) : (
             <div className="spiEmpty">
@@ -144,21 +143,10 @@ export default function Spi({ f, pins, state, mark }: Props) {
                   )
                 })}
               </div>
-              <div className="spiStamp">
-                <span>
-                  Tick <strong>{sample.cycle}</strong> · +{(sample.cycle - transfer.start) / 16} µs
-                </span>
-                <button
-                  onClick={mark}
-                  disabled={!mark}
-                  title={
-                    f.paused ? 'Mark the sample tick on four logic channels' : 'Pause to mark a sample'
-                  }
-                >
-                  <Binary />
-                  Show on logic
-                </button>
-              </div>
+              <BusStamp {...{ detail, zoom, mark }}>
+                Tick <strong>{sample.cycle}</strong> ·{' '}
+                <span>+{(sample.cycle - transfer.start) / 16} µs</span>
+              </BusStamp>
             </>
           ) : (
             <div className="spiEmpty">

@@ -1,4 +1,5 @@
-import { FileDown } from 'lucide-react'
+import { Binary, FileDown, ZoomIn, ZoomOut } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Frame, Sample } from '../../packages/runtime'
 import { series, signal, type Window } from '../../packages/instruments'
 import { download } from './firmware'
@@ -57,6 +58,39 @@ export function TransferPicker({
   )
 }
 
+export function BusStamp({
+  children,
+  detail,
+  zoom,
+  mark,
+}: {
+  children: ReactNode
+  detail: boolean
+  zoom: (on: boolean) => void
+  mark?: () => void
+}) {
+  return (
+    <div className="spiStamp busStamp">
+      <span>{children}</span>
+      <button
+        title={detail ? 'Show the full transfer' : 'Zoom to the selected byte'}
+        onClick={() => zoom(!detail)}
+      >
+        {detail ? <ZoomOut /> : <ZoomIn />}
+        {detail ? 'All bytes' : 'Zoom byte'}
+      </button>
+      <button
+        onClick={mark}
+        disabled={!mark}
+        title={mark ? 'Mark the sample tick on the logic analyser' : 'Pause to mark a sample'}
+      >
+        <Binary />
+        Show on logic
+      </button>
+    </div>
+  )
+}
+
 export function BusWave({
   f,
   label,
@@ -64,6 +98,7 @@ export function BusWave({
   transfer,
   index,
   bit,
+  detail,
   choose,
   conditions,
 }: {
@@ -73,17 +108,36 @@ export function BusWave({
   transfer: Transfer
   index: number
   bit: number
+  detail: boolean
   choose: (p: Pick) => void
   conditions?: { tick: number; name: string }[]
 }) {
   const { start, end, words } = transfer
-  const pad = Math.max(1, Math.round((end - start) / 36))
-  const w = { start: start - pad, span: end - start + 2 * pad, end: Math.min(f.cycle, end + pad) }
-  const points = words.flatMap((word, byte) => word.samples.map(({ cycle }, n) => ({ cycle, byte, n })))
+  // Use measured sample ticks. The controller can wait arbitrarily long
+  // between bytes; those gaps should never determine the byte's scale.
+  const samples = detail ? words[index]?.samples : undefined
+  const left = samples?.[0].cycle ?? start
+  const right = samples?.at(-1)?.cycle ?? end
+  // Include a little more than half a clock on each side, without
+  // expanding both margins when one of the clocks is stretched.
+  const pad = (ticks: number) => Math.max(1, Math.round((2 * ticks) / 3))
+  const margin = Math.max(1, Math.round((end - start) / 36))
+  const before = words[index - 1]?.samples.at(-1)?.cycle ?? start
+  const after = words[index + 1]?.samples[0].cycle ?? end
+  const from = samples ? Math.max(before, left - pad(samples[1].cycle - left)) : start - margin
+  const to = samples
+    ? Math.min(after, right + pad(right - samples[samples.length - 2].cycle))
+    : end + margin
+  const w = { start: from, span: to - from, end: Math.min(f.cycle, to) }
+  const points = (samples ? [words[index]] : words).flatMap((word, byte) =>
+    word.samples.map(({ cycle }, n) => ({ cycle, byte: samples ? index : byte, n })),
+  )
+  const focus = samples ? `byte ${index + 1} of ${words.length}, ` : ''
   return (
     <TraceWave
-      {...{ f, w, pins, points, conditions }}
-      description={`Measured ${label} signals, ${points.length} samples. Use the byte and bit buttons to select an edge.`}
+      {...{ f, w, pins, points }}
+      conditions={conditions?.filter(({ tick }) => tick >= w.start && tick <= w.end)}
+      description={`Measured ${label} signals, ${focus}${points.length} samples. Use the byte and bit buttons to select an edge.`}
       highlight={(p) => (p.byte === index ? (p.n === bit ? 'selected' : 'related') : undefined)}
       pick={(p) => choose({ start, byte: p.byte, bit: p.n })}
     />

@@ -1,7 +1,6 @@
-import { Binary } from 'lucide-react'
 import type { Frame } from '../../packages/runtime'
 import { busHex, i2cAck, i2cCsv, i2cLabel, i2cMeaning } from '../../packages/instruments/i2c'
-import { BusWave, TransferPicker } from './Bus'
+import { BusStamp, BusWave, TransferPicker } from './Bus'
 import type { useI2c } from './useDecoders'
 import { tones } from './Scope'
 
@@ -18,7 +17,7 @@ export default function I2c({
   state: ReturnType<typeof useI2c>
   mark?: () => void
 }) {
-  const { config, configure, transfer, capture, choose, index, bit, pick, word } = state
+  const { config, configure, transfer, capture, choose, index, bit, pick, word, detail, zoom } = state
   const { transfers, notice } = capture
   const sample = word?.samples[bit]
   const options = [...new Set([...pins, config.scl, config.sda])].map((pin) => (
@@ -87,7 +86,7 @@ export default function I2c({
             <BusWave
               label="I²C"
               pins={[config.scl, config.sda]}
-              {...{ f, transfer, index, bit, choose, conditions }}
+              {...{ f, transfer, index, bit, choose, conditions, detail }}
             />
           ) : (
             <div className="spiEmpty">
@@ -133,27 +132,18 @@ export default function I2c({
                   </button>
                 ))}
               </div>
-              <div className="spiStamp">
-                <span>
-                  Tick <strong>{sample.cycle}</strong>
-                  {sample.volts != null && (
-                    <>
-                      {' '}
-                      · SDA <strong>{sample.volts.toFixed(3)} V</strong>
-                    </>
-                  )}
-                </span>
-                <button
-                  onClick={mark}
-                  disabled={!mark}
-                  title={
-                    f.paused ? 'Mark the sample tick on the logic analyser' : 'Pause to mark a sample'
-                  }
-                >
-                  <Binary />
-                  Show on logic
-                </button>
-              </div>
+              <BusStamp {...{ detail, zoom, mark }}>
+                Tick <strong>{sample.cycle}</strong>
+                {sample.volts != null && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <span>
+                      SDA <strong>{sample.volts.toFixed(3)} V</strong>
+                    </span>
+                  </>
+                )}
+              </BusStamp>
             </>
           ) : (
             <div className="spiEmpty">

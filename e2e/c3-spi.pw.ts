@@ -171,6 +171,24 @@ test.describe('offline C3 SPI', () => {
     await expect(p.getByLabel('SPI mode')).toHaveValue('3')
     await expect(p.getByLabel('SPI transfer')).toHaveValue('168160')
     await expect(button(p, 'SPI byte 1: MOSI A6, MISO 96')).toBeInViewport()
+    const wave = p.getByRole('img', { name: /Measured SPI signals/ })
+    await expect(wave).toHaveAccessibleName(/24 samples/)
+    await button(p, 'Zoom byte').tap()
+    await button(p, 'SPI byte 2: MOSI 3D, MISO A6').tap()
+    await expect(wave).toHaveAccessibleName(/byte 2 of 3, 8 samples/)
+    const width = await wave.evaluate((el) => el.getBoundingClientRect().width)
+    // The blank margins belong to the nearest sample in byte 2, never to
+    // a neighbour across a teaching serial wait.
+    for (const [x, tick] of [
+      [width - 2, 171200],
+      [2, 170640],
+    ]) {
+      await wave.tap({ position: { x, y: 12 } })
+      await expect(p.locator('.spiStamp')).toContainText(`Tick ${tick}`)
+    }
+    await button(p, 'All bytes').tap()
+    await expect(wave).toHaveAccessibleName(/24 samples/)
+    await expect(p.locator('.spiStamp')).toContainText('Tick 170640')
     const original = await download(p, 'Export trace JSON')
     await p.getByTitle('Projects and examples').tap()
     const saved = p.waitForEvent('download')
