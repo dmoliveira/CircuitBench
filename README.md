@@ -5,7 +5,7 @@
 # CircuitBench · Arduino Simulator & 3D Electronics Lab
 
 [![Launch simulator](https://img.shields.io/badge/▶_Launch_simulator-7AE5C1?style=for-the-badge&labelColor=172123)](https://dmoliveira.github.io/CircuitBench/)
-[![Open notebook](https://img.shields.io/badge/📓_29_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
+[![Open notebook](https://img.shields.io/badge/📓_30_lab_lessons-F8B653?style=for-the-badge)](https://dmoliveira.github.io/CircuitBench/#notebook)
 
 [![Checks and Pages](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/CircuitBench/actions/workflows/pages.yml)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL2-263b40?logo=threedotjs)](https://threejs.org/)
@@ -38,6 +38,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | --- | --- | --- |
 | 🌱 Guided | [Hidden metal](https://dmoliveira.github.io/CircuitBench/?lab=2) · [First light](https://dmoliveira.github.io/CircuitBench/?lab=3) · [Find the fault](https://dmoliveira.github.io/CircuitBench/?lab=4) | Continuity, LED polarity and a missing return |
 | 🔌 Boards | [Arduino Uno R3](https://dmoliveira.github.io/CircuitBench/?lab=1) · [ESP32-C3 teaching model](https://dmoliveira.github.io/CircuitBench/?lab=16) | Compare 5 V and 3.3 V logic, loaded output voltage and LED current |
+| 🎛️ Analogue | [Uno 10-bit dial](https://dmoliveira.github.io/CircuitBench/?lab=7) · [ESP32-C3 12-bit dial](https://dmoliveira.github.io/CircuitBench/?lab=30) | Compare raw codes, clipping and the effect of a load |
 | 🔢 Displays | [RGB colour mixer](https://dmoliveira.github.io/CircuitBench/?lab=17) · [Seven-segment display](https://dmoliveira.github.io/CircuitBench/?lab=26) | Individual LED currents, hexadecimal masks and common polarity |
 | 🔧 Explore | [Load a divider](https://dmoliveira.github.io/CircuitBench/?lab=6) · [Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7) · [Contact bounce](https://dmoliveira.github.io/CircuitBench/?lab=8) | Input loading, ADC codes and unexpected edges |
 | 🎛️ Motion | [Rotary encoder](https://dmoliveira.github.io/CircuitBench/?lab=27) · [Polling vs interrupts](https://dmoliveira.github.io/CircuitBench/?lab=28) · [Six replay challenges](https://dmoliveira.github.io/CircuitBench/?lab=28#notebook) | Gray code, contact chatter, missed counts and sampling aliasing |
@@ -45,7 +46,7 @@ Browse [beginner circuits](https://dmoliveira.github.io/CircuitBench/notebook/?l
 | 📐 Advanced | [PWM](https://dmoliveira.github.io/CircuitBench/?lab=11) · [RC transient](https://dmoliveira.github.io/CircuitBench/?lab=12) · [Temperature](https://dmoliveira.github.io/CircuitBench/?lab=15) | Duty cycle, integration error and sensor nonlinearity |
 | 🔬 Digital systems | [Serial latency](https://dmoliveira.github.io/CircuitBench/?lab=21) · [SPI shift register](https://dmoliveira.github.io/CircuitBench/?lab=24) · [I²C thermometer](https://dmoliveira.github.io/CircuitBench/?lab=25) | UART writes, sampling edges and missing acknowledgements |
 
-Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. Twenty-two lessons include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
+Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBench/#notebook). **Back to lab** keeps your circuit and paused readings. Use **Log reading** to append a diagnostic, meter reading, sensor scan, ADC sample, serial line, byte or cursor measurement to the worksheet. **25 lessons** include a measured example under **Explain the result**. Tap a chart for the full-size image. Print the worksheet or **Download notes** to collect your observations from all lessons.
 
 📄 **[Hand in one result](docs/teaching.md#collect-a-one-page-result).** In the active lesson choose **Notebook → One-page result**. Predict, capture a measurement, change one thing and capture a second reading. Add your explanation, then print to PDF or download a standalone HTML page. Each reading carries its board, wiring thumbnail, circuit revision and firmware ID. Your other notes stay private.
 
@@ -71,6 +72,14 @@ Write a prediction in the [lab notebook](https://dmoliveira.github.io/CircuitBen
 **Try three editable sketches.** In [Lab 16 → Code → Examples](https://dmoliveira.github.io/CircuitBench/?lab=16), preview **Constant output**, **Inverted button** or **Serial messages**. Which one keeps the lamp on while IO5 floats? Which one can miss a quick tap? Choose **Restore example** for the original button check.
 
 [Classroom exercise and calculations](docs/teaching.md#compare-uno-and-esp32-c3) · [Recover your Uno work](docs/projects.md#compare-boards-in-one-tab) · [Analyse the readings in Python](docs/CircuitBench.ipynb) · [Measurement checks](evidence/#cycle-31--esp32-c3-teaching-sketches)
+
+### 🎛️ Why do two voltages give the same ADC code?
+
+Open [Lab 30 · C3 ADC saturation](https://dmoliveira.github.io/CircuitBench/?lab=30). Set the dial to **75%, 76% and 100%**, choosing **Step 12 ms** each time. **See bits** shows the raw 12-bit word. **Mark sample** locates the reading on the scope. At 76% and 100% IO0 rises from **2.508 V** to **3.300 V**, but `analogRead(0)` returns **4095** both times. The teaching model’s ideal input range ends at 2.5 V.
+
+[![Lab 30: adding 10 kΩ from IO0 to ground moves the first top code from 76% to 86%.](docs/images/c3-adc.svg)](https://dmoliveira.github.io/CircuitBench/?lab=30#notebook)
+
+[Try the load experiment](docs/teaching.md#esp32-c3-dial-practical) · [Compare 202 readings with ngspice](evidence/c3-adc.csv) · [How the teaching ADC works](docs/models.md#esp32-c3-teaching-adc)
 
 ## 🌿 Why does only one sensor report a fault?
 
@@ -261,7 +270,7 @@ Start with [Echo a packet](https://dmoliveira.github.io/CircuitBench/?lab=13) to
 - **Probe:** select **+** or **−** on the multimeter, then tap a socket or use **By name**. The tips alternate. With power off, test resistance and continuity. Run or pause to measure voltage, or choose a component or GPIO driver under **Branch current**. Reset retains latched switches and dial positions.
 - **Measure:** expand the oscilloscope to set both probe pairs. Click or drag cursors, or focus the grid and use `Home`, `End`, `←`, `→` and `Enter`. With the logic analyser expanded, choose eight signals, trigger on a rising or falling edge and export VCD.
 - **Inspect a byte:** pause and tap a recent line in **Serial monitor**. Use `↑` and `↓` in **Timing** to select a byte. Expand the tray to explore its reconstructed UART frame with `←` and `→`. Export the byte times as CSV.
-- **Inspect a sample:** open **ADC** on a Uno sketch using `analogRead()`. Use the slider to revisit earlier conversions and **Latest** to follow new ones. Export `adc.csv` for the samples or trace JSON to include the surrounding signals.
+- **Inspect a sample:** open **ADC** on an Uno sketch using `analogRead()` or a C3 teaching sketch using `analogRead(0)`. Use the slider to revisit earlier conversions and **Latest** to follow new ones. Export `adc.csv` for the samples or trace JSON to include the surrounding signals.
 - **Navigate:** slide the breadboard or controller to rearrange the bench while the circuit runs. Drag the mat to pan, right-drag to orbit, pinch or scroll to zoom, and press `Home` to return to the initial view.
 - **Save:** open the folder menu to save in the browser, share a `.cbench` archive or replay an input history from reset.
 - **Go offline:** on [GitHub Pages](https://dmoliveira.github.io/CircuitBench/), stay connected for the first load. Choose **Lab settings → Check files** to verify the simulator, lessons, sketches and workbook on this device. **Restore files** downloads only missing or damaged files. Keep a separate `.cbench` copy of your circuit.
@@ -304,7 +313,7 @@ Local work stays in this browser profile. Export a copy before clearing site dat
 
 **Uno R3:** a browser worker executes ATmega328P instructions from validated Intel HEX using AVR8js. [Fourteen sketches](fixtures/firmware/) ship with source, application HEX, symbol ELF and SHA-256 fingerprints. **Code → Source** downloads your `.ino`. Build it in Arduino IDE or CLI, then import the application `.hex` without a bootloader. While you edit, **Review** replaces **Run** and opens [instructions for your board](docs/projects.md#run-an-edited-sketch).
 
-**ESP32-C3:** [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16) opens the editable teaching circuit directly. From an Uno bench, select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. Try changing `delay(1)` to `delay(250)` in **Code**, then **Apply teaching sketch** and run. The hosted interpreter checks a small set of GPIO, timing and print statements. Switch boards again to return to your Uno draft. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
+**ESP32-C3:** [Lab 16](https://dmoliveira.github.io/CircuitBench/?lab=16) opens the editable teaching circuit directly. From an Uno bench, select the board at bottom left to review 5 V → 3.3 V and D2/D8 → IO5/IO4. Try changing `delay(1)` to `delay(250)` in **Code**, then **Apply teaching sketch** and run. The hosted interpreter supports GPIO, raw ADC on IO0, delay and print statements. Switch boards again to return to your Uno draft. The [optional local companion](apps/companion/) compiles Uno sketches and runs a fixed native C3 button experiment through a patched Espressif QEMU. [Inspect the observed pad transitions](evidence/c3-pads.jsonl). No claim of Wi-Fi, BLE or general ESP32 compatibility.
 
 **Measurement limits:** ideal regulated supplies, generic parts, finite GPIO resistance and simplified diode curves. The [reference report](evidence/) records a 9.159 mV maximum numerical error for one RC fixture, identical Uno serial bytes and a real difference in emulator timing. Treat unverified peripheral, damage, thermal and high-frequency behaviour as outside the model.
 

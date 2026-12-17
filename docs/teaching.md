@@ -453,6 +453,29 @@ The firmware sends the same commands within each pair. In 02 and 04, D5 is disco
 
 Measured examples: [Wiper](images/sweep-07.svg) · [Light](images/sweep-14.svg) · [Temperature](images/sweep-15.svg) · [Switches](images/sweep-18.svg) · [Recreate all four from the offline bench](../tools/sweeps.mjs).
 
+## ESP32-C3 dial practical
+
+**Question:** A student says “4095 means the voltage is exactly 2.5 V.” What measurement would settle the question?
+
+1. Open [30 · C3 ADC saturation](https://dmoliveira.github.io/CircuitBench/?lab=30). In **Lab guide**, choose **50** and **Step 12 ms**. Compare **IO0 now** with **Sample**. Choose **75** while paused. The voltage changes immediately; **Log sample** waits until the sketch reads IO0 again. Step and log.
+2. Choose **76**, step and log. Open **Notebook → One-page result** and **Capture A**. Return to the lab and repeat at **100** for B. Compare both teaching ticks, voltages and raw codes. Use **See bits → Mark sample** to check the voltage on the scope. On short phones, use **Dial** in ADC to return to the controls.
+3. Compare with [07 · Analogue input](https://dmoliveira.github.io/CircuitBench/?lab=7). At 50% the Uno reads 512 from 2.5 V. Why is the C3 code 2703 rather than 2048? The Uno’s 5 V rail also sets its ADC reference. On this C3 model the rail is 3.3 V but the [ideal ADC range](models.md#esp32-c3-teaching-adc) ends at 2.5 V.
+
+| RV1 | IO0, V | 12-bit raw | Above range? |
+|---:|---:|---:|:---|
+| 0% | 0.000330 | 0 | No |
+| 25% | 0.825000 | 1351 | No |
+| 50% | 1.650000 | 2703 | No |
+| 75% | 2.475000 | 4055 | No |
+| 76% | 2.508000 | 4095 | Yes |
+| 100% | 3.299670 | 4095 | Yes |
+
+**Load the wiper.** On the Lab 30 starter choose **Resistor → By name**. Enter `g14` as the start socket. With the default orientation the other lead lands at `g20`, on the ground clip. Place it, type `10k` in **Resistance · Ω** and press Enter. At 50% the two 5 kΩ track segments now have a 10 kΩ resistor across the lower one. Use the parallel resistance to predict **1.32 V → 2162**. For finer settings select **RV1 · Wiper**, move its slider with the arrow keys and return to **Lab guide** to step. Try 85% (4076) and 86% (4095). [See both curves](images/c3-adc.svg).
+
+**Three short sketches.** In **Code → Examples**, try **Sample only**. Does a read put anything in Serial? Apply **Raw and bit** and run. Set 0% then 50%; repeat from 100%. Leave time for several pairs at each setting. With 1.65 V on IO0, the raw code is 2703 both times but the digital input is `X`. This model’s `digitalRead` keeps the last definite bit, 0 or 1. The reads are sequential, so compare settled pairs. **Restore example** loads **Raw code** again.
+
+**Check the evidence.** In ADC choose **Export ADC CSV**. Save `adc.csv` as `lab30.csv` beside the [workbook](CircuitBench.ipynb). Match each **Teaching tick** in your notes to the corresponding row. One 12 ms step can cover two readings. Disconnect W3 in Schematic, then step again. The sketch can print the previous number even though IO0 is floating. Which fields distinguish this from a real sample? Check the `fallback` flag and blank `input_V`. Undo the wire removal and step to recover.
+
 ## RC charging practical
 
 **[12 · RC time constant](https://dmoliveira.github.io/CircuitBench/?lab=12) · 10 minutes.** Start in Guided mode with 1 kΩ feeding C1 from 5 V. A0 measures the voltage across C1. Ask: *If we double C1, will it take longer to reach the same fraction of the supply? Will the voltage at one time constant change?*

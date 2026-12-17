@@ -788,6 +788,21 @@ At 50%, opening the bypass reduced the ripple by **88.91%** while changing the m
 
 **Published files.** The bench, catalogue, worker, 121,994-byte workbook and both switch illustrations matched the retained `dfb544c` files byte for byte. With the network disabled after installation, WebGL reproduced the 20 previous JSON/CSV digests and showed the firmware label and Compare action in all 72 layouts. Lightweight mode matched the local 55 paired CSV digests and event counts. Both plots fit all 180 comparison layouts. All 24 catalogue images decoded offline.
 
+## Cycle 43 · ESP32-C3 teaching ADC
+
+**[Lab 30](https://dmoliveira.github.io/CircuitBench/?lab=30) · [dial practical](../docs/teaching.md#esp32-c3-dial-practical) · [model and sources](../docs/models.md#esp32-c3-teaching-adc) · [measured curves](../docs/images/c3-adc.svg).** Version 2 of the bounded C3 interpreter samples **GPIO0 / IO0** on `analogRead(0)`. A 10 kΩ RV1 runs from 3.3 V to ground, with each end segment at least 1 Ω. The fixed 11 dB teaching transfer divides 0–2.5 V into 4096 bins. The raw code cannot distinguish a voltage in the last bin from an input above range.
+
+| Circuit | IO0 at 50% | Raw at 50% | Last whole % below top code | First whole % at 4095 |
+|---|---:|---:|---|---|
+| RV1 | 1.650 V | 2703 | 75% · 2.475000 V → 4055 | 76% · 2.508000 V |
+| RV1 + 10 kΩ from g14 to g20 | 1.320 V | 2162 | 85% · 2.487805 V → 4076 | 86% · 2.533024 V |
+
+**Voltage and code.** Run `node --import tsx tools/c3-adc.ts` with ngspice 47 to regenerate the [202 readings](c3-adc.csv) and chart. The [independent netlists](../tools/c3-adc.ts) wire a separate DC divider at each whole percent, with and without the extra resistor. Maximum absolute voltage differences were 8.89 × 10⁻¹⁶ and 1.34 × 10⁻¹⁵ V or less respectively. All 202 last samples and their serial lines matched the ideal transfer applied to the reference voltages. Both sweeps were monotonic. ngspice checks the **divider**; this comparison does not validate a physical ADC or conversion time. E02 remains inconclusive.
+
+**Ordering and missing data.** [Boundary checks](../tests/c3Adc.test.ts) covered both sides of 4095 transitions, clipping, a change one tick before sampling, two changes on the sample tick and replay with different time slices. With the starter, the first sample and print occur at teaching tick 320. The next follows at 170080 after a four-digit line. In **Raw and bit**, 0% → 50% and 100% → 50% both gave 2703, with digital readings 0 and 1 respectively. Removing W3 after 100% left a fallback 4095 with blank voltage and saturation flag. Reconnecting and stepping supplied a valid reading again.
+
+**Worksheet.** All 93 cells validated. All 31 Python cells executed without data and with a real ADC download. The Lab 30 cell reproduced both reference sweeps, restored three browser exports of 7, 8 and 16 rows with rows and columns reversed and skipped 23 inconsistent records and six malformed files. The first in-range 4095 and a fallback with its prior conversion outside the retained window were both accepted.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.
