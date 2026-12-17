@@ -262,7 +262,7 @@ export const lessons: Lesson[] = [
     predict:
       'Count the letters. Predict the number of bytes with no line ending, with LF and with CRLF.',
     test: 'Run, choose CRLF and send héllo. Pause and log the line. Check Hex, then open Timing and expand the instruments. Select CR and tap the raised data bits.',
-    why: 'UTF-8 uses c3 a9 for é. CR and LF add 0d 0a, so eight bytes return. The 8N1 model shows a start bit, eight data bits (least significant first), no parity and one stop bit.',
+    why: 'UTF-8 uses 0xc3 0xa9 for é. CR and LF add 0x0d 0x0a, so eight bytes return. The 8N1 model shows a start bit, eight data bits (least significant first), no parity and one stop bit.',
     change:
       'Send hello with LF and resume. Compare the 1040 µs frame with the time between writes in Timing. Export the CSV and try the Python notebook.',
   },
@@ -692,5 +692,24 @@ export const lessons: Lesson[] = [
       msPerDiv: 0.5,
       channel: 1,
     },
+  },
+  {
+    key: 'print',
+    board: 'c3',
+    serial: true,
+    name: 'C3 serial bytes',
+    level: 'Beginner',
+    figure: {
+      image: 'c3-print.svg',
+      caption:
+        'Both lines contain c3 a9 f0 9f 92 a1 0d 0a. The first spans three print events at ticks 160, 3360 and 9760. The second arrives together at tick 12960.',
+    },
+    question: 'Can two identical lines have different timing?',
+    predict:
+      'The C3 prints é, then 💡, then a line ending. Next it prints all three together. How many bytes will each line use?',
+    test: 'Choose Step 1 ms. In Lab guide compare Earlier and Latest. Tap a bulb byte to see it in Timing. Find CR and LF. Log both lines or capture them together in One-page result.',
+    why: 'UTF-8 uses two bytes for é and four for 💡. CR and LF add two more. Each call emits its bytes at one teaching tick. Three calls spread the first line over 9600 ticks. The second line uses one call, so its first and last bytes share a tick. This is call timing, not a UART waveform.',
+    change:
+      'Try Code → Examples → Line endings. Which byte disappears? Then try Text vs byte. Why does writing 65 make an A?',
   },
 ]

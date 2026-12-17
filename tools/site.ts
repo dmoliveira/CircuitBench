@@ -1,4 +1,6 @@
 import { copyFileSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { printSource } from '../packages/board-c3'
 import { offlineWorker } from './offline'
 import { lessons } from '../packages/lessons'
 import { displayClass } from '../packages/lessons/classroom'
@@ -1573,6 +1575,95 @@ for path in files:
     print(f'{path} · code {r["code"]} at {r["bits"]} bits · ticks {r["start"]}–{r["end"]}')
     print(f'  {timing} · {100*observed:.4f}% · rounding {r["high"]-ticks*r["ideal"]:+.4f} ticks')
     print(f'  mean IO4 {r["mean"]:.6f} V · mean LED1 {1000*r["meanAmps"]:.6f} mA')`,
+  String.raw`# Lab 32 · Predict two lines, then read actual bytes and call ticks.
+import json, pathlib, re
+
+message = "é💡"
+for symbol in [*message, "\r", "\n"]:
+    print(f"{symbol!r:6} U+{ord(symbol):04X}  {symbol.encode('utf-8').hex(' ')}")
+print("print(65):", str(65).encode().hex(" "), "· write(65):", bytes([65]).hex())
+
+# Only this exact starter has the following four calls and 10 ms delay.
+starter = "${createHash('sha256').update(printSource).digest('hex')}"
+def predict_pair():
+    tick = 160  # begin
+    events = []
+    for call in ["é", "💡", "\r\n", "é💡\r\n"]:
+        data = call.encode("utf-8")
+        events.extend((tick, b) for b in data)
+        tick += 1600 * len(data)  # teaching wait, not a baud calculation
+    return events, tick - 160 + 10 * 16000
+
+def read_prints(trace):
+    m = trace["serialMeta"]
+    if (trace["schema"], trace["board"], trace["target"], trace["engine"], trace["engineVersion"],
+        trace["clockHz"], trace["timeBase"], m["source"], m["model"], m["timeUnit"], m["formats"]) != (
+        1, "c3", "esp32-c3-devkitm-1", "C3 teaching", "2", 16000000, "ordered teaching events",
+        "teaching print", "Print-1", "teaching tick", []):
+        raise ValueError("Choose Export trace JSON from the C3 serial bytes lesson.")
+    digest, end_ps = trace["sourceSha256"], trace["endPs"]
+    if not re.fullmatch("[a-f0-9]{64}", digest) or not end_ps.isdecimal() or int(end_ps) % 62500:
+        raise ValueError("Check source identity and end time.")
+    end, lost, events = int(end_ps)//62500, m["dropped"], trace["serial"]
+    if (type(lost) is not int or lost < 0 or lost % 1024 or not isinstance(events, list)
+        or len(events) > 4096 or (lost and (len(events) <= 3072 or trace["gap"] is not True))):
+        raise ValueError("Invalid retention window.")
+    times, data = [], bytearray()
+    for event in events:
+        t, b = event["cycle"], event["byte"]
+        if (type(t) is not int or not 160 <= t <= end or (times and t < times[-1])
+            or type(b) is not int or not 0 <= b <= 255):
+            raise ValueError("Invalid byte or tick order.")
+        times.append(t)
+        data.append(b)
+    if digest == starter:
+        pattern, period = predict_pair()
+        def predicted(i):
+            pair, pos = divmod(i, len(pattern))
+            t, b = pattern[pos]
+            return t + pair * period, b
+        if (any(predicted(lost+i) != event for i, event in enumerate(zip(times, data)))
+            or predicted(lost + len(data))[0] < end or (times and times[-1] == end)):
+            raise ValueError("Starter bytes or call ticks disagree with the independent prediction.")
+    rows = []
+    start = None if lost else 0  # a clipped first fragment has no known beginning
+    for i, b in enumerate(data):
+        if b != 10:
+            continue
+        if start is not None:
+            raw = bytes(data[start:i+1])
+            ending = "CRLF" if raw.endswith(b"\r\n") else "LF"
+            body = raw[:-2] if ending == "CRLF" else raw[:-1]
+            try:
+                text = body.decode("utf-8")
+                points = len(text)
+            except UnicodeDecodeError:
+                text, points = None, None  # do not count replacement characters
+            ticks = times[start:i+1]
+            rows.append(dict(first=lost+start+1, last=lost+i+1, raw=raw, text=text, points=points,
+                             ending=ending, calls=len(set(ticks)), ticks=(ticks[0], ticks[-1])))
+        start = i + 1
+    return rows
+
+files = sorted(pathlib.Path().glob("lab32-*.json"))
+if not files:
+    print("Optional: add lab32-split.json, lab32-endings.json and lab32-raw.json beside this notebook.")
+for path in files:
+    try:
+        trace = json.loads(path.read_text(encoding="utf-8-sig"))
+        rows = read_prints(trace)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        print("Skipped", path, "·", error)
+        continue
+    print(path, "·", "verified starter" if trace["sourceSha256"] == starter else "other sketch",
+          "· complete lines:", len(rows), "· earlier bytes dropped:", trace["serialMeta"]["dropped"])
+    for row in rows[-2:]:
+        a, b = row["ticks"]
+        label = repr(row["text"]) if row["points"] is not None else "non-UTF-8"
+        print(f'  #{row["first"]}–{row["last"]} · {label} + {row["ending"]} · {row["raw"].hex(" ")}')
+        print(f'  {len(row["raw"])} bytes · {row["calls"]} calls · ticks {a} → {b} · Δ {b-a}')
+    if len(rows) >= 2:
+        print("Same bytes including endings?", rows[-2]["raw"] == rows[-1]["raw"])`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -1614,6 +1705,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.board === 'c3' && l.key === 'pwm'
           ? `\n\n**Check your data:** On the starter choose **Step 8 ms → Export trace JSON**. Save as \`lab31-half.json\`. Try **Fast pulses** and save \`lab31-fast.json\`. Restore the example, disconnect W2, step again and save \`lab31-open.json\`. The cell integrates the last complete IO4 cycle from the raw events. Which two experiments have the same duty and different currents? Try code 254 at 2000 Hz. Why does the model round the width by half a tick? [Compare 26 simulated and ngspice readings](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/c3-ledc.csv).`
+          : '') +
+        (l.key === 'print'
+          ? `\n\n**Check your data:** After **Step 1 ms**, choose **Export trace JSON** and save it as \`lab32-split.json\`. Try **Code → Examples → Line endings** and **Text vs byte**, step once each and save \`lab32-endings.json\` and \`lab32-raw.json\`. The cell compares the last two complete lines. It also checks every retained starter byte and teaching tick against a prediction based on the call sequence. Why is Δ zero for one full line? [Compare bytes with compiled Arduino-ESP32](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/c3-print.json).`
           : '') +
         (l.sweep
           ? l.board === 'c3'

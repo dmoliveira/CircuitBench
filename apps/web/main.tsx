@@ -456,6 +456,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     advanced = level === 'Advanced',
     stale = draft !== program.source
   const [epoch, Epoch] = useState(0)
+  const [printedLine, choosePrintedLine] = useState<number>()
   const [services, Services] = useState({ uno: false, c3: false })
   const modeLabel = codeMode(c.board, services.uno)
   const teachingHash = useDigest(profile.teaching ? program.image : undefined)
@@ -471,8 +472,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [trial, setTrial] = useState<LampTrial>()
   const [initialScan, focusScan] = useState<number>()
   const [adcIndex, chooseAdc] = useState<number>()
+  // On short screens the tray initially leaves room for the bench and Code.
+  // Reveal the output once a serial-only lesson starts, including on replay.
+  const serialLesson = tab === 1 && onLesson && !!lesson.serial && !c.parts.length && f.cycle > 0
   useEffect(() => {
-    const tutorial = tab === 10 || tab === 11
+    const tutorial = tab === 10 || tab === 11 || serialLesson
     if (!trial && !focus && !tutorial && !hiddenMetal) return
     const short = matchMedia('(max-height:600px)')
     const rotate = () => {
@@ -481,7 +485,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     if (tutorial || hiddenMetal) rotate()
     short.addEventListener('change', rotate)
     return () => short.removeEventListener('change', rotate)
-  }, [trial, focus, tab, hiddenMetal])
+  }, [trial, focus, tab, hiddenMetal, serialLesson])
   const origin = useRef<Circuit | undefined>(undefined)
   const { press, clear: clearHolds } = useMomentary(set)
   useLayoutEffect(() => {
@@ -557,6 +561,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     setTrial(undefined)
     focusScan(undefined)
     chooseAdc(undefined)
+    choosePrintedLine(undefined)
     setDivider(undefined)
     setFilterBefore(undefined)
     setLatencyBefore(undefined)
@@ -1198,6 +1203,11 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const bridging = onLesson && key === 'bridge'
   const filtering = onLesson && key === 'filter'
   const dimming = onLesson && profile.teaching && key === 'pwm'
+  const printing = onLesson && profile.teaching && key === 'print'
+  function inspectByte(index: number) {
+    scopeRef.current?.inspectByte(index)
+    if (narrow()) Right(false)
+  }
   function openLessonGuide() {
     Side(false)
     Inspect(false)
@@ -1691,6 +1701,20 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          printing={
+            printing
+              ? {
+                  ...readingTools,
+                  active: printedLine,
+                  choose: choosePrintedLine,
+                  step: () => {
+                    Tab(1)
+                    run({ until: f.cycle + 16000 })
+                  },
+                  inspect: inspectByte,
+                }
+              : undefined
+          }
           ledc={
             dimming
               ? {
@@ -1714,10 +1738,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
                   standard: imageHash === buttonLampHash,
                   before: latencyBefore ?? {},
                   restart: testPattern,
-                  inspect: (index) => {
-                    scopeRef.current?.inspectByte(index)
-                    if (narrow()) Right(false)
-                  },
+                  inspect: inspectByte,
                   mark: ({ rise, write }) => {
                     if (!scopeRef.current?.markInterval(rise, write))
                       return Message('Outside the scope window. Restart the timing trial.')
@@ -1853,7 +1874,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        scopeRef={charging || filtering || dimming || latency ? scopeRef : undefined}
+        scopeRef={charging || filtering || dimming || latency || printing ? scopeRef : undefined}
         firstGuide={firstGuide}
         quickBuild={
           compactPlan && (
@@ -1896,7 +1917,23 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         {...{ c, f, t, tab, advanced, big, select, armed, issue, chooseIssue, trial, setTrial }}
         starting={starting}
         openDial={onLesson && lesson.adc && profile.teaching ? openLessonGuide : undefined}
-        openPwm={dimming && (!right || inspect) && view === 'Bench' ? openLessonGuide : undefined}
+        quickGuide={
+          (dimming || printing) && (!right || inspect) && view === 'Bench' ? (
+            <button
+              className="quickGuide"
+              aria-label={printing ? 'Byte guide' : 'PWM controls'}
+              onClick={openLessonGuide}
+            >
+              {printing ? (
+                'Byte guide'
+              ) : (
+                <>
+                  PWM<span>controls</span>
+                </>
+              )}
+            </button>
+          ) : undefined
+        }
         adcIndex={adcIndex}
         chooseAdc={chooseAdc}
         stale={stale}
@@ -2081,6 +2118,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             pending={starting || updating}
             driver={driver}
             bridge={bridging}
+            printing={printing}
             filter={filtering && imageHash === dialHash ? { before: filterBefore } : undefined}
             latency={latency && imageHash === buttonLampHash ? (latencyBefore ?? {}) : undefined}
             charging={charging && imageHash === readA0Hash}
@@ -2351,9 +2389,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             <details>
               <summary>C3 teaching interpreter · model limits</summary>
               <p>
-                Try the IO5 button and IO4 lamp in Lab 16, the 12-bit IO0 dial in Lab 30 or the IO4 LEDC
-                dimmer in Lab 31. Use Projects and examples to find each starter. Timing follows teaching
-                events.
+                Try the IO5 button and IO4 lamp in Lab 16, the 12-bit IO0 dial in Lab 30, the IO4 LEDC
+                dimmer in Lab 31 or UTF-8 serial output in Lab 32. Use Projects and examples to find each
+                starter. Timing follows teaching events.
               </p>
               <p>
                 JTAG is assumed inactive. No native GPIO, radios, boot straps or addressable RGB control.

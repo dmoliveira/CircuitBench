@@ -9,12 +9,12 @@ test('the starter list follows the notebook, distinguishes both 04 faults and re
 }) => {
   await p.goto('./?lab=1#notebook')
   const pages = p.getByRole('navigation', { name: 'Lab lessons' }).getByRole('button')
-  await expect(pages).toHaveCount(31)
+  await expect(pages).toHaveCount(32)
   const titles = await pages.allInnerTexts()
   await button(p, 'Back to lab').click()
   await projects(p)
   const grid = results(p).locator('.exampleGrid button')
-  await expect(grid).toHaveCount(32)
+  await expect(grid).toHaveCount(33)
   const compact = (s: string) => s.replace(/\s+/g, '')
   const starters = (await grid.allInnerTexts()).map(compact)
   for (const [i, title] of titles.entries())
@@ -26,6 +26,7 @@ test('the starter list follows the notebook, distinguishes both 04 faults and re
     ['uno analogue dial', '07 Analogue input Analogue dial'],
     ['GPIO0', '30 C3 ADC saturation ESP32-C3 · Teaching'],
     ['ledcWrite', '31 C3 LEDC dimmer ESP32-C3 · Teaching'],
+    ['utf8 crlf', '32 C3 serial bytes ESP32-C3 · Teaching'],
     ['serial echo', '13 Echo a packet Serial echo'],
     ['I2C', '25 I²C thermometer'],
     ['lab 04 rev', '04 Find the fault Reversed LED'],

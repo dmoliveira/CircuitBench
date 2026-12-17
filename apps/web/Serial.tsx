@@ -18,6 +18,7 @@ const views = ['Text', 'Hex', 'Timing'] as const
 export type Monitor = {
   view: (typeof views)[number]
   selected?: number
+  focusByte?: boolean
   line: string
   ending: string
 }
@@ -165,7 +166,12 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
       {frame && <UartFrame packet={frame} />}
       {!uno && view === 'Timing' && serial[index] && <PrintByte f={f} index={index} />}
       {view === 'Timing' && count ? (
-        <ByteTable f={f} selected={selected} select={(selected) => change({ ...state, selected })} />
+        <ByteTable
+          f={f}
+          selected={selected}
+          focus={state.focusByte}
+          select={(selected) => change({ ...state, selected, focusByte: false })}
+        />
       ) : (
         <pre
           ref={pre}
@@ -181,7 +187,10 @@ function Terminal({ f, idleHint, uno, state, change, send, mark, expanded }: Pro
           ) : view === 'Hex' ? (
             serial.map((b) => hexByte(b.byte)).join(' ')
           ) : (
-            <Output f={f} inspect={(selected) => change({ ...state, view: 'Timing', selected })} />
+            <Output
+              f={f}
+              inspect={(selected) => change({ ...state, view: 'Timing', selected, focusByte: true })}
+            />
           )}
         </pre>
       )}
@@ -344,10 +353,12 @@ const rowHeight = 24
 function ByteTable({
   f,
   selected,
+  focus,
   select,
 }: {
   f: Frame
   selected?: number
+  focus?: boolean
   select: (n?: number) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -374,6 +385,14 @@ function ByteTable({
   useLayoutEffect(() => {
     if (!expired) reveal(active)
   }, [active, first, expired, height])
+  // Entering Timing from a line or the guide should immediately support
+  // the arrow keys, even if the guide just closed or this panel loaded late.
+  useLayoutEffect(() => {
+    if (focus) {
+      box.current?.focus({ preventScroll: true })
+      select(selected)
+    }
+  }, [focus, select, selected])
   return (
     <div className="byteTable">
       <div className="byteRow byteHead">

@@ -1,4 +1,4 @@
-import { dialSource, ledcSource, pwmSource } from '.'
+import { dialSource, ledcSource, printSource, pwmSource } from '.'
 
 // These are actual interpreter inputs, also executed by the teaching tests.
 // Each example keeps its own lesson's wiring and changes only the program.
@@ -66,6 +66,52 @@ void loop() {
 // Match only an unmodified example. A comment or the project title alone
 // cannot tell us what the loaded program does.
 export const teachingExample = (source: string) => sketches.find((s) => s.source === source)
+
+export const printSketches = [
+  {
+    name: 'Split message',
+    question: 'Can three calls and one call print exactly the same bytes?',
+    tryIt:
+      'Step 1 ms. Open the byte guide and compare both lines. Inspect a byte of the bulb in Timing.',
+    explain:
+      'Each line has six message bytes and two ending bytes. The first uses three teaching events; the second uses one. These ticks measure call order, not UART transmission.',
+    source: printSource,
+  },
+  {
+    name: 'Line endings',
+    question: 'Which line has one extra byte?',
+    tryIt: 'Step 1 ms. Compare the last two bytes on each line. Find decimal 10 and 13 in Timing.',
+    explain:
+      '灯 uses three UTF-8 bytes. The raw write adds LF. The second line uses println, which adds CR then LF.',
+    source: `void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  Serial.print("灯");
+  Serial.write(10);
+  Serial.println("灯");
+  delay(10);
+}`,
+  },
+  {
+    name: 'Text vs byte',
+    question: 'Why does 65 appear as the letter A?',
+    tryIt: 'Step 1 ms. Compare the two payloads in Hex. Try 97 in both calls.',
+    explain:
+      'println converts the number to two decimal digits: 0x36 and 0x35. write sends a single byte, 0x41, the ASCII code for A. Both lines end in CRLF.',
+    source: `void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  Serial.println(65);
+  Serial.write(65);
+  Serial.println();
+  delay(10);
+}`,
+  },
+]
 
 export const dialSketches = [
   {

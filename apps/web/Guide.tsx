@@ -40,6 +40,7 @@ import type { DriverTools } from './DriverGuide'
 import type { BridgeTools } from './BridgeGuide'
 import type { FilterTools } from './FilterGuide'
 import type { LedcTools } from './LedcGuide'
+import type { PrintTools } from './PrintGuide'
 import type { LatencyTools } from './LatencyGuide'
 import { SwitchPad, latched, type Contact } from './Switches'
 import { branches, current, driverLabel, levelLabel, mix, voltage } from './branches'
@@ -60,6 +61,7 @@ const DriverGuide = panel('GPIO voltage drops', () => import('./DriverGuide'))
 const BridgeGuide = panel('bridge balance', () => import('./BridgeGuide'))
 const FilterGuide = panel('PWM filter', () => import('./FilterGuide'))
 const LedcGuide = panel('IO4 PWM', () => import('./LedcGuide'))
+const PrintGuide = panel('serial bytes', () => import('./PrintGuide'))
 const LatencyGuide = panel('serial delay', () => import('./LatencyGuide'))
 export type Sweep = { initial: number; before?: Timeline }
 type Props = {
@@ -104,6 +106,7 @@ type Props = {
   bridge?: BridgeTools
   filter?: FilterTools
   ledc?: LedcTools
+  printing?: PrintTools
   latency?: LatencyTools
   continuity?: ContinuityTools
   investigate: (key: string) => void
@@ -210,6 +213,7 @@ export default function Guide(props: Props) {
               props.bridge ||
               props.latency ||
               props.ledc ||
+              props.printing ||
               props.filter ? null : (
               <div className="doodle">
                 <PartArt
@@ -271,6 +275,7 @@ export default function Guide(props: Props) {
           {props.bridge && <BridgeGuide {...props.bridge} c={c} t={props.t} f={f} edit={props.edit} />}
           {props.filter && <FilterGuide {...props.filter} c={c} t={props.t} f={f} set={props.set} />}
           {props.ledc && <LedcGuide {...props.ledc} c={c} f={f} />}
+          {props.printing && <PrintGuide {...props.printing} f={f} />}
           {props.latency && <LatencyGuide {...props.latency} c={c} t={props.t} f={f} />}
           {control && props.sampling && (
             <SampleGuide

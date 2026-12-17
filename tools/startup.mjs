@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { unzipSync } from 'fflate'
 import { lessons } from '../packages/lessons/index.ts'
-import { dialSource, lessonSource, pwmSource } from '../packages/board-c3/index.ts'
+import { teachingStarters } from '../packages/board-c3/index.ts'
 
 const flat = process.argv.includes('--2d')
 const site = process.argv.slice(2).find((arg) => arg !== '--2d') ?? 'http://127.0.0.1:4197/'
@@ -92,8 +92,8 @@ try {
     assert.equal(lock.image, board === 'c3' ? trace.sourceSha256 : trace.hash)
     assert.equal(lock.source, sha(archive['Sketch.ino']))
     if (board === 'c3') {
-      const source =
-        project.key === 'pot' ? dialSource : project.key === 'pwm' ? pwmSource : lessonSource
+      const source = teachingStarters[project.key]
+      assert.ok(source)
       assert.equal(trace.engine, 'C3 teaching')
       assert.equal(trace.hash, 'interpreted')
       assert.equal(trace.target, 'esp32-c3-devkitm-1')
@@ -102,6 +102,7 @@ try {
       assert.equal(lock.execution.engineVersion, trace.engineVersion)
       assert.equal(lock.execution.timeBase, trace.timeBase)
       assert.equal(lock.execution.ledc, trace.ledc?.model)
+      assert.equal(lock.execution.print, trace.serialMeta.model)
       assert.equal(trace.sourceSha256, sha(source))
       assert.equal(sha(archive['Sketch.ino']), sha(source))
       assert.equal(sha(archive['teaching.txt']), sha(source))

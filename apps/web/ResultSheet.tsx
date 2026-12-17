@@ -98,7 +98,7 @@ export default function ResultSheet(props: Props) {
   const blocked = unavailable(props, revision)
   const options = !blocked && readings.length < 2 && !preview ? measurements(props) : []
   const selected = options.find((item) => item.source === source) ?? options[0]
-  const sameWiring = props.filter || props.latency
+  const sameWiring = props.filter || props.latency || props.printing
   const pair =
     !blocked && !readings.length && (sameWiring || otherRevision.length === 64) && pairedReadings(props)
   const ready = !!(prediction.trim() && readings.length && explanation.trim())

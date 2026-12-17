@@ -6,6 +6,7 @@ import { dividerPair, dividerReading, type DividerState } from '../../packages/l
 import { chargePath, chargePoint } from '../../packages/lessons/charging'
 import { filterExperiment, filterPath } from '../../packages/lessons/filter'
 import { ledcExperiment } from '../../packages/lessons/ledc'
+import { compareLines, printLines, printResult } from '../../packages/lessons/print'
 import {
   latencyPath,
   latencyReading,
@@ -43,6 +44,7 @@ export type Bench = {
   bridge?: boolean
   filter?: { before?: Frame }
   latency?: LatencyHistory
+  printing?: boolean
 }
 
 type Reading = { source: string; value: string; detail: string; tick: number }
@@ -82,7 +84,29 @@ function pressReading(c: Circuit, press: LampReference['light'], earlier: boolea
 
 // Pair only measured states on the lesson paths. Examples and calculated
 // predictions are never data sources for a result sheet.
-export function pairedReadings({ c, t, f, press, reference, earlier, divider, filter, latency }: Bench) {
+export function pairedReadings({
+  c,
+  t,
+  f,
+  press,
+  reference,
+  earlier,
+  divider,
+  filter,
+  latency,
+  printing,
+}: Bench) {
+  if (printing) {
+    const rows = printLines(f)
+    const title = compareLines(rows)
+    if (!title) return
+    return {
+      action: 'Capture both lines',
+      title,
+      detail: rows.map((r) => printResult(r).value).join(' → '),
+      items: rows.map((r) => ({ reading: printResult(r), circuit: c })),
+    }
+  }
   if (latency && latencyPath(c, t)) {
     const { reading } = latencyReading(f)
     if (!reading?.ms) return
@@ -154,8 +178,21 @@ export function measurements({
   bridge,
   filter,
   latency,
+  printing,
 }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string; circuit?: Circuit }[] = []
+  if (printing) {
+    const rows = printLines(f)
+    for (const row of rows) {
+      const reading = printResult(row)
+      options.push({ source: reading.source, reading })
+    }
+    if (!rows.length)
+      options.push({
+        source: 'Serial bytes',
+        reason: 'Step or pause after a full Print-1 line ending in LF.',
+      })
+  }
   if (f.ledc) {
     const { reading, reason } = ledcExperiment(c, f)
     if (reading) {

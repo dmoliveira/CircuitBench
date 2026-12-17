@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="484" viewBox="0 0 900 484" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 32 · Eight bytes in three calls or one</title>
+  <desc id="desc">Both UTF-8 lines contain c3 a9 for é, f0 9f 92 a1 for a light bulb, and 0d 0a for CRLF. Three calls emit the first line at ticks 160, 3360 and 9760. One call emits the second line at tick 12960.</desc>
+  <defs>
+    <g id="bytes">
+      <rect width="172" height="58" rx="9" fill="#203e50" stroke="#588fb2"/>
+      <rect x="184" width="356" height="58" rx="9" fill="#1c403b" stroke="#428779"/>
+      <rect x="552" width="172" height="58" rx="9" fill="#453721" stroke="#a48455"/>
+      <path d="M86 10v38M270 10v38M362 10v38M454 10v38M638 10v38" stroke="#b7dfde" opacity=".32" stroke-dasharray="3 4"/>
+      <g font-family="monospace" font-weight="bold" font-size="24" text-anchor="middle">
+        <text x="43" y="37" fill="#91d3ff">c3</text>
+        <text x="129" y="37" fill="#91d3ff">a9</text>
+        <text x="227" y="37" fill="#89ebc8">f0</text>
+        <text x="316" y="37" fill="#89ebc8">9f</text>
+        <text x="408" y="37" fill="#89ebc8">92</text>
+        <text x="497" y="37" fill="#89ebc8">a1</text>
+        <text x="595" y="37" fill="#ffcc87">0d</text>
+        <text x="681" y="37" fill="#ffcc87">0a</text>
+      </g>
+    </g>
+  </defs>
+  <rect width="900" height="484" rx="16" fill="#182326"/>
+  <g font-family="system-ui,sans-serif" fill="#eef6f5" font-size="18">
+    <text x="28" y="44" font-size="27" font-weight="bold"><tspan fill="#ffca7d">Lab 32</tspan> · Eight bytes in three calls or one</text>
+    <text x="29" y="78" fill="#c7d8da">ESP32-C3 · UTF-8 serial output after one 1 ms step</text>
+    <path d="M28 100H872M28 271H872M28 414H872" stroke="#45575b"/>
+    <g transform="translate(148 0)" text-anchor="middle">
+      <text x="86" y="136" fill="#91d3ff">é · U+00E9</text>
+      <g transform="translate(260 112)" fill="none" stroke="#89ebc8" stroke-linecap="round" stroke-width="2.5">
+        <path d="M5 18C5 15 1 14 1 9a9 9 0 0 1 18 0c0 5-4 6-4 9zM6 22h8M8 26h4M10 18v-6l-3-3m3 3 3-3"/>
+      </g>
+      <text x="382" y="135" fill="#89ebc8">Bulb · U+1F4A1</text>
+      <text x="595" y="136" fill="#ffcc87">CR</text>
+      <text x="681" y="136" fill="#ffcc87">LF</text>
+      <use href="#bytes" y="151"/>
+      <path d="M2 216v7h168v-7M186 216v7h352v-7M554 216v7h168v-7M2 352v7h720v-7" fill="none" stroke="#91abae" stroke-width="2"/>
+      <text x="86" y="249">tick 160</text>
+      <text x="362" y="249">tick 3360</text>
+      <text x="638" y="249">tick 9760</text>
+      <use href="#bytes" y="287"/>
+      <text x="362" y="388">tick 12960 · all eight bytes together</text>
+    </g>
+    <g font-weight="bold">
+      <text x="29" y="176">3 calls</text>
+      <text x="29" y="313">1 call</text>
+    </g>
+    <g fill="#c7d8da" font-size="16">
+      <text x="29" y="202">#1–8</text>
+      <text x="29" y="339">#9–16</text>
+    </g>
+    <text x="28" y="454" fill="#c7d8da"><tspan fill="#ffca7d" font-weight="bold">First to last byte:</tspan> 9600 vs 0 teaching ticks. Columns show byte order, not elapsed time.</text>
+  </g>
+</svg>

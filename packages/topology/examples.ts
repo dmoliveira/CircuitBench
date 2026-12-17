@@ -16,6 +16,7 @@ export const examples = {
   debounce: 'Debounced button',
   blink: 'Blink',
   serial: 'Serial echo',
+  print: 'Serial bytes',
   mixer: 'RGB colour mixer',
   switches: 'Switch divider',
   driver: 'Measure a GPIO driver',
@@ -58,6 +59,7 @@ export function displayCommon(anode: boolean): Wire {
 export function example(key: Example, board: Board = 'uno'): Circuit {
   // Only build supported fresh starters. Never reinterpret saved Uno wiring.
   if (board === 'c3') {
+    if (key === 'print') return { board, parts: [], wires: [] }
     if (key === 'pot') {
       return {
         board,
@@ -106,6 +108,7 @@ export function example(key: Example, board: Board = 'uno'): Circuit {
     }
     return c
   }
+  if (key === 'print') throw Error('Use the C3 board for teaching prints')
   if (key === 'sample') return example('rc')
   const c = structuredClone(buttonCircuit)
   const w = (a: string, b: string, colour: string, bends?: number[][]) =>

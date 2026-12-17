@@ -106,7 +106,7 @@ type Props = {
   show: (i: number) => void
   adcIndex?: number
   openDial?: () => void
-  openPwm?: () => void
+  quickGuide?: ReactNode
   chooseAdc: (index?: number) => void
   hash: string
   multimeter: MeterProps
@@ -149,7 +149,7 @@ export function Instruments({
   show,
   adcIndex,
   openDial,
-  openPwm,
+  quickGuide,
   chooseAdc,
   hash,
   multimeter,
@@ -263,7 +263,7 @@ export function Instruments({
   }
   useImperativeHandle(scopeRef, () => ({
     inspectByte(index) {
-      Monitor((m) => ({ ...m, view: 'Timing', selected: f.serialDropped + index }))
+      Monitor((m) => ({ ...m, view: 'Timing', selected: f.serialDropped + index, focusByte: true }))
       show(1)
     },
     markInterval(start, end) {
@@ -534,11 +534,7 @@ export function Instruments({
     <section className="tray">
       <div className="trayNav">
         {quickHold && <div className="lampBar">{quickHold}</div>}
-        {openPwm && (
-          <button className="quickPwm" aria-label="PWM controls" onClick={openPwm}>
-            PWM<span>controls</span>
-          </button>
-        )}
+        {quickGuide}
         <div className="trayTabs" ref={tabStrip}>
           {quickBuild && (
             <button

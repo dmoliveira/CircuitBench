@@ -54,8 +54,8 @@ function Instructions({ board, compiler }: Pick<Props, 'board' | 'compiler'>) {
             Without <code>begin</code>, backslashes are literal.
           </li>
           <li>
-            Put <code>Serial.begin(115200);</code> once in setup before printing to enable UTF-8 escapes
-            (<code>{String.raw`\n \r \t \" \\`}</code>), decimal integers and raw bytes.{' '}
+            Lab 32: put <code>Serial.begin(115200);</code> once in setup before printing to enable
+            escapes (<code>{String.raw`\n \r \t \" \\`}</code>), decimal integers and raw bytes.{' '}
             <code>Serial.print(65)</code> sends the digits 6 and 5, <code>Serial.write(65)</code> sends A
             and <code>Serial.println()</code> adds CRLF. Output only. Each call shares a teaching tick,
             with no UART timing.
@@ -249,7 +249,7 @@ export default function Code({
           <div className="sourceIssue" role="alert">
             <button onClick={() => highlight(issue)}>Line {issue.line}</button> {issue.reason}
             <div>
-              Use pinMode, digitalWrite, analogRead(0), LEDC, delay or Serial.println. Your draft is
+              Use pinMode, digitalWrite, analogRead(0), LEDC, delay or Serial output. Your draft is
               intact.
             </div>
           </div>

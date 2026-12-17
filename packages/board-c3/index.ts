@@ -51,6 +51,26 @@ export const dutyPresets = [0, 64, 128, 192, 254, 255].map((code) => ({
   source: ledcSource(code),
 }))
 
+export const printSource = `// ESP32-C3 teaching events · compare two lines
+void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  Serial.print("é");
+  Serial.print("💡");
+  Serial.println();
+  Serial.println("é💡");
+  delay(10);
+}`
+
+export const teachingStarters: Record<string, string> = {
+  button: lessonSource,
+  pot: dialSource,
+  pwm: pwmSource,
+  print: printSource,
+}
+
 export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
 export const teachingPinRange = '0–10, 18 or 19'
 

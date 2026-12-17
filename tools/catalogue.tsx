@@ -50,7 +50,8 @@ export function catalogue(html: string) {
       ...kinds.flatMap((kind) => [kind, partTerms[kind]]),
       ...circuit.parts.map((p) => p.id),
       boardLabel(circuit.board),
-      lesson.serial && 'UART serial',
+      lesson.serial &&
+        (lesson.board === 'c3' ? 'UTF-8 Unicode println write hex LF CRLF line endings' : 'UART serial'),
       lesson.scope && 'oscilloscope',
       lesson.meter && 'multimeter',
       lesson.interrupts && 'aliasing',
@@ -94,7 +95,11 @@ export function catalogue(html: string) {
         {lesson.predict && <p>{lesson.predict}</p>}
         <p>{lesson.test}</p>
         <p className="kit">
-          {kit.length ? kit.join(' · ') : lesson.serial ? 'Uno R3 · Serial monitor' : 'Blank breadboard'}
+          {kit.length
+            ? kit.join(' · ')
+            : lesson.serial
+              ? `${boardLabel(circuit.board)} · Serial monitor`
+              : 'Blank breadboard'}
         </p>
         <details>
           <summary>Explain the reading</summary>
