@@ -45,6 +45,16 @@ test('playback can reach 2×, freezes on pause, and releases its clock after eve
     expect(frame.poweredOff).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
 
+    // Once the UI has saved the last frame, neither a stray input nor a
+    // queued playback control can wake the discarded board.
+    const final = frame
+    send({ type: 'release' })
+    send({ type: 'set', id: 'RV1', value: 25 })
+    send({ type: 'play' })
+    vi.advanceTimersByTime(100)
+    expect(frame).toBe(final)
+    expect(vi.getTimerCount()).toBe(0)
+
     send({ type: 'load', c: example('pot', 'c3'), firmware: dialSource, runId: 3 })
     const events = [25, 75].map((value) => ({ id: 'RV1', value, cycle: 16000 }))
     send({ type: 'replay', events, end: 200000 })
@@ -63,6 +73,9 @@ test('playback can reach 2×, freezes on pause, and releases its clock after eve
     vi.advanceTimersByTime(80)
     send({ type: 'pause' })
     expect(frame.cycle).toBe(200000 + 24 * 16000)
+    expect(vi.getTimerCount()).toBe(0)
+    send({ type: 'play' })
+    send({ type: 'release' })
     expect(vi.getTimerCount()).toBe(0)
   } finally {
     vi.restoreAllMocks()

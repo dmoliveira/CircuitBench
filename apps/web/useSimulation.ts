@@ -103,11 +103,14 @@ export function useSimulation(frame: (update: WorkerFrame) => void, unavailable:
     previous.current = undefined
     setUpdating(false)
     if (deadline.current !== undefined) {
-      // A pause sent to a downloading worker would run *after* queued work.
+      // A release sent to a downloading worker would run *after* queued work.
       dispose()
       setStarting(false)
-    } else if (started.current) post({ type: 'pause' })
-    post({ type: 'trigger' })
+    } else {
+      // Reset has already received the final controls, or this project is
+      // being replaced. Keep the module warm but drop the CPU and trace.
+      post({ type: 'release' })
+    }
     started.current = false
   }
   return { started, starting, updating, post, boot, rewire, stop }
