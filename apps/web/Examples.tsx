@@ -26,6 +26,8 @@ const choices = lessons.flatMap((lesson, i) =>
           board === 'c3' && lesson.adc ? 'GPIO0 IO0 ADC1 analogRead 12-bit' : '',
           board === 'c3' && key === 'pwm' ? 'GPIO4 IO4 ledcAttach ledcWrite duty cycle' : '',
           key === 'print' ? 'UTF-8 Unicode println write hex LF CRLF line endings' : '',
+          key === 'shift' ? 'CB8 MOSI MISO SCK CS MSB LSB CPOL CPHA' : '',
+          board === 'c3' && lesson.spi ? 'IO4 IO5 IO6 IO7 SPISettings transfer' : '',
         ].join(' '),
         true,
       ),

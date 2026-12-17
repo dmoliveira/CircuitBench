@@ -45,6 +45,7 @@ import {
   type Window,
 } from '../../packages/instruments'
 import { lineNote, serialNote } from '../../packages/instruments/serial'
+import type { SpiConfig } from '../../packages/instruments/spi'
 import { scopePairs, type ScopePairs, type ScopeSetup } from '../../packages/instruments/setup'
 import { adcMarker, adcNote, conversion } from '../../packages/instruments/adc'
 import { groupFindings, missingAck } from '../../packages/instruments/diagnostics'
@@ -90,6 +91,8 @@ export type ScopeHandle = {
   markVoltage: (pin: string, tick: number) => boolean
   markInterval: (start: number, end: number) => boolean
   inspectByte: (index: number) => void
+  inspectSpi: (config?: SpiConfig, start?: number) => void
+  serialHex: () => void
 }
 type Marks = number[] | { cycle: number; changeTick: number; offsets: number[] }
 type Props = {
@@ -262,6 +265,15 @@ export function Instruments({
     if (!offsets.length) setDetail(undefined)
   }
   useImperativeHandle(scopeRef, () => ({
+    inspectSpi(config, start) {
+      if (config) spi.configure(config)
+      spi.choose(start == null ? undefined : { start, byte: 0, bit: 0 })
+      show(6)
+    },
+    serialHex() {
+      Monitor((m) => ({ ...m, view: 'Hex', focusByte: false }))
+      show(1)
+    },
     inspectByte(index) {
       Monitor((m) => ({ ...m, view: 'Timing', selected: f.serialDropped + index, focusByte: true }))
       show(1)

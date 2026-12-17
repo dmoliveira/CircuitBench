@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-labelledby="title desc">
+  <title id="title">Lab 33 · One SPI reply, two bit orders</title>
+  <desc id="desc">ESP32-C3 mode 0, first byte after reset. The eight rising edges at ticks 1040 through 2160 sample 1 0 0 1 0 1 1 0 on IO5. Assign weights 128 down to 1 for hex 96, or 1 up to 128 for hex 69.</desc>
+  <defs>
+    <g id="sample">
+      <path d="M0 132V284" stroke="#bacdcf" opacity=".6" stroke-dasharray="3 5"/>
+      <path d="M-5 162 0 154 5 162" fill="none" stroke="#ffca7d" stroke-width="3"/>
+    </g>
+    <g id="on">
+      <rect x="-34" y="283" width="68" height="133" rx="9" fill="#1d403b" stroke="#428779"/>
+      <circle cy="218" r="6" fill="#8af1c8" stroke="#182326" stroke-width="2"/>
+      <text y="313" fill="#8af1c8" font-weight="bold">1</text>
+    </g>
+    <g id="off">
+      <rect x="-34" y="283" width="68" height="133" rx="9" fill="#243136"/>
+      <circle cy="256" r="5" fill="#182326" stroke="#eaa8c8" stroke-width="2"/>
+      <text y="313" fill="#e2edf0">0</text>
+    </g>
+  </defs>
+  <rect width="900" height="520" rx="16" fill="#182326"/>
+  <g font-family="system-ui,sans-serif" fill="#eef6f5" font-size="18">
+    <text x="28" y="43" font-size="27" font-weight="bold"><tspan fill="#ffca7d">Lab 33</tspan> · One SPI reply, two bit orders</text>
+    <text x="29" y="76" fill="#c7d8da">ESP32-C3 · mode 0 · 100 kHz · first byte from the CB8 while IO7 is low</text>
+    <g stroke="#45575b"><path d="M28 92H872M28 433H872"/></g>
+    <text x="28" y="122" fill="#b3c7ca" font-size="16">Teaching tick</text>
+    <text x="28" y="168" fill="#ffca7d">IO4 · SCK</text>
+    <text x="28" y="243" fill="#f3a6c8">IO5 · MISO</text>
+    <g fill="none" stroke-width="3" stroke-linejoin="round">
+      <path stroke="#ffca7d" d="M148 180H204V144H244V180H284V144H324V180H364V144H404V180H444V144H484V180H524V144H564V180H604V144H644V180H684V144H724V180H764V144H804V180H846"/>
+      <path stroke="#f3a6c8" d="M148 218H244V256H404V218H484V256H564V218H724V256H804V218H846"/>
+    </g>
+    <text x="28" y="313" font-weight="bold">Bit sampled</text>
+    <text x="28" y="356">MSB weights</text>
+    <text x="28" y="398">LSB weights</text>
+    <g text-anchor="middle" font-family="monospace" font-size="21">
+      <g font-size="16" fill="#b3c7ca">
+        <text x="204" y="122">1040</text><text x="284" y="122">1200</text>
+        <text x="364" y="122">1360</text><text x="444" y="122">1520</text>
+        <text x="524" y="122">1680</text><text x="604" y="122">1840</text>
+        <text x="684" y="122">2000</text><text x="764" y="122">2160</text>
+      </g>
+      <use href="#sample" x="204"/><use href="#sample" x="284"/>
+      <use href="#sample" x="364"/><use href="#sample" x="444"/>
+      <use href="#sample" x="524"/><use href="#sample" x="604"/>
+      <use href="#sample" x="684"/><use href="#sample" x="764"/>
+      <use href="#on" x="204"/><use href="#off" x="284"/>
+      <use href="#off" x="364"/><use href="#on" x="444"/>
+      <use href="#off" x="524"/><use href="#on" x="604"/>
+      <use href="#on" x="684"/><use href="#off" x="764"/>
+      <g fill="#8af1c8">
+        <text x="204" y="356">128</text><text x="444" y="356">16</text>
+        <text x="604" y="356">4</text><text x="684" y="356">2</text>
+        <text x="204" y="398">1</text><text x="444" y="398">8</text>
+        <text x="604" y="398">32</text><text x="684" y="398">64</text>
+      </g>
+      <g fill="#a1b4b9">
+        <text x="284" y="356">64</text><text x="364" y="356">32</text>
+        <text x="524" y="356">8</text><text x="764" y="356">1</text>
+        <text x="284" y="398">2</text><text x="364" y="398">4</text>
+        <text x="524" y="398">16</text><text x="764" y="398">128</text>
+      </g>
+      <g fill="#ffca7d" font-weight="bold">
+        <text x="841" y="356">0x96</text><text x="841" y="398">0x69</text>
+      </g>
+    </g>
+    <text x="28" y="464" fill="#8af1c8" font-weight="bold">Add the weights where the bit is 1.</text>
+    <text x="28" y="496">MSB first: 128 + 16 + 4 + 2 = 150</text>
+    <text x="470" y="496">LSB first: 1 + 8 + 32 + 64 = 105</text>
+  </g>
+</svg>

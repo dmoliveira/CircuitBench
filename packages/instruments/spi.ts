@@ -31,6 +31,18 @@ export const spiHex = (value: number | null) =>
   value == null ? '??' : value.toString(16).toUpperCase().padStart(2, '0')
 export const spiEdge = (mode: number) => (mode === 0 || mode === 3 ? 'rising' : 'falling')
 
+// Changing the bit weights does not require decoding the clock again.
+export function spiByte(samples: SpiBit[], pin: 'mosi' | 'miso', lsb: boolean) {
+  if (samples.length !== 8) return null
+  let byte = 0
+  for (const [index, s] of samples.entries()) {
+    const bit = s[pin]
+    if (typeof bit !== 'number') return null
+    byte |= bit << (lsb ? index : 7 - index)
+  }
+  return byte
+}
+
 // Decode only measured levels. Require both select transitions and both
 // clock edges of every bit. Never infer word alignment from a clipped prefix.
 export function decodeSpi(trace: Sample[], config: SpiConfig): SpiCapture {
@@ -115,17 +127,8 @@ export function decodeSpi(trace: Sample[], config: SpiConfig): SpiCapture {
     }
     samples.push({ cycle, mosi: sample(mosi), miso: sample(miso) })
     if (samples.length < 8) continue
-    function value(pin: 'mosi' | 'miso') {
-      let byte = 0
-      for (const [index, s] of samples.entries()) {
-        const bit = s[pin]
-        if (typeof bit !== 'number') return null
-        byte |= bit << (lsb ? index : 7 - index)
-      }
-      return byte
-    }
-    const tx = value('mosi'),
-      rx = value('miso')
+    const tx = spiByte(samples, 'mosi', lsb),
+      rx = spiByte(samples, 'miso', lsb)
     const warning = coincident
       ? 'Data changed on a sample edge. Check CPHA.'
       : tx == null || rx == null

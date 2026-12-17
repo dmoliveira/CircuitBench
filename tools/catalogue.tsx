@@ -75,6 +75,8 @@ export function catalogue(html: string) {
       lesson.board === 'c3' &&
         lesson.key === 'pwm' &&
         'GPIO4 IO4 ledcAttach ledcWrite pulse width modulation duty cycle timer frequency resolution',
+      lesson.spi && 'CB8 MOSI MISO SCK CS MSB LSB CPOL CPHA',
+      lesson.board === 'c3' && lesson.spi && 'IO4 IO5 IO6 IO7 SPISettings transfer',
       lesson.classroom && 'replay',
     ].filter(Boolean)
     return (

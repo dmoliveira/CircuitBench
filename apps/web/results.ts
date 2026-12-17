@@ -7,6 +7,7 @@ import { chargePath, chargePoint } from '../../packages/lessons/charging'
 import { filterExperiment, filterPath } from '../../packages/lessons/filter'
 import { ledcExperiment } from '../../packages/lessons/ledc'
 import { compareLines, printLines, printResult } from '../../packages/lessons/print'
+import { spiComparison } from '../../packages/lessons/spi'
 import {
   latencyPath,
   latencyReading,
@@ -45,6 +46,7 @@ export type Bench = {
   filter?: { before?: Frame }
   latency?: LatencyHistory
   printing?: boolean
+  shifting?: boolean
 }
 
 type Reading = { source: string; value: string; detail: string; tick: number }
@@ -95,7 +97,18 @@ export function pairedReadings({
   filter,
   latency,
   printing,
+  shifting,
 }: Bench) {
+  if (shifting) {
+    const { pair } = spiComparison(c, t, f)
+    if (!pair) return
+    return {
+      action: 'Capture both orders',
+      title: 'SPI · same wire samples, two bit orders',
+      detail: pair.readings.map((r) => r.value).join(' → '),
+      items: pair.readings.map((reading) => ({ reading, circuit: c })),
+    }
+  }
   if (printing) {
     const rows = printLines(f)
     const title = compareLines(rows)
@@ -179,8 +192,15 @@ export function measurements({
   filter,
   latency,
   printing,
+  shifting,
 }: Bench) {
   const options: { source: string; reading?: Reading; reason?: string; circuit?: Circuit }[] = []
+  if (shifting) {
+    const { pair, reason } = spiComparison(c, t, f)
+    if (pair) {
+      for (const reading of pair.readings) options.push({ source: reading.source, reading })
+    } else options.push({ source: 'SPI · bit order', reason })
+  }
   if (printing) {
     const rows = printLines(f)
     for (const row of rows) {

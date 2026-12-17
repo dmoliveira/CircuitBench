@@ -1,4 +1,4 @@
-import { dialSource, ledcSource, printSource, pwmSource } from '.'
+import { dialSource, ledcSource, printSource, pwmSource, spiSource } from '.'
 
 // These are actual interpreter inputs, also executed by the teaching tests.
 // Each example keeps its own lesson's wiring and changes only the program.
@@ -66,6 +66,34 @@ void loop() {
 // Match only an unmodified example. A comment or the project title alone
 // cannot tell us what the loaded program does.
 export const teachingExample = (source: string) => sketches.find((s) => s.source === source)
+
+export const spiSketches = [
+  {
+    name: 'MSB first',
+    question: 'Which wire carries the reply?',
+    tryIt: 'Open both switches. Step 1 ms. Compare MISO at IO5 with Serial hex in the SPI guide.',
+    explain:
+      'With mode 0 the C3 reads IO5 at rising edges of IO4. U1 sends its preload 96 first, then echoes A6 and 3D one byte later. Serial.write sends those three raw bytes.',
+    source: spiSource,
+  },
+  {
+    name: 'LSB first',
+    question: 'Why does only the first reply reverse?',
+    tryIt: 'Keep both switches open. Step 1 ms and choose the sketch order in the SPI guide.',
+    explain:
+      'U1 always shifts its preload out the same way. The C3 now calls the first bit bit 0, giving 69. It reverses subsequent bytes once on the way out and again on the way back.',
+    source: spiSource.replace('MSBFIRST', 'LSBFIRST'),
+  },
+  {
+    name: 'Mode 3',
+    question: 'Can two modes use the same sample edge?',
+    tryIt:
+      'Close DS1.1 and DS1.2, step 1 ms and choose the sketch order. Compare ticks per bit with mode 0.',
+    explain:
+      'Mode 3 idles high and samples on the second edge, also rising. The 200 kHz clock halves the spacing inside each byte. The Serial waits still separate the bytes.',
+    source: spiSource.replace('SPI_MODE0', 'SPI_MODE3').replace('100000', '200000'),
+  },
+]
 
 export const printSketches = [
   {

@@ -473,10 +473,13 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const [initialScan, focusScan] = useState<number>()
   const [adcIndex, chooseAdc] = useState<number>()
   // On short screens the tray initially leaves room for the bench and Code.
-  // Reveal the output once a serial-only lesson starts, including on replay.
-  const serialLesson = tab === 1 && onLesson && !!lesson.serial && !c.parts.length && f.cycle > 0
+  // Reveal the lesson's output when a short-screen run starts, including replay.
+  const outputLesson =
+    onLesson &&
+    f.cycle > 0 &&
+    ((tab === 1 && !!lesson.serial && !c.parts.length) || (tab === 6 && !!lesson.spi))
   useEffect(() => {
-    const tutorial = tab === 10 || tab === 11 || serialLesson
+    const tutorial = tab === 10 || tab === 11 || outputLesson
     if (!trial && !focus && !tutorial && !hiddenMetal) return
     const short = matchMedia('(max-height:600px)')
     const rotate = () => {
@@ -485,7 +488,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
     if (tutorial || hiddenMetal) rotate()
     short.addEventListener('change', rotate)
     return () => short.removeEventListener('change', rotate)
-  }, [trial, focus, tab, hiddenMetal, serialLesson])
+  }, [trial, focus, tab, hiddenMetal, outputLesson])
   const origin = useRef<Circuit | undefined>(undefined)
   const { press, clear: clearHolds } = useMomentary(set)
   useLayoutEffect(() => {
@@ -1204,6 +1207,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
   const filtering = onLesson && key === 'filter'
   const dimming = onLesson && profile.teaching && key === 'pwm'
   const printing = onLesson && profile.teaching && key === 'print'
+  const shifting = onLesson && profile.teaching && key === 'shift'
   function inspectByte(index: number) {
     scopeRef.current?.inspectByte(index)
     if (narrow()) Right(false)
@@ -1701,6 +1705,25 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             if (innerHeight <= 600) Big(true)
           }}
           open={() => P('notebook')}
+          shifting={
+            shifting
+              ? {
+                  ...readingTools,
+                  step: (until) => {
+                    scopeRef.current?.inspectSpi()
+                    run({ until })
+                  },
+                  inspect: (config, start) => {
+                    scopeRef.current?.inspectSpi(config, start)
+                    if (narrow()) Right(false)
+                  },
+                  serial: () => {
+                    scopeRef.current?.serialHex()
+                    if (narrow()) Right(false)
+                  },
+                }
+              : undefined
+          }
           printing={
             printing
               ? {
@@ -1874,7 +1897,9 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
       )}
       <Instruments
         key={`${key}${c.board}${epoch}`}
-        scopeRef={charging || filtering || dimming || latency || printing ? scopeRef : undefined}
+        scopeRef={
+          charging || filtering || dimming || latency || printing || shifting ? scopeRef : undefined
+        }
         firstGuide={firstGuide}
         quickBuild={
           compactPlan && (
@@ -1918,14 +1943,16 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
         starting={starting}
         openDial={onLesson && lesson.adc && profile.teaching ? openLessonGuide : undefined}
         quickGuide={
-          (dimming || printing) && (!right || inspect) && view === 'Bench' ? (
+          (dimming || printing || shifting) && (!right || inspect) && view === 'Bench' ? (
             <button
               className="quickGuide"
-              aria-label={printing ? 'Byte guide' : 'PWM controls'}
+              aria-label={printing ? 'Byte guide' : shifting ? 'SPI guide' : 'PWM controls'}
               onClick={openLessonGuide}
             >
               {printing ? (
                 'Byte guide'
+              ) : shifting ? (
+                'SPI guide'
               ) : (
                 <>
                   PWM<span>controls</span>
@@ -2119,6 +2146,7 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
             driver={driver}
             bridge={bridging}
             printing={printing}
+            shifting={shifting}
             filter={filtering && imageHash === dialHash ? { before: filterBefore } : undefined}
             latency={latency && imageHash === buttonLampHash ? (latencyBefore ?? {}) : undefined}
             charging={charging && imageHash === readA0Hash}
@@ -2390,8 +2418,8 @@ function App({ initial, first, notice }: { initial?: Opened; first: Sketch; noti
               <summary>C3 teaching interpreter · model limits</summary>
               <p>
                 Try the IO5 button and IO4 lamp in Lab 16, the 12-bit IO0 dial in Lab 30, the IO4 LEDC
-                dimmer in Lab 31 or UTF-8 serial output in Lab 32. Use Projects and examples to find each
-                starter. Timing follows teaching events.
+                dimmer in Lab 31, UTF-8 output in Lab 32 or SPI bit order in Lab 33. Use Projects and
+                examples to find each starter. Timing follows teaching events.
               </p>
               <p>
                 JTAG is assumed inactive. No native GPIO, radios, boot straps or addressable RGB control.

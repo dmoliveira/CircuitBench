@@ -1,6 +1,6 @@
 import { copyFileSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { printSource } from '../packages/board-c3'
+import { printSource, spiSource } from '../packages/board-c3'
 import { offlineWorker } from './offline'
 import { lessons } from '../packages/lessons'
 import { displayClass } from '../packages/lessons/classroom'
@@ -1664,6 +1664,121 @@ for path in files:
         print(f'  {len(row["raw"])} bytes · {row["calls"]} calls · ticks {a} → {b} · Δ {b-a}')
     if len(rows) >= 2:
         print("Same bytes including endings?", rows[-2]["raw"] == rows[-1]["raw"])`,
+  String.raw`# Lab 33 · Read one SPI transfer twice, using the simulated wires.
+import json, pathlib, re
+
+def spi_byte(bits, lsb):
+    if len(bits) != 8 or any(type(b) is not int or b not in (0, 1) for b in bits):
+        return "??"
+    n = sum(b << (i if lsb else 7-i) for i, b in enumerate(bits))
+    return f"{n:02X}"
+
+first = [1, 0, 0, 1, 0, 1, 1, 0]
+print("Same eight samples · MSB:", spi_byte(first, False), "· LSB:", spi_byte(first, True))
+
+def read_c3_spi(trace):
+    ctrl = trace["spi"]
+    if (trace["schema"], trace["board"], trace["target"], trace["engine"], trace["engineVersion"],
+        trace["timeBase"], trace["clockHz"], ctrl["model"], ctrl["pins"]) != (
+        1, "c3", "esp32-c3-devkitm-1", "C3 teaching", "2", "ordered teaching events", 16000000,
+        "SPI-1", dict(clock="IO4", miso="IO5", mosi="IO6", select="IO7")):
+        raise ValueError("Choose Export trace JSON on the C3 SPI bench.")
+    mode, lsb, hz = ctrl["mode"], ctrl["lsb"], ctrl["frequencyHz"]
+    if (type(mode) is not int or mode not in range(4) or type(lsb) is not bool
+        or hz not in (50000, 100000, 200000) or not re.fullmatch("[a-f0-9]{64}", trace["sourceSha256"])):
+        raise ValueError("Check the controller settings and sketch identity.")
+    def tick(ps):
+        if not isinstance(ps, str) or not ps.isdecimal() or int(ps) % 62500:
+            raise ValueError("Expected a whole teaching tick.")
+        return int(ps) // 62500
+    end = tick(trace["endPs"])
+    # Use the last value per tick. Never splice a pulse across a wiring edit.
+    levels = {}
+    prev = -1
+    for row in trace["signals"]:
+        t, bits = tick(row["tPs"]), row["bits"]
+        if not prev <= t <= end:
+            raise ValueError("Check the order and stop time of the events.")
+        prev = t
+        if row.get("rewired"):
+            levels.clear()
+        for pin in ("IO4", "IO5", "IO6", "IO7"):
+            b = bits[pin]
+            if not ((type(b) is int and b in (0,1)) or b in ("X", "Z")):
+                raise ValueError("Invalid logic level on " + pin)
+        levels[t] = bits
+    rows = list(levels.items())
+    # A clipped history can begin mid-byte. Require both select transitions.
+    starts = [i for i in range(1,len(rows)) if rows[i-1][1]["IO7"] == 1 and rows[i][1]["IO7"] == 0]
+    if not starts or ctrl.get("active") is not None or rows[-1][1]["IO7"] != 1:
+        raise ValueError("Step until a full selection is visible.")
+    a = starts[-1]
+    z = next((i for i in range(a+1,len(rows)) if rows[i][1]["IO7"] != 0), None)
+    idle = mode >> 1
+    if (z is None or rows[z][1]["IO7"] != 1 or
+        any(rows[i][1]["IO4"] != idle for i in (a-1, a, z-1, z))):
+        raise ValueError("Missing release or unexpected idle clock.")
+    edges = []
+    for i in range(a+1,z):
+        t, bits = rows[i]
+        old = rows[i-1][1]
+        if bits["IO4"] not in (0,1):
+            raise ValueError("Clock is not definite.")
+        if old["IO4"] != bits["IO4"]:
+            edges.append((t, old, bits))
+    if not edges or len(edges) % 16:
+        raise ValueError("Incomplete eight-bit transfer.")
+    # Read both directions at the same edge. A changing bit is ambiguous.
+    samples = edges[(mode & 1)::2]
+    def decode(pin, order):
+        data = [b.get(pin) if b.get(pin) == old.get(pin) else "X" for _,old,b in samples]
+        return [spi_byte(data[i:i+8], order) for i in range(0,len(data),8)]
+    def words(order):
+        return list(zip(decode("IO6", order), decode("IO5", order)))
+    # Exclude the gaps between transfer calls from the clock measurement.
+    deltas = {right[0]-left[0] for i,(left,right) in enumerate(zip(edges,edges[1:])) if i % 16 != 15}
+    if len(deltas) != 1 or 2 * deltas.pop() * hz != trace["clockHz"]:
+        raise ValueError("Measured half periods disagree with the selected clock.")
+    matched = words(lsb)
+    last = ctrl["last"]
+    if (any(type(last[k]) is not int or not 0 <= last[k] <= 255 for k in ("rx","tx","heldMask","changedMask"))
+        or last["endTick"] != edges[-1][0] or last["startTick"] != edges[-16][0]-8000000//hz
+        or any(value != "??" and int(value,16) != last[key] for value,key in zip(matched[-1], ("tx","rx")))):
+        raise ValueError("Check the last controller word against the wire data.")
+    held = [int(b["IO5"] in ("X","Z")) for _,old,b in samples[-8:]]
+    changed = [int(b["IO5"] in (0,1) and old["IO5"] != b["IO5"]) for _,old,b in samples[-8:]]
+    if (last["heldMask"], last["changedMask"]) != (int(spi_byte(held,lsb),16), int(spi_byte(changed,lsb),16)):
+        raise ValueError("The final MISO uncertainty flags do not match the sample edges.")
+    if trace["sourceSha256"] == "${createHash('sha256').update(spiSource).digest('hex')}":
+        # This sketch writes each reply as a raw byte at its last clock edge.
+        printed = [e for e in trace["serial"] if rows[a][0] <= e["cycle"] <= rows[z][0]]
+        if ((mode,lsb,hz,trace["serialMeta"]["model"]) != (0,False,100000,"Print-1")
+            or len(matched) != 3 or len(printed) != 3):
+            raise ValueError("Expected mode 0 MSB, 100 kHz and three raw prints for this starter.")
+        for i, (tx,rx) in enumerate(matched):
+            t, event = edges[16*i+15][0], printed[i]
+            if (tx not in ("??", ["A6","3D","00"][i]) or event["cycle"] != t
+                or type(event["byte"]) is not int or not 0 <= event["byte"] <= 255
+                or (rx != "??" and event["byte"] != int(rx,16)) or (i == 2 and event["byte"] != last["rx"])):
+                raise ValueError("Starter and wire data disagree at tick " + str(t))
+    return dict(select=(rows[a][0], rows[z][0]), ticks=[t for t,_,_ in samples],
+                sketch=matched, reversed=words(not lsb), chip=decode("e18",lsb))
+
+files = sorted(pathlib.Path().glob("lab33-*.json"))
+if not files:
+    print("Optional: add lab33-msb.json, lab33-lsb.json and lab33-open.json beside this notebook.")
+for path in files:
+    try:
+        data = read_c3_spi(json.loads(path.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        print("Skipped", path, "·", error)
+        continue
+    ticks = data["ticks"]
+    print(path, "· CS ticks:", data["select"], "· first eight samples:", ticks[:8])
+    print("Measured inside byte 1:", 16000/(ticks[1]-ticks[0]), "kHz")
+    for name in ["sketch", "reversed"]:
+        print(name, "MOSI/MISO:", *(f"{tx}/{rx}" for tx,rx in data[name]))
+    print("MISO at e18 (starter U1 pin 6):", *data["chip"], "· ?? means uncertain")`,
 ]
 if (computations.length !== lessons.length) throw Error('Each lesson needs a notebook prediction')
 const cells = [
@@ -1708,6 +1823,9 @@ lessons.forEach((l, i) =>
           : '') +
         (l.key === 'print'
           ? `\n\n**Check your data:** After **Step 1 ms**, choose **Export trace JSON** and save it as \`lab32-split.json\`. Try **Code → Examples → Line endings** and **Text vs byte**, step once each and save \`lab32-endings.json\` and \`lab32-raw.json\`. The cell compares the last two complete lines. It also checks every retained starter byte and teaching tick against a prediction based on the call sequence. Why is Δ zero for one full line? [Compare bytes with compiled Arduino-ESP32](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/c3-print.json).`
+          : '') +
+        (l.board === 'c3' && l.key === 'shift'
+          ? `\n\n**Check your data:** Step 1 ms and choose **Export trace JSON**. Save as \`lab33-msb.json\`. Apply **LSB first** and repeat as \`lab33-lsb.json\`. Disconnect W4 and step again for \`lab33-open.json\`. The cell uses the actual clock edges to read both orders and excludes the waits between bytes. Compare IO5 with e18 on the chip. Why might Serial show 00 when the decoder shows ?? [Check the independent sigrok captures](https://github.com/dmoliveira/CircuitBench/blob/main/evidence/c3-spi.jsonl).`
           : '') +
         (l.sweep
           ? l.board === 'c3'

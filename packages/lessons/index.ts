@@ -712,4 +712,32 @@ export const lessons: Lesson[] = [
     change:
       'Try Code → Examples → Line endings. Which byte disappears? Then try Text vs byte. Why does writing 65 make an A?',
   },
+  {
+    key: 'shift',
+    board: 'c3',
+    name: 'C3 SPI bit order',
+    level: 'Advanced',
+    spi: true,
+    figure: {
+      image: 'c3-spi.svg',
+      caption:
+        'At 100 kHz the C3 samples IO5 every 160 ticks within a byte. Reading the first eight bits MSB first gives hex 96. Reversing only the decoder gives 69 from the same samples.',
+    },
+    question: 'Can the same eight bits mean 96 or 69?',
+    predict:
+      'The shift register sends 1 0 0 1 0 1 1 0. Which bit has weight 128 if the most significant bit (MSB) comes first? What if the least significant bit (LSB) comes first?',
+    test: 'Open both DS1 switches. Step 1 ms. In the SPI guide, choose each order and compare MISO with Serial hex. Try Other edge. Return to the sketch order, tap a bit and choose Show on logic. Capture both orders in One-page result.',
+    why: 'IO7 selects U1. IO4 clocks a bit out on IO6 (MOSI) and back on IO5 (MISO). Changing the decoder reverses the weights, not the wire. In mode 0 the C3 samples on rising edges. Falling edges can coincide with data changes, so the decoder marks uncertain bytes ??.',
+    change:
+      'Apply Code → Examples → LSB first. Which replies change? Try Mode 3 with both switches closed. Then disconnect W4, step and compare IO5 with e18. Did the chip stop shifting?',
+    scope: {
+      probes: [
+        ['IO4', 'GND'],
+        ['IO7', 'GND'],
+      ],
+      logic: ['IO6', 'IO5', 'e18', 'f16', 'f17'],
+      channel: 0,
+      msPerDiv: 0.1,
+    },
+  },
 ]

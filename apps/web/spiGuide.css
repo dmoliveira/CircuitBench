@@ -1,0 +1,44 @@
+.spiGuide{display:grid;gap:6px;min-width:0;font-size:12px;line-height:1.4;margin-top:10px;color:#dce6e9;overflow-wrap:anywhere}
+.guideBody:has(.spiGuide) .paper h2{font-size:17px;margin:5px 0}
+.spiGuide strong{color:#ffcf8d;font-weight:600}
+.spiGuide p{color:#c5d2d6}
+.spiActions,.spiOrders{display:flex;gap:5px}
+.spiOrders{flex-direction:column}
+.spiGuide button{min-height:35px;font-size:12px;flex:1;min-width:0;background:#283439;padding:5px 4px;border:1px solid #425154;gap:4px}
+.spiGuide button:hover:not(:disabled,[aria-disabled=true]){border-color:var(--gold)}
+.spiGuide button[aria-disabled=true],.spiGuide button:disabled{opacity:.65;cursor:default}
+.spiActions svg{width:15px;height:15px}
+.spiActions:first-child button,.spiOrders button:first-child{background:#203d37;color:var(--mint);border-color:#477369}
+.spiOrders button{flex-wrap:wrap;justify-content:space-between;text-align:left;padding-inline:7px}
+.spiOrders b{font:500 12px var(--mono);color:#f0f7f7}
+.contrast .spiGuide :is(p,button){font-size:12px}
+/* Expanding the decoder should leave both interpretations in reach. */
+@media(min-width:1000px){
+  main.hasGuide:has(.spiGuide):has(.spiInstrument,.terminal){
+    grid-template-areas:"head head head" "parts bench guide" "parts tray guide" "status status status";
+    @media(max-width:1279px){
+      .trayTabs button:not(.active) span,.serialDetails{display:none}
+    }
+    @media(max-width:1180px){
+      .spiInstrument{padding-inline:6px}
+      .spiPanels{grid-template-columns:minmax(0,1fr) 267px;grid-template-rows:auto;min-height:128px}
+      .spiData,.spiCapture{padding-inline:5px}
+      .spiWires label{font-size:10px;gap:2px}
+      .spiBar select{font-size:10.5px}
+    }
+  }
+}
+@media(max-height:820px){
+  .guideBody:has(.spiGuide){padding-block:7px}
+  .guideBody:has(.spiGuide) button.paper{padding-block:7px}
+  .guideBody:has(.spiGuide) .paper h2{font-size:15px;line-height:1.2;margin-bottom:0}
+  .guideBody:has(.spiGuide) .switchPad{margin-top:6px}
+  .spiGuide{margin-top:6px}
+  .spiGuide,.spiOrders{gap:4px}
+  .spiGuide button{min-height:32px;padding-block:3px}
+}
+@media(min-width:561px) and (max-width:999px) and (max-height:530px){
+  .guideBody .readingGuide.spiGuide{gap:3px}
+  .spiGuide button{min-height:30px}
+  .spiGuide p{font-size:11px;line-height:1.2}
+}

@@ -3,6 +3,7 @@ import {
   dutyPresets,
   lessonSource,
   printSource,
+  spiSource,
   teachingStarters,
 } from '../../packages/board-c3'
 import { profiles, type Board } from '../../packages/topology'
@@ -94,7 +95,9 @@ export function teachingProgram(source = lessonSource): Program {
         ? 'IO0 dial'
         : source === printSource
           ? 'Serial bytes'
-          : profiles.c3.engine,
+          : source === spiSource
+            ? 'SPI bit order'
+            : profiles.c3.engine,
     source,
     image: source,
     hash: 'interpreted',

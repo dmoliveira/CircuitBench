@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { ArrowLeftRight, Binary, Cpu, Lightbulb, SquareTerminal, Activity } from 'lucide-react'
-import { dialSketches, printSketches, pwmSketches, sketches } from '../../packages/board-c3/examples'
+import {
+  dialSketches,
+  printSketches,
+  pwmSketches,
+  sketches,
+  spiSketches,
+} from '../../packages/board-c3/examples'
 import { profiles } from '../../packages/topology'
 import type { Example } from '../../packages/topology/examples'
 
@@ -14,13 +20,15 @@ export default function TeachingExamples({
   apply: (source: string, name: string) => void
 }) {
   const { choices, icons, lab } =
-    starter === 'print'
-      ? { choices: printSketches, icons: [Lightbulb, SquareTerminal, Binary], lab: 32 }
-      : starter === 'pwm'
-        ? { choices: pwmSketches, icons: [Lightbulb, Activity, ArrowLeftRight], lab: 31 }
-        : starter === 'pot'
-          ? { choices: dialSketches, icons: [SquareTerminal, Cpu, Binary], lab: 30 }
-          : { choices: sketches, icons: [Lightbulb, ArrowLeftRight, SquareTerminal], lab: 16 }
+    starter === 'shift'
+      ? { choices: spiSketches, icons: [Binary, ArrowLeftRight, Activity], lab: 33 }
+      : starter === 'print'
+        ? { choices: printSketches, icons: [Lightbulb, SquareTerminal, Binary], lab: 32 }
+        : starter === 'pwm'
+          ? { choices: pwmSketches, icons: [Lightbulb, Activity, ArrowLeftRight], lab: 31 }
+          : starter === 'pot'
+            ? { choices: dialSketches, icons: [SquareTerminal, Cpu, Binary], lab: 30 }
+            : { choices: sketches, icons: [Lightbulb, ArrowLeftRight, SquareTerminal], lab: 16 }
   const [chosen, choose] = useState(() =>
     Math.max(
       0,

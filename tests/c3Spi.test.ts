@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 import { spiSource, TeachingC3 } from '../packages/board-c3'
 import { capture } from '../packages/instruments'
 import { decodeSpi, spiCsv, teachingSpi } from '../packages/instruments/spi'
+import { spiComparison } from '../packages/lessons/spi'
 import { Lab } from '../packages/runtime'
 import { replayEngine } from '../packages/runtime/replay'
 import { pack, sha, unpack } from '../packages/schema/project'
@@ -45,6 +46,12 @@ test('all 24 C3 clock, mode and order settings reproduce the independent decoder
     expect(serial(lab)).toEqual([lsb ? 0x69 : 0x96, 0xa6, 0x3d])
     expect(f.spi).toMatchObject({ model: 'SPI-1', frequencyHz: hz, mode, lsb })
     expect(f.registers?.U1).toMatchObject({ bits: 24, selected: false, output: 'Z', mode })
+    const { pair } = spiComparison(c, lab.topology, f)
+    expect(pair?.clock).toBe(`${hz / 1000} kHz · ${16000000 / hz} ticks/bit`)
+    expect(pair?.readings.map((r) => [r.value, r.tick])).toEqual([
+      [lsb ? 'MISO 69 A6 3D' : 'MISO 96 A6 3D', t.end],
+      [lsb ? 'MISO 96 65 BC' : 'MISO 69 65 BC', t.end],
+    ])
     expect(f.reading.diagnostics).toEqual([])
     expect(f.reading.volts.IO5).toBeCloseTo(3.3, 12)
     const low = f.trace.find((s) => s.bits.IO5 === 0)!
@@ -128,6 +135,39 @@ test('a paused rewire on a sample tick invalidates the partial word until the ne
   expect(lab.replayIssue).toBe('rewired')
 })
 
+test('the bit-order guide never substitutes earlier samples, fallback bits or a pull-up for a reply', () => {
+  const c = circuit()
+  const lab = new Lab(c, spiSource)
+  const read = () => spiComparison(lab.c, lab.topology, lab.frame(true))
+  lab.advance(16000)
+  expect(read().pair).toBeDefined()
+  expect(spiComparison(c, lab.topology, lab.frame(false)).pair).toBeUndefined()
+  lab.contact('DS1', 1)
+  expect(read().reason).toContain('after the change')
+  lab.advance(170960)
+  expect(read().reason).toContain('Still selected')
+  lab.advance(190000)
+  expect(read().reason).toContain('U1 straps read mode 1')
+  expect(read().pair).toBeUndefined()
+  lab.contact('DS1', 1)
+  lab.edit(cut('W1'))
+  lab.advance(360000)
+  expect(read()).toMatchObject({ pad: 'FF FF FF', reason: expect.stringContaining('Connect SCK') })
+  expect(read().pair).toBeUndefined()
+  lab.edit(cut('W4'))
+  lab.advance(530000)
+  expect(read()).toMatchObject({ pad: '?? ?? ??', chip: { pin: 'e18', data: '96 A6 3D' } })
+  expect(read().pair).toBeUndefined()
+  lab.edit(c)
+  expect(read().pair).toBeUndefined()
+  lab.advance(700000)
+  expect(read().pair?.readings[0].value).toBe('MISO 96 A6 3D')
+  const f = lab.frame(true)
+  const start = read().start!
+  f.trace = f.trace.filter((row) => row.cycle > start)
+  expect(spiComparison(c, lab.topology, f).pair).toBeUndefined()
+})
+
 test('step boundaries, a trigger and two switches on the same tick replay without moving a sample', async () => {
   const c = circuit()
   const lab = new Lab(c, spiSource)
@@ -146,8 +186,8 @@ test('step boundaries, a trigger and two switches on the same tick replay withou
   expect(serial(lab)).toEqual([0x96, 0xa6, 0x3d, 255, 255, 255])
   const saved = await pack({
     schema: 2,
-    key: 'button',
-    lesson: 15,
+    key: 'shift',
+    lesson: 32,
     circuit: c,
     source: '// working draft',
     image: spiSource,
