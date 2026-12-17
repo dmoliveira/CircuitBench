@@ -1,5 +1,6 @@
 import type { Level } from '../electrical'
 import type { Sample } from '../runtime'
+import { c3Spi } from '../board-c3/spi'
 
 export const spiPins = { clock: 'SCK', select: 'CS', mosi: 'MOSI', miso: 'MISO' }
 export type SpiConfig = Record<keyof typeof spiPins, string> & {
@@ -16,6 +17,7 @@ export const unoSpi: SpiConfig = {
   lsb: false,
   activeHigh: false,
 }
+export const teachingSpi: SpiConfig = { ...c3Spi.pins, mode: 0, lsb: false, activeHigh: false }
 export type SpiBit = { cycle: number; mosi: Level; miso: Level }
 export type SpiWord = {
   samples: SpiBit[]
@@ -49,6 +51,12 @@ export function decodeSpi(trace: Sample[], config: SpiConfig): SpiCapture {
     coincident = false
   for (let i = 0; i < trace.length; i++) {
     const row = trace[i]
+    // A paused edit can share a tick with a GPIO edge. Never splice the
+    // select or data of one physical circuit onto another circuit's clock.
+    if (row.rewired) {
+      if (start !== undefined) fault ??= 'Wiring changed during selection. Capture a new transfer.'
+      prior = undefined
+    }
     if (trace[i + 1]?.cycle === row.cycle) continue
     const { bits, cycle } = row
     const before = prior?.bits

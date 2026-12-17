@@ -50,6 +50,7 @@ export function capture(frame: Frame, board: Board, hash: string, scope?: ScopeC
       timeBase: profile.timeBase,
       sourceSha256: /^[a-f0-9]{64}$/.test(hash) ? hash : undefined,
       ledc: frame.ledc,
+      spi: frame.spi,
     }),
     origin: 'power on',
     clockHz: ticksPerSecond,

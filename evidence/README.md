@@ -954,6 +954,19 @@ After installing the offline copy, each renderer decoded all 27 illustrations an
 
 The final build reproduced all 32 starter traces. The hosted offline copy passed all 72 layout checks and reproduced the five replay pairs, ten logged lines and 27 illustration hashes in each renderer. Both hosted runs matched each other on all 28 downloads, including the version-stamped result. The other 27 files also matched the earlier test build byte for byte. A4 and Letter each used one page, both incompatible imports preserved the current trace, and the workbook read all 11 downloaded captures.
 
+## Cycle 49 · C3 wire-level SPI
+
+**[SPI-1](../docs/models.md#esp32-c3-teaching-spi).** On [this 3.3 V circuit](../fixtures/circuits/shift-c3.json), the C3 teaching model sends three bytes through the electrical solver. The CB8 sees only its pins. A passive decoder and [unmodified libsigrokdecode 0.5.3](#cycle-16--wire-level-spi) independently interpreted the same four wires. [Captures and results](c3-spi.jsonl) store `[tick, IO4 SCK, IO5 MISO, IO6 MOSI, IO7 CS]` after all four channels become definite. Reproduce with the Cycle 16 checkout:
+
+```sh
+SIGROKDECODE=build/libsigrokdecode node_modules/.bin/tsx tools/c3-spi.ts
+```
+
+* The 24 captures cover 50, 100 and 200 kHz, modes 0–3 and both bit orders. All 1,152 SCK transitions matched the teaching schedule. Both decoders agreed on all 48 select edges, 576 sample ticks and 72 MOSI/MISO pairs. Reversing only the decoder changed A6/3D/00 to 65/BC/00. Choosing the opposite phase made all 72 MISO bytes uncertain.
+* The 100 kHz starter selected at tick 800 and released at 9600. The sketch wrote `96 A6 3D` in hex at ticks 2240, 5120 and 8000. With the clock lead W1 open, U1 shifted zero bits and the pull-up gave `FF FF FF`. With W4 open U1 still shifted 24 bits; probing e18 recovered the reply. IO5 floated, the decoder reported three unknown bytes and the sketch received three held zeros. [Regression cases](../tests/c3Spi.test.ts) include every byte value, same-tick inputs, split advances and incompatible replay locks.
+* An independent GPIO sketch drove the same 104 circuit configurations (four modes × two orders × intact or one of 12 wires removed). All 104 passive decodes matched. One **invalid** configuration differed in the final internal register: mode 1 MSB with W10 open latches mode 0 at the chip. The GPIO sketch changes MOSI after the leading edge and leaves `80`; SPI-1 changes it on that edge and leaves `00`. Both traces flag ambiguous MISO. Neither register value is a reliable prediction for a mismatched physical device.
+* The unmodified starter source (SHA-256 `c386b8d5fcd3bad25c20ef099f1bc61dfedd333bd6cdb4e6e1711077b4eb724b`) also compiled with Arduino CLI 1.6.0, Arduino-ESP32 3.3.7, `esp32:esp32:esp32c3`, using 301,564 bytes of program storage. This verifies the example's syntax. The comparison covers solved teaching wires, not a native SPI controller, QEMU bus, commercial part or hardware timing.
+
 ## Native C3 investigation
 
 The pinned upstream C3 model sets the strap but does not supply the generic GPIO block's offsets or map its IOMUX window. [The experimental patch](../packages/board-c3/qemu-7411393.patch) maps those registers and exposes an open-or-low input mask and read-only GPIO observations via private QMP stdio. See [native instructions](../apps/companion/README.md). No UART byte controls the GPIO result.

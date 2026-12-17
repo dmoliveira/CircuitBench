@@ -30,7 +30,7 @@ export default function ReplayDetails({
   imageHash: string
 }) {
   const profile = profiles[initial.board]
-  const { ledc, print } = useMemo(() => replayEngine({ circuit: initial, image }), [initial, image])
+  const { ledc, print, spi } = useMemo(() => replayEngine({ circuit: initial, image }), [initial, image])
   const wiring = useDigest(useMemo(() => circuitIdentity(initial), [initial]))
   const inputs = useMemo(
     () => new Map(initial.parts.filter((p) => position(p) !== undefined).map((p) => [p.id, p])),
@@ -46,6 +46,7 @@ export default function ReplayDetails({
       <strong>{profile.name}</strong> · {profile.engine} v{profile.version}
       {ledc && ` · ${ledc}`}
       {print && ` · ${print}`}
+      {spi && ` · ${spi}`}
       <p>
         {inventory(initial)} · {profile.timeBase}
         <br />

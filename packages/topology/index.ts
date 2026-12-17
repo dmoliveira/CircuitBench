@@ -1,5 +1,6 @@
 import fixture from '../../fixtures/circuits/button.json'
 import { c3Adc } from '../board-c3/adc'
+import { c3Spi } from '../board-c3/spi'
 import { isDigit } from './digit'
 import { positions } from './encoder'
 
@@ -75,7 +76,7 @@ export const profiles = {
     teaching: true,
     serial: 'teaching print',
     adc: c3Adc,
-    spi: false,
+    spi: c3Spi,
     i2c: false,
   },
 }

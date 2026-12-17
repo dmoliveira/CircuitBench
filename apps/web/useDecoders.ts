@@ -4,7 +4,7 @@ import { greenhouse, scanNote } from '../../packages/instruments/greenhouse'
 import { cbtReply, decodeI2c, i2cNote, unoI2c } from '../../packages/instruments/i2c'
 import { interruptNote, interruptTiming } from '../../packages/instruments/interrupts'
 import { phaseNote, quadrature, unoPhases } from '../../packages/instruments/quadrature'
-import { decodeSpi, spiNote, unoSpi } from '../../packages/instruments/spi'
+import { decodeSpi, spiNote, teachingSpi, unoSpi } from '../../packages/instruments/spi'
 import type { Frame } from '../../packages/runtime'
 
 // Keep selections and decoder settings on the tray while individual screens
@@ -27,8 +27,8 @@ function useTransfer<T extends Transfer>(transfers: T[], defaultBit: number) {
   return { pick, choose, transfer, index: pick?.byte ?? 0, bit: pick?.bit ?? defaultBit }
 }
 
-export function useSpi(f: Frame, enabled: boolean) {
-  const [config, configure] = useState(unoSpi)
+export function useSpi(f: Frame, enabled: boolean, teaching: boolean) {
+  const [config, configure] = useState(teaching ? teachingSpi : unoSpi)
   const trace = enabled ? f.trace : undefined
   const capture = useMemo(() => (trace ? decodeSpi(trace, config) : { transfers: [] }), [trace, config])
   const { pick, choose, transfer, index, bit } = useTransfer(capture.transfers, 0)

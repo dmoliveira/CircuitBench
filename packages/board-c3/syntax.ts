@@ -61,6 +61,11 @@ export function blocks(source: string) {
     }
     throw new TeachingError(line, `Close ${name}() with a }.`)
   }
+  // An optional, literal Arduino header keeps SPI examples usable in an
+  // external editor. No files are read and no preprocessor is invoked.
+  skipSpace()
+  const header = text.slice(pos).match(/^#[ \t]*include[ \t]*<SPI\.h>[ \t]*(?=\n|$)/)
+  if (header) pos += header[0].length
   const result = [body('setup'), body('loop')]
   const extra = skipSpace()
   if (pos < text.length) throw new TeachingError(extra, 'Put statements inside setup() or loop().')

@@ -351,7 +351,7 @@ export function Instruments({
     f.paused && encoder.edge
       ? locateEvent(f.trace, f.cycle, encoder.edge.cycle, encoder.detail ? 0.2 : 2, preset?.anchored)
       : undefined
-  const spi = useSpi(f, spiTab)
+  const spi = useSpi(f, spiTab, profile.teaching)
   const hasCBT = c.parts.some((p) => p.kind === 'cbt')
   const monitorI2c = profile.i2c && (hasCBT || (t.used.has('SDA') && t.used.has('SCL')))
   const i2c = useI2c(f, i2cTab || monitorI2c, hasCBT)

@@ -1,4 +1,5 @@
 import { buttonCircuit, profiles, type Board, type Circuit, type Kind, type Part, type Wire } from '.'
+import shiftC3 from '../../fixtures/circuits/shift-c3.json'
 
 export const examples = {
   button: 'Button & LED',
@@ -60,6 +61,7 @@ export function example(key: Example, board: Board = 'uno'): Circuit {
   // Only build supported fresh starters. Never reinterpret saved Uno wiring.
   if (board === 'c3') {
     if (key === 'print') return { board, parts: [], wires: [] }
+    if (key === 'shift') return structuredClone(shiftC3 as Circuit)
     if (key === 'pot') {
       return {
         board,

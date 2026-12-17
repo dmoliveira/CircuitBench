@@ -300,7 +300,10 @@ export class Lab {
           if ((dirty || at >= edge) && at > this.chargeAt) this.resolve()
           cpu.dirty = dirty
         }
-        if (cpu.dirty) this.resolve()
+        if (cpu.dirty) {
+          this.resolve()
+          if (cpu instanceof TeachingC3) cpu.spi?.settled(at, before, this.reading.logic, cpu.samples)
+        }
         if (adcBoundary) {
           if (this.cap && at > this.time) this.resolve(at, false, true)
           adc.settled()
@@ -332,7 +335,8 @@ export class Lab {
     const cycle = this.cpu.cycles
     for (const sensor of this.sensors) sensor.convert(cycle)
     const { adc } = this.cpu
-    const { warnings } = adc
+    const spi = this.cpu instanceof TeachingC3 ? this.cpu.spi : undefined
+    const warnings = spi?.warnings.length ? [...spi.warnings, ...adc.warnings] : adc.warnings
     const brightness: Inputs = {}
     for (const id in this.reading.amps) {
       const avg =
@@ -378,6 +382,7 @@ export class Lab {
       adc: adc.conversions,
       adcDropped: adc.dropped,
       ledc: this.cpu instanceof TeachingC3 ? this.cpu.ledc?.status() : undefined,
+      spi: spi?.status(),
       inputs: this.inputs,
       pc: this.cpu.pc,
       baud: this.cpu.baud,

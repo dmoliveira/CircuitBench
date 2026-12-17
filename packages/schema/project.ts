@@ -147,14 +147,14 @@ export function validateExecution(project: Project, value?: Record<string, unkno
   // These peripherals were introduced after execution locks. A recording
   // that uses them cannot be an unversioned legacy project.
   if (value === undefined) {
-    if (!expected.print && !expected.ledc) return
+    if (!expected.print && !expected.ledc && !expected.spi) return
     throw Error('Incompatible replay settings. Missing teaching model versions.')
   }
   fields(value, Object.keys(expected))
   for (const [key, required] of Object.entries(expected)) {
     if (value[key] !== required) {
       const { short, engine, version } = profiles[project.circuit.board]
-      const models = [expected.ledc, expected.print]
+      const models = [expected.ledc, expected.print, expected.spi]
         .filter(Boolean)
         .map((name) => ` · ${name}`)
         .join('')

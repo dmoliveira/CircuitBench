@@ -2,7 +2,8 @@ import type { Driver, Reading } from '../electrical'
 import { ticksPerSecond } from '../runtime/clock'
 import { TeachingADC } from './adc'
 import { c3Ledc, TeachingLEDC } from './ledc'
-import { beginPattern, c3Print, parsePrint } from './print'
+import { beginPattern, c3Print, parsePrint, printByte } from './print'
+import { c3Spi, spiBegin, spiCall, SpiSequence, TeachingSPI } from './spi'
 import { blocks, TeachingError } from './syntax'
 
 export { TeachingError }
@@ -64,11 +65,32 @@ void loop() {
   delay(10);
 }`
 
+export const spiSource = `#include <SPI.h>
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(7, OUTPUT);
+  digitalWrite(7, HIGH);
+  SPI.begin(4, 5, 6, 7);
+}
+
+void loop() {
+  SPI.beginTransaction(SPISettings(100000, MSBFIRST, SPI_MODE0));
+  digitalWrite(7, LOW);
+  Serial.write(SPI.transfer(0xA6));
+  Serial.write(SPI.transfer(0x3D));
+  Serial.write(SPI.transfer(0x00));
+  digitalWrite(7, HIGH);
+  SPI.endTransaction();
+  delay(10);
+}`
+
 export const teachingStarters: Record<string, string> = {
   button: lessonSource,
   pot: dialSource,
   pwm: pwmSource,
   print: printSource,
+  shift: spiSource,
 }
 
 export const teachingPins = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19] as const
@@ -83,6 +105,7 @@ export function teachingModels(image: string) {
   return {
     ...(setup.some(({ raw }) => attachPattern.test(raw)) && { ledc: c3Ledc.model }),
     ...(setup.some(({ raw }) => beginPattern.test(raw)) && { print: c3Print.model }),
+    ...(setup.some(({ raw }) => spiBegin.test(raw)) && { spi: c3Spi.model }),
   }
 }
 
@@ -90,6 +113,7 @@ export function teachingModels(image: string) {
 export class TeachingC3 {
   adc = new TeachingADC()
   ledc?: TeachingLEDC
+  spi?: TeachingSPI
   printModel?: typeof c3Print.model
   cycles = 0
   pc = 0
@@ -115,6 +139,10 @@ export class TeachingC3 {
     const outputs = new Set<string>()
     let ledcBits = 0
     const [setup, loop] = blocks(source)
+    const spi =
+      source.includes('SPI') && [setup, loop].some((block) => block.some(({ raw }) => spiCall.test(raw)))
+        ? new SpiSequence()
+        : undefined
     for (const block of [setup, loop]) {
       this.loop = this.ops.length
       const configured = new Set<string>()
@@ -130,7 +158,28 @@ export class TeachingC3 {
           /^digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|[01]|(!\s*)?digitalRead\s*\(\s*(\d+)\s*\))\s*\)$/,
         )
         const delay = raw.match(/^delay\s*\(\s*(\d{1,6})\s*\)$/)
-        if (raw.startsWith('ledc')) {
+        if (spi && spiCall.test(raw)) {
+          const op = spi.parse(raw, line, block === setup, !!this.printModel)
+          if (op.kind === 'begin')
+            this.ops.push(() => {
+              this.spi = new TeachingSPI(this.pads)
+              this.dirty = true
+            })
+          else if (op.kind === 'settings')
+            this.ops.push(() => {
+              this.spi!.configure(op.settings)
+              this.dirty = true
+            })
+          else if (op.kind === 'transfer') {
+            const { byte, output } = op
+            const reply = output ? (n: number) => emit(printByte(output, n)) : undefined
+            this.ops.push(() => {
+              this.wake = this.spi!.transfer(this.cycles, byte, reply)
+              this.dirty = true
+            })
+          } else this.ops.push(() => {})
+        } else if (raw.startsWith('ledc')) {
+          if (spi) throw new TeachingError(line, 'SPI and LEDC both need IO4. Use one at a time.')
           const attach = raw.match(attachPattern)
           const write = raw.match(dutyPattern)
           if (attach) {
@@ -162,6 +211,7 @@ export class TeachingC3 {
             )
         } else if (mode) {
           const p = pin(mode[1])
+          spi?.pin(p, mode[2], line)
           if (ledcBits && p === c3Ledc.pin)
             throw new TeachingError(line, 'Remove pinMode(4, …). ledcAttach controls IO4.')
           configured.add(p)
@@ -178,6 +228,7 @@ export class TeachingC3 {
             throw new TeachingError(line, 'Use ledcWrite(4, duty) while LEDC controls IO4.')
           if (!outputs.has(p))
             throw new TeachingError(line, `Set pinMode(${write[1]}, OUTPUT) before digitalWrite.`)
+          spi?.write(p, write[2], line)
           if (!configured.has(p) && !needsOutput.has(p)) needsOutput.set(p, line)
           this.ops.push(() => {
             if (typeof this.pads[p] !== 'number')
@@ -222,6 +273,7 @@ export class TeachingC3 {
           )
         else throw new TeachingError(line, `Outside C3 teaching subset: ${raw.slice(0, 64)}`)
       }
+      spi?.finish()
       // In a straight-line loop a mode is either constant or set to the
       // same final value each time. Check the second entry before applying.
       if (block === loop)
@@ -245,13 +297,17 @@ export class TeachingC3 {
     while (this.cycles < until && this.cycles < this.adc.boundary && !this.dirty) {
       if (this.wake > this.cycles) {
         const timer = this.ledc
-        this.cycles = Math.min(until, this.wake, timer?.boundary ?? Infinity)
+        const spi = this.spi
+        this.cycles = Math.min(until, this.wake, timer?.boundary ?? spi?.boundary ?? Infinity)
         // Even an edge exactly at the end of a step belongs to that step.
         // Settle the new drive before a coincident ADC hold or external input.
         if (timer && this.cycles === timer.boundary) {
           const next = timer.edge(this.cycles)
           this.dirty = this.pads[c3Ledc.pin] !== next
           this.pads[c3Ledc.pin] = next
+        } else if (spi && this.cycles === spi.boundary) {
+          spi.edge()
+          this.dirty = true
         }
         continue
       }

@@ -23,6 +23,7 @@ export type Diagnostic = {
     | 'FLOATING_INPUT'
     | 'INDETERMINATE'
     | 'ADC_FLOATING'
+    | 'SPI_SAMPLE'
     | 'IC_STATE'
     | 'DUPLICATE_ADDRESS'
   message: string

@@ -9,6 +9,12 @@ const escapes: Record<string, string> = { r: '\r', n: '\n', t: '\t', '"': '"', '
 const encoder = new TextEncoder()
 const beginHint = 'Call Serial.begin(115200) once in setup() before printing.'
 
+export function printByte(method: 'print' | 'println' | 'write', byte: number) {
+  return method === 'write'
+    ? Uint8Array.of(byte)
+    : encoder.encode(String(byte) + (method === 'println' ? '\r\n' : ''))
+}
+
 function unescapeMessage(text: string, line: number) {
   if (text.includes('\0')) throw new TeachingError(line, 'Use Serial.write(0) for a zero byte.')
   return text.replace(/\\([^\n])/gu, (_, code) => {

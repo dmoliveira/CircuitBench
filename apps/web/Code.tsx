@@ -8,6 +8,7 @@ import { request } from './companionApi'
 import { parseHex } from '../../packages/board-uno/hex'
 import { TeachingC3, TeachingError, teachingPinRange } from '../../packages/board-c3'
 import { c3Ledc } from '../../packages/board-c3/ledc'
+import { c3Spi } from '../../packages/board-c3/spi'
 import { profiles, type Board } from '../../packages/topology'
 import { sha } from '../../packages/schema/project'
 import { useRevision } from './useRevision'
@@ -71,8 +72,19 @@ function Instructions({ board, compiler }: Pick<Props, 'board' | 'compiler'>) {
             {c3Ledc.minBits}–{c3Ledc.maxBits} bits. At 8 bits, 0 is off and 255 is fully on. Omit pinMode
             for IO4.
           </li>
+          <li>
+            SPI: set IO7 to OUTPUT and HIGH before <code>SPI.begin(4, 5, 6, 7)</code> in setup. These are
+            SCK, MISO, MOSI and CS. Use{' '}
+            <code>SPI.beginTransaction(SPISettings(100000, MSBFIRST, SPI_MODE0))</code>, drive IO7 LOW,
+            then try <code>Serial.write(SPI.transfer(0xA6))</code>. Return IO7 HIGH and call{' '}
+            <code>SPI.endTransaction()</code>. Choose {c3Spi.frequencies.join(', ')} Hz, MSBFIRST or
+            LSBFIRST, modes 0–3. IO4 cannot also drive LEDC.
+          </li>
         </ul>
-        <p>Teaching events only. No variables, control blocks, libraries or wireless APIs.</p>
+        <p>
+          Teaching events only. The optional <code>#include &lt;SPI.h&gt;</code> header loads no files.
+          No variables, control blocks, external libraries or wireless APIs.
+        </p>
       </>
     )
   return (
@@ -249,7 +261,7 @@ export default function Code({
           <div className="sourceIssue" role="alert">
             <button onClick={() => highlight(issue)}>Line {issue.line}</button> {issue.reason}
             <div>
-              Use pinMode, digitalWrite, analogRead(0), LEDC, delay or Serial output. Your draft is
+              Use pinMode, digitalWrite, analogRead(0), LEDC, SPI, delay or Serial output. Your draft is
               intact.
             </div>
           </div>

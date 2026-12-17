@@ -103,6 +103,7 @@ try {
       assert.equal(lock.execution.timeBase, trace.timeBase)
       assert.equal(lock.execution.ledc, trace.ledc?.model)
       assert.equal(lock.execution.print, trace.serialMeta.model)
+      assert.equal(lock.execution.spi, trace.spi?.model)
       assert.equal(trace.sourceSha256, sha(source))
       assert.equal(sha(archive['Sketch.ino']), sha(source))
       assert.equal(sha(archive['teaching.txt']), sha(source))

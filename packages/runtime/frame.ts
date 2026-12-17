@@ -4,6 +4,7 @@ import type { Conversion } from '../board-uno/adc'
 import type { TeachingSample } from '../board-c3/adc'
 import type { LedcStatus } from '../board-c3/ledc'
 import type { c3Print } from '../board-c3/print'
+import type { SpiStatus } from '../board-c3/spi'
 import { blank, type Driver, type Inputs, type Reading } from '../electrical'
 import type { ShiftStatus } from '../electrical/cb8'
 import type { ThermometerStatus } from '../electrical/cbt'
@@ -45,6 +46,7 @@ export type Frame = {
   adc: AdcSample[]
   adcDropped: number
   ledc?: LedcStatus
+  spi?: SpiStatus
   trace: Sample[]
   drive: Record<string, Driver>
   registers?: Record<string, ShiftStatus>
